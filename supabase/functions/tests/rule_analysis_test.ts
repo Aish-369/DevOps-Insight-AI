@@ -70,7 +70,7 @@ Deno.test("rule analysis identifies network failures", () => {
 
 Deno.test("rule analysis identifies Docker build failures", () => {
   const analysis = analyzeLogsWithRules(
-    "Building image\nfailed to solve: process \"/bin/sh\" did not complete",
+    'Building image\nfailed to solve: process "/bin/sh" did not complete',
   );
   assertEquals(analysis.category, "docker-build");
   assertEquals(
