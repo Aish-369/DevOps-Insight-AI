@@ -30,6 +30,55 @@ Deno.test("rule analysis identifies missing modules", () => {
   assertEquals(analysis.evidence.length, 1);
 });
 
+Deno.test("rule analysis identifies lint failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Lint started\nESLint src/app.ts error",
+  );
+  assertEquals(analysis.category, "lint");
+  assertEquals(analysis.evidence, ["ESLint src/app.ts error"]);
+});
+
+Deno.test("rule analysis identifies test assertion failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Running tests\nAssertionError: expected true to equal false",
+  );
+  assertEquals(analysis.category, "test-failure");
+  assertEquals(
+    analysis.evidence,
+    ["AssertionError: expected true to equal false"],
+  );
+});
+
+Deno.test("rule analysis identifies permission failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Deploying artifact\nEACCES: permission denied, open '/app/file'",
+  );
+  assertEquals(analysis.category, "permissions");
+  assertEquals(
+    analysis.evidence,
+    ["EACCES: permission denied, open '/app/file'"],
+  );
+});
+
+Deno.test("rule analysis identifies network failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Connecting to service\nError: ETIMEDOUT",
+  );
+  assertEquals(analysis.category, "network");
+  assertEquals(analysis.evidence, ["Error: ETIMEDOUT"]);
+});
+
+Deno.test("rule analysis identifies Docker build failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Building image\nfailed to solve: process \"/bin/sh\" did not complete",
+  );
+  assertEquals(analysis.category, "docker-build");
+  assertEquals(
+    analysis.evidence,
+    ['failed to solve: process "/bin/sh" did not complete'],
+  );
+});
+
 Deno.test("rule analysis does not invent a cause when no known signature exists", () => {
   const analysis = analyzeLogsWithRules(
     "Starting workflow\nStep failed\nProcess completed with exit code 1",
