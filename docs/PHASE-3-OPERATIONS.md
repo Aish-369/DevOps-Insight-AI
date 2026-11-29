@@ -52,7 +52,7 @@ Set the following project-level values in **Supabase Dashboard → Edge Function
 | `TELEGRAM_BOT_TOKEN` | Telegram bot credential (only if Telegram alerts are enabled) |
 | *(none)* | CI diagnostics use local deterministic rules; no AI provider secret is required |
 
-Only set provider credentials for providers the product will actually use. Resend/Telegram/AI providers may have their own free quotas and limits; confirm those separately. Supabase Edge Function secrets are not Vite variables.
+Only set provider credentials for providers the product will actually use. Resend/Telegram providers may have their own free quotas and limits; confirm those separately. Supabase Edge Function secrets are not Vite variables.
 
 ## 3A. Zero-cost CI failure analysis
 
@@ -101,7 +101,7 @@ After deployment, verify:
 - User-authenticated team/invitation/member operations with owner, admin and member accounts.
 - GitHub App installation, repository sync and webhook signature rejection/acceptance using a non-production repository.
 - Alert-channel verification and email/Telegram delivery only for configured providers.
-- AI analysis and daily quota enforcement only after configuring an approved AI endpoint.
+- Zero-cost deterministic failure diagnostics and the existing per-team daily allowance; no AI endpoint or model secret is required.
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
 
