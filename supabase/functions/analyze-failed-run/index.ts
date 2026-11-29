@@ -20,7 +20,7 @@ const MAX_LOG_TEXT_CHARS = 120_000;
 const MAX_LOG_ENTRY_BYTES = 1_000_000;
 const MAX_LOG_ARCHIVE_FILES = 200;
 const MAX_LOG_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
-const ANALYSIS_PROMPT_VERSION = "ci-rules-v1";
+const ANALYSIS_RULESET_VERSION = "ci-rules-v1";
 
 async function fetchRunLogs(
   installationId: number,
@@ -228,7 +228,7 @@ Deno.serve(async (request: Request) => {
     );
     const signature = await sha256Hex(
       [
-        ANALYSIS_PROMPT_VERSION,
+        ANALYSIS_RULESET_VERSION,
         teamId,
         runId,
         jobId ?? "all",
@@ -262,15 +262,15 @@ Deno.serve(async (request: Request) => {
     if (quotaError) {
       throw new HttpError(
         500,
-        "AI_USAGE_CLAIM_FAILED",
-        "The team's AI analysis allowance could not be reserved.",
+        "ANALYSIS_USAGE_CLAIM_FAILED",
+        "The team's failure-analysis allowance could not be reserved.",
       );
     }
     if (quotaClaimed !== true) {
       throw new HttpError(
         429,
-        "AI_DAILY_CAP_REACHED",
-        "This team has reached its daily AI analysis limit.",
+        "ANALYSIS_DAILY_CAP_REACHED",
+        "This team has reached its daily failure-analysis limit.",
       );
     }
 
@@ -293,7 +293,7 @@ Deno.serve(async (request: Request) => {
       evidence: analysis.evidence,
       confidence: analysis.confidence,
       model,
-      prompt_version: ANALYSIS_PROMPT_VERSION,
+      prompt_version: ANALYSIS_RULESET_VERSION,
       tokens_in: Number.isSafeInteger(tokensIn) && (tokensIn ?? -1) >= 0
         ? tokensIn
         : null,
