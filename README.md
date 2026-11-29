@@ -31,7 +31,7 @@
 - Team-scoped workflow history and links to the corresponding GitHub Actions run.
 - Durable workflow-attempt history, out-of-order job reconciliation, stale-event protection and shared database-backed rate limiting.
 
-### AI failure analysis
+### Zero-cost failure diagnostics
 - Authenticated team members can request analysis of completed unsuccessful workflow runs.
 - Logs are size-bounded and common credential patterns are redacted before analysis.
 - The current zero-cost analyzer uses deterministic log signatures (`rules-v1`) for common dependency, module, TypeScript, lint, test, permissions, network and Docker failures.
@@ -51,7 +51,7 @@
 |---|---|---|
 | Browser | React 19, TypeScript, Vite 8 | Authentication UI, workspaces, integrations, workflow history, alert settings |
 | Data/auth | Supabase Auth + PostgreSQL | User identity, team membership, RLS, event/analysis/alert persistence |
-| Server | Supabase Edge Functions (Deno 2) | Invitations, GitHub App, webhook verification, AI analysis, alert delivery |
+| Server | Supabase Edge Functions (Deno 2) | Invitations, GitHub App, webhook verification, failure diagnostics, alert delivery |
 | GitHub | GitHub App + webhooks | Repository access, workflow events, logs |
 | Email | Resend | Invitation and verified alert delivery |
 | Telegram | Telegram Bot API | Verified chat delivery |
@@ -69,7 +69,7 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 - The target Supabase project currently has zero deployed Edge Functions. The seven existing hosted migrations are applied; do not reapply them.
 - `APP_BASE_URL` should be set to `https://dev-ops-insight-ai.vercel.app` in Supabase Edge Function secrets. Supabase Auth Site URL and `/auth/callback` redirect allow-list still need to be verified/configured in the Supabase Dashboard.
 - GitHub App registration, webhook secret, alert verification pepper, scheduler secret, and optional alert-provider credentials are not confirmed configured. AI provider credentials are not required by the current zero-cost analyzer. Do not assume the corresponding integrations are operational.
-- Invitations, GitHub webhooks, AI analysis and alert delivery cannot be considered live until the operations guide setup and end-to-end checks are completed.
+- Invitations, GitHub webhooks, failure diagnostics and alert delivery cannot be considered live until the operations guide setup and end-to-end checks are completed.
 - The original SQL source for the already-applied workspace foundation migration was unavailable. The file `20261112100118_create_team_workspace_foundation.sql` is a documented reconstruction from read-only catalog inspection. It was not reapplied to the existing project. Compare it with the original source before using it to provision a new database.
 - Reliability migrations are applied to the hosted database, including durable workflow-attempt history, pending-job reconciliation, shared rate-limit storage and safe alert-delivery states. The Edge Functions are still not deployed, so these behaviors are not live.
 - The latest Supabase Security Advisor check returned one warning: leaked-password protection is disabled. This capability is unavailable on the current Supabase Free plan.
@@ -132,7 +132,7 @@ Required Edge Function environment variables are listed in supabase/functions/.e
 Work is organized into ordered review branches:
 1. Phase 1 — foundation and code quality.
 2. Phase 2 — authentication lifecycle.
-3. Phase 3 — database security, GitHub monitoring, AI analysis and alerts.
+3. Phase 3 — database security, GitHub monitoring, failure diagnostics and alerts.
 4. Phase 4 — persistent active-workspace context across monitoring pages.
 
 PRs #8, #11, #12 and #13 are merged. PRs #9 and #10 were already merged into their stacked parent branches. PR #13 integrated Phase 3 reliability and Phase 4 into `main`.
