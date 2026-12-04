@@ -34,12 +34,13 @@ This register separates code/CI verification from hosted deployment and live-pro
 | Supabase Edge Function code deployment | COMPLETE | 11/11 functions report ACTIVE |
 | Hosted migrations | COMPLETE | Eight expected migrations verified; do not reapply |
 | Frontend deployment and CI | COMPLETE | Current main deployment READY and frontend CI green |
-| Supabase Edge Function secrets | BLOCKED / NOT VERIFIED | Configure the required values in Supabase Dashboard; never paste them into chat or Git |
+| Supabase Edge Function secrets | PARTIALLY CONFIGURATION-DEPENDENT | GitHub App, scheduler and optional alert providers still need setup; production CORS and share-link invitations no longer require APP_BASE_URL or Resend |
 | GitHub App registration and installation | NOT VERIFIED | Configure App ID, slug, private key, webhook secret, required events/permissions; install on a non-production test repository |
 | GitHub webhook live ingestion | NOT TESTED | Verify signature rejection, valid delivery persistence and duplicate-delivery handling |
 | Failure-log analysis end-to-end | NOT TESTED | Trigger a controlled failing workflow and verify evidence, diagnosis and unknown-case handling |
 | Scheduler | BLOCKED | Add repository variable `SUPABASE_FUNCTIONS_URL` and matching repository/Supabase secret `ALERT_SCHEDULER_SECRET`; run workflow_dispatch |
-| Email invitations and email alerts | NOT CONFIGURED / NOT TESTED | Configure Resend and verified sender only if this channel is selected |
+| Workspace invitations | SHARE-LINK IMPLEMENTED; LIVE ACCEPTANCE PENDING | Verify copied link, invited-email matching, one-time acceptance and membership creation; no email provider required |
+| Email alerts | NOT CONFIGURED / NOT TESTED | Configure Resend and verified sender only if this channel is selected |
 | Telegram alerts | NOT CONFIGURED / NOT TESTED | Configure Telegram bot token only if this channel is selected |
 | Supabase Auth Site URL / redirect allow-list | NOT VERIFIED | Confirm production origin and `/auth/callback` redirect |
 | RBAC / workspace isolation in live environment | CI VERIFIED; LIVE ACCEPTANCE PENDING | Test owner/admin/member and cross-workspace denial using controlled accounts |
