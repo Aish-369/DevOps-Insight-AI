@@ -6,7 +6,7 @@ Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. Seven expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. Eight expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
@@ -24,6 +24,8 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `RESEND_API_KEY` | Email invitations and email alerts | Only if email delivery is selected |
 | `EMAIL_FROM` | Email invitations and email alerts | Verified sender supported by the selected provider |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
+
+The internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 
