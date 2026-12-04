@@ -19,10 +19,14 @@ function isLoopbackOrigin(origin: string): boolean {
 }
 
 const PRODUCTION_APP_ORIGIN = "https://dev-ops-insight-ai.vercel.app";
+const VERIFIED_PREVIEW_APP_ORIGIN =
+  "https://dev-ops-insight-ai-aishwarya-pawar-s-projects.vercel.app";
 
 export function isAllowedOrigin(origin: string): boolean {
   if (!origin) return true;
-  if (origin === PRODUCTION_APP_ORIGIN) return true;
+  if (origin === PRODUCTION_APP_ORIGIN || origin === VERIFIED_PREVIEW_APP_ORIGIN) {
+    return true;
+  }
 
   const configured = Deno.env.get("APP_BASE_URL")?.trim();
   if (configured) {
