@@ -7,7 +7,6 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
-import { sendEmail } from "../_shared/email.ts";
 import { randomToken, sha256Hex } from "../_shared/security.ts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,18 +57,6 @@ Deno.serve(async (request: Request) => {
         "Invitations can only be for admin or member roles.",
       );
     }
-    if (
-      !Deno.env.get("APP_BASE_URL")?.trim() ||
-      !Deno.env.get("RESEND_API_KEY")?.trim() ||
-      !Deno.env.get("EMAIL_FROM")?.trim()
-    ) {
-      throw new HttpError(
-        503,
-        "INVITATION_DELIVERY_NOT_CONFIGURED",
-        "Invitation email delivery is not configured.",
-      );
-    }
-
     const inviterRole = await requireTeamRole(context, teamId);
     if (inviterRole === "admin" && requestedRole !== "member") {
       throw new HttpError(
@@ -176,16 +163,10 @@ Deno.serve(async (request: Request) => {
     return jsonResponse(request, {
       ok: true,
       invitation_id: invitation.id,
+      invitation_url: inviteUrl.toString(),
       expires_at: expiresAt,
     }, 201);
   } catch (error) {
     return handleError(request, error);
   }
 });
-
-function escapeHtml(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  ).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
