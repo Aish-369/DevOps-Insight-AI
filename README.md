@@ -20,7 +20,7 @@
 ### Authentication and workspaces
 - Email/password sign-up, sign-in, sign-out, password recovery and reset flows, protected routes, and Supabase Auth callback handling.
 - Team workspaces with owner/admin/member roles.
-- Team invitations with single-use random tokens, hashed token storage, seven-day expiry, verified-email matching, revoke support, and server-side acceptance.
+- Team invitations with single-use random tokens, hashed token storage, seven-day expiry, verified-email matching, revoke support, and server-side acceptance. Owners/admins can copy and share invitation links directly; email delivery is not required.
 - Member role management and removal. The database prevents removal/demotion of the final workspace owner.
 - Active workspace selection persists across Teams, GitHub App Integrations and Workflow Runs pages, scoped by authenticated user and validated against accessible workspaces.
 
@@ -53,7 +53,7 @@
 | Data/auth | Supabase Auth + PostgreSQL | User identity, team membership, RLS, event/analysis/alert persistence |
 | Server | Supabase Edge Functions (Deno 2) | Invitations, GitHub App, webhook verification, failure diagnostics, alert delivery |
 | GitHub | GitHub App + webhooks | Repository access, workflow events, logs |
-| Email | Resend | Invitation and verified alert delivery |
+| Email alerts | Optional Resend integration | Only when email alert delivery is explicitly configured |
 | Telegram | Telegram Bot API | Verified chat delivery |
 | CI diagnostics | In-process deterministic rules | Evidence-backed zero-cost failure signatures |
 
@@ -61,18 +61,18 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 
 ## Important deployment status
 
-**The frontend is deployed to Vercel production. The Supabase backend integration is not live yet: zero Edge Functions are deployed, and external provider configuration and end-to-end acceptance remain outstanding.**
+**The frontend is deployed to Vercel production. The Supabase backend has 11 deployed Edge Functions and the hosted database migrations are applied. Live end-to-end acceptance is still in progress.**
 
-- The project owner confirmed Supabase project `mtrmvvtobbbjusiteyvp` as the target. It was previously verified active and healthy.
-- Seven hosted migrations were previously verified as applied. Do not reapply them.
-- Vercel production deployment is READY at `https://dev-ops-insight-ai.vercel.app`; the domain is verified and the production frontend has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured.
-- The target Supabase project currently has zero deployed Edge Functions. The seven existing hosted migrations are applied; do not reapply them.
-- `APP_BASE_URL` should be set to `https://dev-ops-insight-ai.vercel.app` in Supabase Edge Function secrets. Supabase Auth Site URL and `/auth/callback` redirect allow-list still need to be verified/configured in the Supabase Dashboard.
-- GitHub App registration, webhook secret, alert verification pepper, scheduler secret, and optional alert-provider credentials are not confirmed configured. AI provider credentials are not required by the current zero-cost analyzer. Do not assume the corresponding integrations are operational.
-- Invitations, GitHub webhooks, failure diagnostics and alert delivery cannot be considered live until the operations guide setup and end-to-end checks are completed.
-- The original SQL source for the already-applied workspace foundation migration was unavailable. The file `20261112100118_create_team_workspace_foundation.sql` is a documented reconstruction from read-only catalog inspection. It was not reapplied to the existing project. Compare it with the original source before using it to provision a new database.
-- Reliability migrations are applied to the hosted database, including durable workflow-attempt history, pending-job reconciliation, shared rate-limit storage and safe alert-delivery states. The Edge Functions are still not deployed, so these behaviors are not live.
-- The latest Supabase Security Advisor check returned one warning: leaked-password protection is disabled. This capability is unavailable on the current Supabase Free plan.
+- Supabase project: `mtrmvvtobbbjusiteyvp`, previously verified ACTIVE_HEALTHY.
+- Vercel production deployment: READY at `https://dev-ops-insight-ai.vercel.app`.
+- All 11 Supabase Edge Functions were verified ACTIVE.
+- The hosted database has eight previously verified migrations; the workspace-owner SELECT fix in PR #24 adds the next migration after CI and review. Do not reapply already-recorded migrations.
+- GitHub OAuth sign-in has been enabled and manually confirmed successful by the project owner.
+- Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. The invited person must sign in with the invited verified email and accept the link before membership is created.
+- GitHub App registration/installation, webhook ingestion, scheduled alert dispatch, and optional alert-provider delivery still require live acceptance. Do not assume those integrations are operational.
+- The production readiness register tracks remaining tests and configuration gates.
+- The original SQL source for the pre-existing workspace foundation migration was unavailable. The repository copy is a documented reconstruction from read-only catalog inspection. It was not reapplied to the existing project and must not overwrite an existing database.
+- Supabase Free does not include leaked-password protection (HaveIBeenPwned check); this remains a known plan limitation.
 
 ## Getting started — frontend
 
