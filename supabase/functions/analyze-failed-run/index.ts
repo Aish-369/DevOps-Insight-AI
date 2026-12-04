@@ -20,7 +20,7 @@ const MAX_LOG_TEXT_CHARS = 120_000;
 const MAX_LOG_ENTRY_BYTES = 1_000_000;
 const MAX_LOG_ARCHIVE_FILES = 200;
 const MAX_LOG_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
-const ANALYSIS_RULESET_VERSION = "ci-rules-v1";
+const ANALYSIS_RULESET_VERSION = "ci-rules-v2";
 
 async function fetchRunLogs(
   installationId: number,
