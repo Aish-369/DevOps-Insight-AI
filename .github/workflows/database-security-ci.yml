@@ -77,7 +77,13 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204122241_enable_rls_private_api_rate_limits.sql
+      - name: Apply realtime incident chat migration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204150000_create_realtime_incident_chat.sql
       - name: Verify least privilege, RLS isolation and owner trigger
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
