@@ -1,7 +1,7 @@
 # Phase 3 — Operations and deployment guide
 
 **Confirmed Supabase target:** `mtrmvvtobbbjusiteyvp`  
-**Current state (2026-12-04):** Eight migrations are applied and verified. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
+**Current state (2026-12-04):** Nine migrations are applied and verified. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
 
 ## 1. Database state — already applied
 
