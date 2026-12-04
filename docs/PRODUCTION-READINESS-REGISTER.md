@@ -10,7 +10,7 @@ This register separates code/CI verification from hosted deployment and live-pro
 ## Verified current state
 
 - Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
-- Hosted migration history contains all seven expected migrations:
+- Hosted migration history contains all eight expected migrations:
   - `20261112100118_create_team_workspace_foundation`
   - `20261125111227_secure_workspace_data_plane`
   - `20261125111400_index_phase3_foreign_keys`
@@ -18,6 +18,8 @@ This register separates code/CI verification from hosted deployment and live-pro
   - `20261125111715_deny_client_access_to_internal_tables`
   - `20261125134153_reliable_event_delivery`
   - `20261125134241_index_workflow_run_attempts_fk`
+  - `20261204122241_enable_rls_private_api_rate_limits`
+- `private.api_rate_limits` now has RLS enabled; direct `anon`/`authenticated` privileges remain revoked, while `service_role` retains required CRUD privileges and bypass-RLS access.
 - All 11 repository Edge Functions were deployed and the live Supabase inventory returned 11 functions with status `ACTIVE`: `accept-team-invitation`, `analyze-failed-run`, `complete-github-installation`, `create-github-installation-link`, `create-team-invitation`, `dispatch-alerts`, `github-webhook`, `manage-team-member`, `revoke-team-invitation`, `sync-github-installation`, `verify-alert-channel`.
 - Function gateway JWT verification is disabled as declared in `supabase/config.toml`; user-facing functions perform their own Supabase user validation and role checks, GitHub webhook verifies HMAC signatures, and scheduled dispatch checks its independent scheduler secret. Keep these in-function checks intact.
 - Vercel production deployment for commit `816878f46f83c5b5fcf86f526e16767d2f0ffd91` is `READY`; verified project alias: `https://dev-ops-insight-ai.vercel.app`.
@@ -30,7 +32,7 @@ This register separates code/CI verification from hosted deployment and live-pro
 | Area | Current status | Required action |
 |---|---|---|
 | Supabase Edge Function code deployment | COMPLETE | 11/11 functions report ACTIVE |
-| Hosted migrations | COMPLETE | Seven expected migrations verified; do not reapply |
+| Hosted migrations | COMPLETE | Eight expected migrations verified; do not reapply |
 | Frontend deployment and CI | COMPLETE | Current main deployment READY and frontend CI green |
 | Supabase Edge Function secrets | BLOCKED / NOT VERIFIED | Configure the required values in Supabase Dashboard; never paste them into chat or Git |
 | GitHub App registration and installation | NOT VERIFIED | Configure App ID, slug, private key, webhook secret, required events/permissions; install on a non-production test repository |
