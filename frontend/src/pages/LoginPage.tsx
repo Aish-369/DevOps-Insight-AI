@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 // Import icons supported by lucide-react.
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, Github } from "lucide-react";
 import { getErrorMessage } from "../lib/errorMessage";
 import { getSafeInternalPath } from "../lib/getSafeInternalPath";
 import { supabase } from "../lib/supabase";
@@ -91,8 +91,7 @@ export default function LoginPage() {
               </div>
 
               <div className="floating-tile tile-branch">
-                {/* Display a simple GitHub label without the missing icon. */}
-<span className="github-label">GH</span>
+                <Github size={22} strokeWidth={2.1} aria-label="GitHub" />
               </div>
 
               <div className="base-platform">
@@ -192,8 +191,7 @@ export default function LoginPage() {
             disabled={loading || oauthLoading}
             aria-busy={oauthLoading}
           >
-            {/* Show a simple GitHub label instead of the missing icon. */}
-<span className="github-label">GH</span>
+            <Github size={18} strokeWidth={2.1} aria-hidden="true" />
             {oauthLoading ? "Connecting…" : "GitHub"}
           </button>
 
