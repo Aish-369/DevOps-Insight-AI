@@ -41,15 +41,15 @@ Set the following project-level values in **Supabase Dashboard → Edge Function
 
 | Name | Purpose |
 |---|---|
-| `APP_BASE_URL` | Exact HTTPS origin of the deployed frontend; used for CORS and invitation URLs |
+| `APP_BASE_URL` | Optional trusted custom/preview frontend origin; production origin is allow-listed and used as invitation fallback |
 | `GITHUB_APP_ID` | GitHub App numeric ID |
 | `GITHUB_APP_SLUG` | GitHub App slug |
 | `GITHUB_APP_PRIVATE_KEY` | GitHub App private PEM key |
 | `GITHUB_WEBHOOK_SECRET` | Must match the GitHub App webhook secret |
 | `ALERT_VERIFICATION_PEPPER` | Long random HMAC pepper for alert-channel verification |
 | `ALERT_SCHEDULER_SECRET` | At least 32 random characters; also add the identical value as a GitHub Actions repository secret |
-| `RESEND_API_KEY` | Email provider credential |
-| `EMAIL_FROM` | Verified sender address/domain for Resend |
+| `RESEND_API_KEY` | Optional email alert provider credential; workspace invitations use shareable links and do not require email delivery |
+| `EMAIL_FROM` | Verified sender for optional email alerts |
 | `TELEGRAM_BOT_TOKEN` | Telegram bot credential (only if Telegram alerts are enabled) |
 | *(none)* | CI diagnostics use local deterministic rules; no AI provider secret is required |
 
@@ -80,12 +80,12 @@ Important limitations:
 - When a free quota or platform limit is reached, stop or defer the affected operation and show a clear unavailable/limit state. Never trigger a paid fallback.
 - Do not create AI Gateway keys, paid model keys, credits, billing budgets, payment methods or autopay.
 
-The Edge Functions are deployed, but GitHub App, scheduler and provider integrations remain fail-closed until these values are configured. Supabase automatically injects its project URL and publishable/secret API-key dictionaries; do not copy server keys into browser variables.
+The Edge Functions are deployed. Workspace invitations now use one-time, seven-day copy-and-share links and do not depend on Resend. GitHub App, scheduler and optional alert-provider integrations remain fail-closed until their values are configured. Supabase automatically injects its project URL and publishable/secret API-key dictionaries; do not copy server keys into browser variables.
 
 ## 4. Frontend and scheduler configuration
 
 - The Vercel production project already has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured for production and preview. Keep service-role/secret keys out of all `VITE_` variables.
-- Verified frontend production origin: `https://dev-ops-insight-ai.vercel.app` (verified Vercel domain). Set `APP_BASE_URL` to this exact origin in Supabase Edge Function secrets. Without it, browser requests from the deployed origin are rejected by CORS.
+- Verified frontend production origin: `https://dev-ops-insight-ai.vercel.app` (verified Vercel domain). The production origin is explicitly allow-listed by the Edge Function CORS helper. Set `APP_BASE_URL` only when using a different trusted custom/preview origin.
 - For the scheduled alert workflow, add the GitHub repository variable `SUPABASE_FUNCTIONS_URL` (`https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1`) and the GitHub repository secret `ALERT_SCHEDULER_SECRET` (identical to the Supabase function secret). The workflow still accepts the old URL secret as a fallback. Confirm names only; never print secret values.
 - Configure and verify Supabase Auth Site URL and redirect allow-list using the deployed frontend origin and `/auth/callback` route.
 
