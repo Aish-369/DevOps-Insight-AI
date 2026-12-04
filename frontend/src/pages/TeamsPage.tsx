@@ -722,6 +722,9 @@ export default function TeamsPage() {
                         saveActiveWorkspaceId(currentUserId, team.id);
                         setRoleFilter("All roles");
                         setMemberSearch("");
+                        setShowInviteForm(false);
+                        setInviteEmail("");
+                        setInviteRole("member");
                       }}
                     >
                       <span
@@ -799,7 +802,7 @@ export default function TeamsPage() {
                     <p>{activeTeam.description}</p>
                   </div>
 
-                  <span className="teams-role-badge owner" aria-label={"Your role: " + activeTeam.myRole}>
+                  <span className={`teams-role-badge ${activeTeam.myRole.toLowerCase()}`} aria-label={"Your role: " + activeTeam.myRole}>
                     <ShieldCheck size={14} />
                     {activeTeam.myRole}
                   </span>
