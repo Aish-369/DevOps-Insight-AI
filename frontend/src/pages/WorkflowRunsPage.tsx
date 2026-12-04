@@ -191,7 +191,7 @@ export default function WorkflowRunsPage() {
       <section className="platform-card">
         <h2><Workflow size={18} /> Recent workflow activity</h2>
         {loading ? <p role="status">Loading workflow runs…</p> : runs.length === 0 ? (
-          <p className="platform-muted">No workflow runs have been received for this workspace. Connect a GitHub App installation and configure its webhook.</p>
+          <p className="platform-muted">No workflow runs have been received for this workspace yet. Connect a GitHub App installation and configure its webhook. When a workflow fails, use Discuss incident on that run to open its private team chat.</p>
         ) : runs.map((run) => {
           const runAnalysis = analyses.find((item) => item.github_run_id === run.github_run_id && item.github_job_id === null);
           const runJobs = jobs.filter((job) => job.github_run_id === run.github_run_id);
