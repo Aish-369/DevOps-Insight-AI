@@ -20,6 +20,7 @@ import GithubInstallationCallbackPage from "./pages/GithubInstallationCallbackPa
 import WorkflowRunsPage from "./pages/WorkflowRunsPage";
 import AlertsSettingsPage from "./pages/AlertsSettingsPage";
 import IncidentChatPage from "./pages/IncidentChatPage";
+import TeamChatPage from "./pages/TeamChatPage";
 
 // Protect pages that require user login.
 import ProtectedRoute from "./components/auth/ProtectedRoute";
@@ -39,6 +40,7 @@ export default function App() {
       <Route path="/integrations/github/callback" element={<ProtectedRoute><GithubInstallationCallbackPage /></ProtectedRoute>} />
 
       <Route path="/workflow-runs" element={<ProtectedRoute><WorkflowRunsPage /></ProtectedRoute>} />
+      <Route path="/team-chat" element={<ProtectedRoute><TeamChatPage /></ProtectedRoute>} />
       <Route path="/incident-chat/:teamId/:runId" element={<ProtectedRoute><IncidentChatPage /></ProtectedRoute>} />
       <Route path="/settings/alerts" element={<ProtectedRoute><AlertsSettingsPage /></ProtectedRoute>} />
 
