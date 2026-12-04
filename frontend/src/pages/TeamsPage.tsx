@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Crown,
   FolderKanban,
+  MessageCircle,
   Plus,
   Search,
   ShieldCheck,
@@ -448,7 +449,7 @@ export default function TeamsPage() {
       setInviteRole("member");
       setInviteLink(data.invitation_url);
       setShowInviteForm(false);
-      setNotice("Invitation link created. Copy it and share it privately with " + cleanEmail + ".");
+      setNotice("Invitation link created. Share it with " + cleanEmail + " using WhatsApp or Copy link.");
       await loadTeams();
     } catch (error) {
       showNotice(error instanceof Error ? error.message : "Unable to send the invitation.", "error");
@@ -1062,6 +1063,18 @@ export default function TeamsPage() {
                         }}
                       >
                         Copy link
+                      </button>
+                      <button
+                        type="button"
+                        className="teams-secondary-button"
+                        onClick={() => {
+                          const message = `You are invited to join the ${activeTeam.name} workspace as a ${inviteRole}. Sign in using ${cleanEmail} and accept your invitation: ${inviteLink}`;
+                          const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+                          window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+                        }}
+                      >
+                        <MessageCircle size={16} />
+                        Share on WhatsApp
                       </button>
                       <button
                         type="button"
