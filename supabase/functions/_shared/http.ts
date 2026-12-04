@@ -18,8 +18,11 @@ function isLoopbackOrigin(origin: string): boolean {
   }
 }
 
+const PRODUCTION_APP_ORIGIN = "https://dev-ops-insight-ai.vercel.app";
+
 export function isAllowedOrigin(origin: string): boolean {
   if (!origin) return true;
+  if (origin === PRODUCTION_APP_ORIGIN) return true;
 
   const configured = Deno.env.get("APP_BASE_URL")?.trim();
   if (configured) {
