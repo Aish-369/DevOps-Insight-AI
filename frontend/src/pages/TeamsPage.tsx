@@ -727,6 +727,7 @@ export default function TeamsPage() {
                         setShowInviteForm(false);
                         setInviteEmail("");
                         setInviteRole("member");
+                        setInviteLink("");
                       }}
                     >
                       <span
@@ -985,6 +986,7 @@ export default function TeamsPage() {
                       type="button"
                       className="teams-invite-button"
                       onClick={() => {
+                        setInviteLink("");
                         setShowInviteForm((value) => !value);
                         setNotice("");
                       }}
@@ -1031,7 +1033,7 @@ export default function TeamsPage() {
                           Cancel
                         </button>
                         <button type="submit" className="teams-primary-button" disabled={inviting}>
-                          {inviting ? "Sending…" : "Send invitation"}
+                          {inviting ? "Creating…" : "Create invite link"}
                         </button>
                       </div>
                     </form>
