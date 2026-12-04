@@ -1,8 +1,12 @@
 export const TEAM_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function isValidTeamInvitationEmail(value) {
-  const email = value.trim().toLowerCase();
+export function isValidEmailAddress(value) {
+  const email = value.trim();
   return email.length <= 254 && TEAM_EMAIL_PATTERN.test(email);
+}
+
+export function isValidTeamInvitationEmail(value) {
+  return isValidEmailAddress(value);
 }
 
 export function canManageTeamMember(actorRole, targetRole, isSelf = false) {
