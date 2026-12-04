@@ -168,7 +168,6 @@ Deno.test("readResponseBytes rejects a declared oversized body before reading it
   assertEquals(error.code, "ARCHIVE_TOO_LARGE");
 });
 
-
 Deno.test("production frontend origin is allowed when APP_BASE_URL is not configured", () => {
   const previous = Deno.env.get("APP_BASE_URL");
   Deno.env.delete("APP_BASE_URL");
