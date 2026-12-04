@@ -70,7 +70,8 @@ const RULES: DiagnosticRule[] = [
     ],
   },
   {
-    pattern: /\\bETIMEDOUT\\b|\\bECONNREFUSED\\b|\\bENOTFOUND\\b|network timeout|socket hang up/i,
+    pattern:
+      /\\bETIMEDOUT\\b|\\bECONNREFUSED\\b|\\bENOTFOUND\\b|network timeout|socket hang up/i,
     category: "network",
     cause: "A network request failed or could not reach its destination.",
     fixSteps: [
