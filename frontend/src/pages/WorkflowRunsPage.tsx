@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, Search, Workflow } from "lucide-react";
+import { MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import "./PlatformPages.css";
@@ -209,9 +209,14 @@ export default function WorkflowRunsPage() {
               <div className="platform-actions">
                 {run.html_url && <a href={run.html_url} target="_blank" rel="noreferrer">Open run ↗</a>}
                 {runFailed && (
+                  <>
+                  <Link className="platform-chat-link" to={"/incident-chat/" + run.team_id + "/" + run.github_run_id}>
+                    <MessageCircle size={15} /> Discuss incident
+                  </Link>
                   <button type="button" onClick={() => void analyze(run.github_run_id)} disabled={analyzingKey === "run:" + run.github_run_id}>
                     <Search size={15} /> {analyzingKey === "run:" + run.github_run_id ? "Analyzing…" : runAnalysis ? "Re-analyze workflow" : "Analyze workflow"}
                   </button>
+                  </>
                 )}
               </div>
               {runJobs.length > 0 && (
