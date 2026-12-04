@@ -103,6 +103,7 @@ export default function TeamsPage() {
   const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
   const [inviting, setInviting] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
+  const [inviteShareDetails, setInviteShareDetails] = useState<{ email: string; role: "admin" | "member" } | null>(null);
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
   const [memberActionKey, setMemberActionKey] = useState("");
 
@@ -448,6 +449,7 @@ export default function TeamsPage() {
       setInviteEmail("");
       setInviteRole("member");
       setInviteLink(data.invitation_url);
+      setInviteShareDetails({ email: cleanEmail, role: inviteRole });
       setShowInviteForm(false);
       setNotice("Invitation link created. Share it with " + cleanEmail + " using WhatsApp or Copy link.");
       await loadTeams();
@@ -1068,7 +1070,7 @@ export default function TeamsPage() {
                         type="button"
                         className="teams-secondary-button"
                         onClick={() => {
-                          const message = `You are invited to join the ${activeTeam.name} workspace as a ${inviteRole}. Sign in using ${cleanEmail} and accept your invitation: ${inviteLink}`;
+                          const message = `You are invited to join the ${activeTeam.name} workspace as a ${inviteShareDetails?.role ?? "member"}. Sign in using ${inviteShareDetails?.email ?? ""} and accept your invitation: ${inviteLink}`;
                           const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
                           window.open(whatsappUrl, "_blank", "noopener,noreferrer");
                         }}
