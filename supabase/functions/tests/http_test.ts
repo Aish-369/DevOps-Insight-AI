@@ -194,7 +194,10 @@ Deno.test("verified Vercel preview origin is allowed without APP_BASE_URL", () =
       ),
       true,
     );
-    assertEquals(isAllowedOrigin("https://untrusted-preview.vercel.app"), false);
+    assertEquals(
+      isAllowedOrigin("https://untrusted-preview.vercel.app"),
+      false,
+    );
   } finally {
     if (previous === undefined) Deno.env.delete("APP_BASE_URL");
     else Deno.env.set("APP_BASE_URL", previous);
