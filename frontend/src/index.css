@@ -761,11 +761,14 @@ textarea:focus-visible {
 }
 
 /* Keep page shells aligned while preserving each page's existing layout. */
+.dashboard-layout,
 .dashboard-page,
 .repositories-page,
 .pipelines-page,
 .teams-page,
 .audit-page,
+.platform-page,
+.auth-lifecycle-page,
 .signup-page,
 .login-screen {
   font-family: var(--app-font);
