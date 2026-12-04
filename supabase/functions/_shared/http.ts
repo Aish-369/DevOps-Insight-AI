@@ -24,7 +24,9 @@ const VERIFIED_PREVIEW_APP_ORIGIN =
 
 export function isAllowedOrigin(origin: string): boolean {
   if (!origin) return true;
-  if (origin === PRODUCTION_APP_ORIGIN || origin === VERIFIED_PREVIEW_APP_ORIGIN) {
+  if (
+    origin === PRODUCTION_APP_ORIGIN || origin === VERIFIED_PREVIEW_APP_ORIGIN
+  ) {
     return true;
   }
 
