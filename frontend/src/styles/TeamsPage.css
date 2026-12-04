@@ -1099,3 +1099,34 @@
     min-width: 160px;
   }
 }
+
+
+/* Distinguish failed operations from successful workspace actions. */
+.teams-toast.error {
+    border-color: #f0c9c5;
+    background: #fff8f7;
+    color: #a83f38;
+}
+
+.teams-toast.info {
+    border-color: #dce7e0;
+    background: #f7fbf7;
+    color: #536b57;
+}
+
+.teams-primary-button:disabled,
+.teams-secondary-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.teams-primary-button:focus-visible,
+.teams-secondary-button:focus-visible,
+.teams-icon-button:focus-visible,
+.teams-list-item:focus-visible,
+.teams-add-workspace:focus-visible,
+.teams-toast-close:focus-visible {
+    outline: 3px solid rgba(140, 165, 138, .35);
+    outline-offset: 2px;
+}
