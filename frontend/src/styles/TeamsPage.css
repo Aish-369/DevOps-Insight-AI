@@ -1130,3 +1130,20 @@
     outline: 3px solid rgba(140, 165, 138, .35);
     outline-offset: 2px;
 }
+
+
+/* Keep every avatar variant in the palette visible across all team sizes. */
+.teams-avatar-blue {
+    background: #eaf3ff;
+    color: #3976c5;
+}
+
+.teams-member-avatar.lavender {
+    background: #eeeaff;
+    color: #7061d1;
+}
+
+.teams-member-avatar.mint {
+    background: #e5f8ef;
+    color: #28845d;
+}
