@@ -1,7 +1,7 @@
 # Phase 3 — Operations and deployment guide
 
 **Confirmed Supabase target:** `mtrmvvtobbbjusiteyvp`  
-**Current state (2026-11-28):** Seven migrations listed below are applied and verified. The Supabase project is ACTIVE_HEALTHY and currently has zero Edge Functions deployed. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` (verified production domain). No paid Supabase development branch was created.
+**Current state (2026-12-04):** Eight migrations are applied and verified. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
 
 ## 1. Database state — already applied
 
@@ -14,6 +14,7 @@ The target project's migration history is:
 - `20261125111715_deny_client_access_to_internal_tables`
 - `20261125134153_reliable_event_delivery`
 - `20261125134241_index_workflow_run_attempts_fk`
+- `20261204122241_enable_rls_private_api_rate_limits`
 
 Do not re-run these migrations. The four original incremental migrations were applied after a successful transaction/rollback validation. Workspace row counts for teams, members, invitations and projects were zero before and after. No database backup was created during this session; the migration set was additive/security-focused, and the existing workspace tables contained no rows at the time of application.
 
@@ -32,7 +33,7 @@ Configure the confirmed project's Auth URL settings after the frontend productio
 
 **Free-plan limitation:** Supabase's leaked-password protection (HaveIBeenPwned check) is Pro-and-above only. The Security Advisor warning will remain on Free; there is no free-plan workaround. See the [Supabase password security documentation](https://supabase.com/docs/guides/auth/password-security).
 
-## 3. Edge Function secrets — required before deployment
+## 3. Edge Function secrets — required for live integration
 
 The code uses Supabase's automatically injected project URL and API keys. The current shared auth helper supports the current `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS` dictionaries, with legacy key fallbacks.
 
@@ -79,16 +80,18 @@ Important limitations:
 - When a free quota or platform limit is reached, stop or defer the affected operation and show a clear unavailable/limit state. Never trigger a paid fallback.
 - Do not create AI Gateway keys, paid model keys, credits, billing budgets, payment methods or autopay.
 
+The Edge Functions are deployed, but GitHub App, scheduler and provider integrations remain fail-closed until these values are configured. Supabase automatically injects its project URL and publishable/secret API-key dictionaries; do not copy server keys into browser variables.
+
 ## 4. Frontend and scheduler configuration
 
 - The Vercel production project already has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured for production and preview. Keep service-role/secret keys out of all `VITE_` variables.
 - Verified frontend production origin: `https://dev-ops-insight-ai.vercel.app` (verified Vercel domain). Set `APP_BASE_URL` to this exact origin in Supabase Edge Function secrets. Without it, browser requests from the deployed origin are rejected by CORS.
-- For the scheduled alert workflow, add GitHub repository secrets `SUPABASE_FUNCTIONS_URL` (`https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1`) and `ALERT_SCHEDULER_SECRET` (identical to the Supabase function secret). Confirm both names are present without printing secret values.
+- For the scheduled alert workflow, add the GitHub repository variable `SUPABASE_FUNCTIONS_URL` (`https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1`) and the GitHub repository secret `ALERT_SCHEDULER_SECRET` (identical to the Supabase function secret). The workflow still accepts the old URL secret as a fallback. Confirm names only; never print secret values.
 - Configure and verify Supabase Auth Site URL and redirect allow-list using the deployed frontend origin and `/auth/callback` route.
 
 ## 5. Function deployment and verification
 
-The target currently has zero deployed Edge Functions. The Vercel frontend is deployed, but deploy the version-controlled functions only after all required secrets are safely configured and the exact Auth redirect settings are verified. The function config intentionally sets `verify_jwt = false`; every user-facing function performs its own Supabase user authentication and team-role checks, while the GitHub webhook validates the raw-body HMAC signature and the scheduler uses its independent secret. Do not change those checks or expose service credentials in the browser.
+All 11 version-controlled Edge Functions are now deployed and report ACTIVE. The frontend is deployed, but live provider integrations remain blocked until required secrets and Auth redirect settings are verified. The function config intentionally sets `verify_jwt = false`; every user-facing function performs its own Supabase user authentication and team-role checks, while the GitHub webhook validates the raw-body HMAC signature and the scheduler uses its independent secret. Do not change those checks or expose service credentials in the browser.
 
 ### Reliability behavior to understand before operating
 
@@ -105,4 +108,6 @@ After deployment, verify:
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
 
-Do not mark production readiness until these live integration checks pass and the final GitHub Actions runs are green.
+The private `api_rate_limits` table now has RLS enabled. Direct `anon` and `authenticated` table privileges remain revoked; `service_role` retains the required server-side privileges and bypass-RLS access. The migration is covered by the PostgreSQL security integration test.
+
+Do not mark production readiness until these live integration checks pass and the final GitHub Actions runs are green. See [Production Configuration and Acceptance](./PRODUCTION-CONFIGURATION.md) and [Production Readiness Register](./PRODUCTION-READINESS-REGISTER.md) for the current launch checklist.

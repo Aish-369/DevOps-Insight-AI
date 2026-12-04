@@ -20,10 +20,10 @@ jobs:
     steps:
       - name: Verify scheduler configuration
         env:
-          SUPABASE_FUNCTIONS_URL: ${{ secrets.SUPABASE_FUNCTIONS_URL }}
+          SUPABASE_FUNCTIONS_URL: ${{ vars.SUPABASE_FUNCTIONS_URL || secrets.SUPABASE_FUNCTIONS_URL }}
           ALERT_SCHEDULER_SECRET: ${{ secrets.ALERT_SCHEDULER_SECRET }}
         run: |
-          test -n "$SUPABASE_FUNCTIONS_URL" || { echo "::error::Repository secret SUPABASE_FUNCTIONS_URL is not configured."; exit 1; }
+          test -n "$SUPABASE_FUNCTIONS_URL" || { echo "::error::Repository variable SUPABASE_FUNCTIONS_URL (or legacy secret) is not configured."; exit 1; }
           test -n "$ALERT_SCHEDULER_SECRET" || { echo "::error::Repository secret ALERT_SCHEDULER_SECRET is not configured."; exit 1; }
           case "$SUPABASE_FUNCTIONS_URL" in
             https://*/functions/v1) ;;
@@ -31,13 +31,13 @@ jobs:
           esac
       - name: Dispatch due alerts
         env:
-          SUPABASE_FUNCTIONS_URL: ${{ secrets.SUPABASE_FUNCTIONS_URL }}
+          SUPABASE_FUNCTIONS_URL: ${{ vars.SUPABASE_FUNCTIONS_URL || secrets.SUPABASE_FUNCTIONS_URL }}
           ALERT_SCHEDULER_SECRET: ${{ secrets.ALERT_SCHEDULER_SECRET }}
         run: |
           response="$(curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors \
             -X POST "${SUPABASE_FUNCTIONS_URL%/}/dispatch-alerts" \
             -H "content-type: application/json" \
             -H "x-scheduler-secret: $ALERT_SCHEDULER_SECRET" \
-            --data '{"mode":"all"}')"
+            --data '{"mode":"all}')"
           printf '%s\n' "$response"
           printf '%s' "$response" | jq -e '.ok == true'

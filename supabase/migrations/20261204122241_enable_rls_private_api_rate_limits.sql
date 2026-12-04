@@ -1,0 +1,1 @@
+ALTER TABLE private.api_rate_limits ENABLE ROW LEVEL SECURITY;

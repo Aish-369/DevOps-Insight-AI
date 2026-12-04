@@ -68,6 +68,22 @@ BEGIN
      OR has_table_privilege('authenticated', 'private.api_rate_limits', 'SELECT') THEN
     RAISE EXCEPTION 'client roles can read shared rate-limit buckets';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'private' AND c.relname = 'api_rate_limits'
+      AND c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'RLS is not enabled on private.api_rate_limits';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'private.api_rate_limits', 'SELECT')
+     OR NOT has_table_privilege('service_role', 'private.api_rate_limits', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'private.api_rate_limits', 'UPDATE')
+     OR NOT has_table_privilege('service_role', 'private.api_rate_limits', 'DELETE')
+     OR NOT (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'service_role') THEN
+    RAISE EXCEPTION 'service_role lost its required private rate-limit access';
+  END IF;
   IF has_function_privilege('anon', 'public.consume_api_rate_limit(text,integer,integer)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.consume_api_rate_limit(text,integer,integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'browser roles can execute the internal rate-limit function';

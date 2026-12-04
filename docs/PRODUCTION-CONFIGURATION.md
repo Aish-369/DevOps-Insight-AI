@@ -1,0 +1,83 @@
+# Production Configuration and Acceptance
+
+Last updated: 2026-12-04  
+Application: https://dev-ops-insight-ai.vercel.app  
+Supabase project: `mtrmvvtobbbjusiteyvp`
+
+## Current deployed state
+
+The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. Eight expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+
+## 1. Supabase Edge Function secrets
+
+Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtrmvvtobbbjusiteyvp/functions/secrets) and configure values there. Never commit them or paste them into ChatGPT.
+
+| Secret name | Required for | Notes |
+|---|---|---|
+| `APP_BASE_URL` | Browser CORS and invitation links | Set to `https://dev-ops-insight-ai.vercel.app` |
+| `GITHUB_APP_ID` | GitHub App integration | Numeric GitHub App ID |
+| `GITHUB_APP_SLUG` | GitHub App installation URL | App slug |
+| `GITHUB_APP_PRIVATE_KEY` | GitHub App API calls | Full PEM private key; server-side only |
+| `GITHUB_WEBHOOK_SECRET` | Webhook signature validation | Must exactly match the GitHub App webhook secret |
+| `ALERT_SCHEDULER_SECRET` | Scheduled alert dispatch | Generate at least 32 random characters; use the identical value in GitHub Actions |
+| `ALERT_VERIFICATION_PEPPER` | Alert destination verification | Long, random, independent secret |
+| `RESEND_API_KEY` | Email invitations and email alerts | Only if email delivery is selected |
+| `EMAIL_FROM` | Email invitations and email alerts | Verified sender supported by the selected provider |
+| `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
+
+The internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+
+Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
+
+## 2. GitHub Actions scheduler configuration
+
+Open [GitHub Actions repository settings](https://github.com/Aish-369/DevOps-Insight-AI/settings/secrets/actions).
+
+Add:
+- Repository **variable** `SUPABASE_FUNCTIONS_URL` = `https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1`
+- Repository **secret** `ALERT_SCHEDULER_SECRET` = the exact same value configured in Supabase Edge Function Secrets.
+
+The workflow supports the legacy `SUPABASE_FUNCTIONS_URL` repository secret as a fallback, but the URL is not sensitive and should normally be a repository variable. Then open [Scheduled alert dispatch](https://github.com/Aish-369/DevOps-Insight-AI/actions/workflows/scheduled-alert-dispatch.yml) and run it with **Run workflow**. A successful response must report `ok: true`. Do not treat a green configuration check alone as proof that alerts were sent.
+
+## 3. GitHub App configuration
+
+Create or use a GitHub App owned by the project owner. Configure:
+- Webhook URL: `https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1/github-webhook`
+- Webhook secret: generate a strong random value and store the same value in Supabase as `GITHUB_WEBHOOK_SECRET`.
+- Subscribe to: `installation`, `installation_repositories`, `workflow_run`, `workflow_job`, `push`, and `pull_request`.
+- Repository permissions: Metadata **Read-only** and Actions **Read-only** for repository listing and workflow log access. Do not grant write permissions unless a later reviewed feature explicitly requires them.
+- Store App ID, App slug and generated private key in Supabase as `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, and `GITHUB_APP_PRIVATE_KEY`.
+
+Install the App only on a controlled test repository first. Complete the app installation flow from the application and verify repository sync before connecting production repositories.
+
+## 4. Auth redirect settings
+
+In Supabase Authentication URL configuration, verify:
+- Site URL: `https://dev-ops-insight-ai.vercel.app`
+- Redirect allow-list includes: `https://dev-ops-insight-ai.vercel.app/auth/callback`
+- Add only the exact local development callback URLs actually used by the team.
+
+Test signup, email confirmation, login, logout and password recovery with a controlled account.
+
+## 5. Live acceptance checklist
+
+Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
+
+1. Confirm all 11 Edge Functions still report ACTIVE.
+2. Verify a request with no bearer token to a user-facing function is rejected; verify a member cannot invoke owner/admin-only operations.
+3. Verify an invalid GitHub webhook signature is rejected. Then install the App on the test repository and confirm a signed `workflow_run` / `workflow_job` delivery is persisted once; replay the same delivery and verify deduplication.
+4. Trigger a controlled failing GitHub Actions workflow. Verify the run and jobs appear in the product, analysis fetches logs, secret-like values are redacted, and a recognized cause includes an exact evidence excerpt.
+5. Trigger an unknown failure and confirm the analyzer does not invent a root cause.
+6. Configure one alert channel only after confirming the provider can be used within the strict zero-cost policy. Verify destination verification, one delivery, duplicate suppression, retry limits and conservative `delivery_unknown` handling.
+7. Run the scheduled-dispatch workflow with the valid scheduler secret. Confirm the workflow returns `ok: true`; separately verify that an invalid secret cannot dispatch.
+8. Test owner/admin/member permissions and cross-workspace access denial using separate controlled accounts.
+9. Confirm Auth redirects and browser flows on the production origin.
+10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
+
+## 6. Zero-cost and safety constraints
+
+- Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
+- Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
+- Resend and Telegram are optional provider integrations; check current free quotas/terms before enabling either. If a provider requires a card, paid plan or billable usage, leave that channel disabled.
+- Never place server-only secrets in browser variables, GitHub source files, screenshots or chat.
+- Gateway JWT verification is disabled for these functions by the checked-in Supabase config because the code performs its own authorization: user endpoints validate Supabase bearer tokens and team roles, the GitHub webhook verifies HMAC, and the scheduler validates its independent secret. Do not remove or weaken these in-function checks.
