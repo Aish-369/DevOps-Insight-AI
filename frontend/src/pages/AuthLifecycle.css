@@ -4,25 +4,25 @@
   place-items: center;
   padding: 28px 16px;
   background:
-    radial-gradient(ellipse at 12% 12%, #f2e9d9 0, transparent 36%),
-    radial-gradient(ellipse at 88% 90%, #e3eee3 0, transparent 35%),
-    #faf8f3;
-  color: #344238;
+    radial-gradient(ellipse at 12% 12%, #f0edff 0, transparent 36%),
+    radial-gradient(ellipse at 88% 90%, #e7f4ff 0, transparent 35%),
+    #f7f8fc;
+  color: #252940;
 }
 
 .auth-lifecycle-card {
   width: min(100%, 480px);
   padding: 38px;
-  border: 1px solid rgba(111, 132, 112, 0.14);
+  border: 1px solid rgba(112, 97, 209, 0.14);
   border-radius: 24px;
-  background: #fffefa;
+  background: #ffffff;
   box-shadow: 0 24px 70px rgba(65, 75, 61, 0.10);
 }
 
 .auth-lifecycle-brand {
   display: inline-flex;
   margin-bottom: 32px;
-  color: #718c72;
+  color: #7061d1;
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
@@ -30,7 +30,7 @@
 
 .auth-lifecycle-eyebrow {
   margin: 0 0 10px;
-  color: #82947b;
+  color: #7869d4;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.8px;
@@ -38,7 +38,7 @@
 
 .auth-lifecycle-card h1 {
   margin: 0 0 10px;
-  color: #303b32;
+  color: #252940;
   font-size: clamp(25px, 4vw, 32px);
   font-weight: 750;
   letter-spacing: -1px;
@@ -46,7 +46,7 @@
 
 .auth-lifecycle-description {
   margin: 0 0 26px;
-  color: #858f84;
+  color: #7d8499;
   font-size: 13px;
   line-height: 1.75;
 }
@@ -59,13 +59,13 @@
 
 .auth-lifecycle-form h2 {
   margin: 14px 0 4px;
-  color: #39483b;
+  color: #292d43;
   font-size: 16px;
   font-weight: 750;
 }
 
 .auth-lifecycle-form label {
-  color: #4d584e;
+  color: #4b5067;
   font-size: 12px;
   font-weight: 650;
 }
@@ -74,22 +74,22 @@
   width: 100%;
   min-height: 47px;
   padding: 0 14px;
-  border: 1px solid #e4e8df;
+  border: 1px solid #e9ebf3;
   border-radius: 11px;
   outline: none;
-  color: #344238;
-  background: #fcfcf8;
+  color: #252940;
+  background: #fbfbfe;
   font-size: 13px;
 }
 
 .auth-lifecycle-form input:focus {
-  border-color: #8ca58a;
-  box-shadow: 0 0 0 3px rgba(140, 165, 138, 0.13);
+  border-color: #8a7be0;
+  box-shadow: 0 0 0 3px rgba(112, 97, 209, 0.13);
 }
 
 .auth-lifecycle-form input:disabled {
-  color: #7b857a;
-  background: #f3f4ee;
+  color: #7d8499;
+  background: #f5f3ff;
 }
 
 .auth-lifecycle-form button,
@@ -101,7 +101,7 @@
   border: 0;
   border-radius: 11px;
   color: #fff;
-  background: #718c72;
+  background: #7061d1;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -110,7 +110,7 @@
 .auth-lifecycle-form button:hover:not(:disabled),
 .auth-lifecycle-card > button:hover,
 .auth-lifecycle-card div > button:hover {
-  background: #5f7c61;
+  background: #5b4bb9;
 }
 
 .auth-lifecycle-form button:disabled {
@@ -130,19 +130,19 @@
 }
 
 .auth-lifecycle-success {
-  color: #397b58;
+  color: #24865b;
 }
 
 .auth-lifecycle-footer {
   margin: 24px 0 0;
-  color: #858f84;
+  color: #7d8499;
   text-align: center;
   font-size: 12px;
 }
 
 .auth-lifecycle-footer a,
 .auth-lifecycle-primary-link {
-  color: #617d62;
+  color: #7061d1;
   font-weight: 750;
   text-decoration: none;
 }
@@ -166,7 +166,7 @@
 .auth-settings-password-form {
   margin-top: 28px;
   padding-top: 18px;
-  border-top: 1px solid #edf0e9;
+  border-top: 1px solid #e9ebf3;
 }
 
 .forgot-password-row {
@@ -175,7 +175,7 @@
 }
 
 .forgot-password-link {
-  color: #718c72;
+  color: #7061d1;
   font-size: 11px;
   font-weight: 700;
   text-decoration: none;
