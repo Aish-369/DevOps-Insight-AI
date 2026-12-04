@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";\nimport { canManageTeamMember, isValidTeamInvitationEmail } from "../lib/teamPermissions.js";
 import "../styles/TeamsPage.css";
 
 type TeamRole = "Owner" | "Admin" | "Member";
@@ -134,7 +134,7 @@ export default function TeamsPage() {
       if (!user) {
         setTeams([]);
         setActiveTeamId(null);
-        setNotice("Please sign in to view your workspaces.");
+        showNotice("Please sign in to view your workspaces.", "info");
         return;
       }
       setCurrentUserId(user.id);
@@ -344,7 +344,7 @@ export default function TeamsPage() {
     const cleanDescription = teamDescription.trim();
 
     if (!cleanName) {
-      setNotice("Please enter a workspace name.");
+      showNotice("Please enter a workspace name.", "error");
       return;
     }
 
@@ -354,7 +354,7 @@ export default function TeamsPage() {
     );
 
     if (duplicate) {
-      setNotice("A workspace with this name already exists.");
+      showNotice("A workspace with this name already exists.", "error");
       return;
     }
 
@@ -418,13 +418,13 @@ export default function TeamsPage() {
 
     if (!activeTeam) return;
     if (activeTeam.myRole === "Member") {
-      setNotice("Only team owners and admins can invite members.");
+      showNotice("Only team owners and admins can invite members.", "error");
       return;
     }
 
     const cleanEmail = inviteEmail.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(cleanEmail)) {
-      setNotice("Enter a valid email address.");
+    if (!isValidTeamInvitationEmail(cleanEmail)) {
+      showNotice("Enter a valid email address.", "error");
       return;
     }
 
@@ -443,7 +443,7 @@ export default function TeamsPage() {
       setNotice("Invitation email sent to " + cleanEmail + ".");
       await loadTeams();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to send the invitation.");
+      showNotice(error instanceof Error ? error.message : "Unable to send the invitation.", "error");
     } finally {
       setInviting(false);
     }
@@ -461,7 +461,7 @@ export default function TeamsPage() {
       setNotice("Invitation revoked.");
       await loadTeams();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to revoke the invitation.");
+      showNotice(error instanceof Error ? error.message : "Unable to revoke the invitation.", "error");
     } finally {
       setMemberActionKey("");
     }
@@ -482,7 +482,7 @@ export default function TeamsPage() {
         : "Member role updated.");
       await loadTeams();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Unable to update this team member.");
+      showNotice(error instanceof Error ? error.message : "Unable to update this team member.", "error");
     } finally {
       setMemberActionKey("");
     }
@@ -911,8 +911,10 @@ export default function TeamsPage() {
                           </td>
                           {activeTeam.myRole !== "Member" && (
                             <td>
-                              {member.userId === activeTeam.members.find((item) => item.role === "Owner")?.userId ? (
-                                <span className="teams-muted-action">Owner</span>
+                              {!canManageTeamMember(activeTeam.myRole, member.role, member.userId === currentUserId) ? (
+                                <span className="teams-muted-action">
+                                  {member.userId === currentUserId ? "You" : member.role === "Owner" ? "Owner protected" : "Owner-managed"}
+                                </span>
                               ) : (
                                 <div className="teams-row-actions">
                                   {activeTeam.myRole === "Owner" && (
