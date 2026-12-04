@@ -97,7 +97,8 @@ const RULES: DiagnosticRule[] = [
     ],
   },
   {
-    pattern: /SyntaxError:|IndentationError:|NameError:|Traceback \(most recent call last\)/i,
+    pattern:
+      /SyntaxError:|IndentationError:|NameError:|Traceback \(most recent call last\)/i,
     category: "python-runtime",
     cause: "A Python source or runtime exception stopped the workflow.",
     fixSteps: [
@@ -124,36 +125,44 @@ const RULES: DiagnosticRule[] = [
     ],
   },
   {
-    pattern: /undefined: [\w.]+|cannot find module providing package|go: updates to go\.mod needed/i,
+    pattern:
+      /undefined: [\w.]+|cannot find module providing package|go: updates to go\.mod needed/i,
     category: "go-build",
-    cause: "The Go compiler or module resolver could not resolve a symbol or dependency.",
+    cause:
+      "The Go compiler or module resolver could not resolve a symbol or dependency.",
     fixSteps: [
       "Check the package import path, module name and the exact symbol named in the compiler output.",
       "Run go mod tidy and the same go test/go build command using the workflow's Go version.",
     ],
   },
   {
-    pattern: /error: cannot find symbol|Could not find or load main class|Execution failed for task|BUILD FAILURE/i,
+    pattern:
+      /error: cannot find symbol|Could not find or load main class|Execution failed for task|BUILD FAILURE/i,
     category: "java-build",
-    cause: "The Java compiler or build tool could not compile or execute the project.",
+    cause:
+      "The Java compiler or build tool could not compile or execute the project.",
     fixSteps: [
       "Inspect the first javac/Gradle/Maven diagnostic and its source file or task name.",
       "Verify the JDK version, dependency declarations and build configuration before rerunning the same task.",
     ],
   },
   {
-    pattern: /Invalid workflow file|Unexpected value ['"][\w-]+['"]|Unrecognized named-value/i,
+    pattern:
+      /Invalid workflow file|Unexpected value ['"][\w-]+['"]|Unrecognized named-value/i,
     category: "github-actions-config",
-    cause: "GitHub Actions could not parse or evaluate the workflow configuration.",
+    cause:
+      "GitHub Actions could not parse or evaluate the workflow configuration.",
     fixSteps: [
       "Open the workflow YAML file and inspect the line or expression identified by GitHub.",
       "Validate the workflow syntax, expression context and action input names before pushing again.",
     ],
   },
   {
-    pattern: /secret .* not found|Required input .* not supplied|Input required and not supplied|environment variable .* (?:missing|not set)/i,
+    pattern:
+      /secret .* not found|Required input .* not supplied|Input required and not supplied|environment variable .* (?:missing|not set)/i,
     category: "missing-configuration",
-    cause: "A required secret, action input or environment variable is unavailable to the workflow.",
+    cause:
+      "A required secret, action input or environment variable is unavailable to the workflow.",
     fixSteps: [
       "Identify the exact missing secret/input name from the evidence and add it in the repository or environment settings.",
       "Check the workflow environment, secret scope and fork/PR restrictions; never print secret values in logs.",
@@ -162,22 +171,13 @@ const RULES: DiagnosticRule[] = [
   {
     pattern: /No space left on device|ENOSPC/i,
     category: "disk-space",
-    cause: "The runner ran out of available disk space while executing the workflow.",
+    cause:
+      "The runner ran out of available disk space while executing the workflow.",
     fixSteps: [
       "Identify which build/cache/artifact directory consumed the runner storage.",
       "Remove unnecessary intermediate files or reduce artifact/cache retention, then rerun the job.",
     ],
   },
-  {
-    pattern: /error: cannot find symbol|cannot find symbol/i,
-    category: "java-build",
-    cause: "The Java compiler could not resolve a referenced class, method or variable.",
-    fixSteps: [
-      "Inspect the symbol and source location in the compiler diagnostic.",
-      "Check imports, dependency versions and spelling, then rerun the compile task.",
-    ],
-  },
-
 ];
 
 function findEvidenceLine(logs: string, pattern: RegExp): string | null {
