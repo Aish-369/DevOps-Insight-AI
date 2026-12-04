@@ -131,6 +131,55 @@ async function fetchRunLogs(
   return redactSecrets(parts.join("\n\n")).slice(-MAX_LOG_TEXT_CHARS);
 }
 
+async function fetchJobLogs(
+  installationId: number,
+  repository: string,
+  jobId: number,
+): Promise<string> {
+  const token = await createInstallationToken(installationId);
+  const response = await fetchWithTimeout(
+    "https://api.github.com/repos/" + repository + "/actions/jobs/" + jobId +
+      "/logs",
+    {
+      headers: {
+        authorization: "Bearer " + token,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+      },
+      redirect: "follow",
+    },
+    20_000,
+  );
+
+  if (!response.ok) {
+    console.error("GitHub job logs request failed", {
+      status: response.status,
+      jobId,
+    });
+    throw new HttpError(
+      502,
+      "GITHUB_JOB_LOGS_UNAVAILABLE",
+      "GitHub logs are not available for this workflow job.",
+    );
+  }
+
+  const bytes = await readResponseBytes(
+    response,
+    MAX_LOG_ARCHIVE_BYTES,
+    "GITHUB_JOB_LOGS_TOO_LARGE",
+  );
+  const logText = new TextDecoder().decode(bytes).trim();
+  if (!logText) {
+    throw new HttpError(
+      422,
+      "GITHUB_JOB_LOGS_EMPTY",
+      "This workflow job does not contain readable text logs.",
+    );
+  }
+
+  return redactSecrets(logText).slice(-MAX_LOG_TEXT_CHARS);
+}
+
 Deno.serve(async (request: Request) => {
   const options = preflight(request);
   if (options) return options;
@@ -221,11 +270,9 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    const logText = await fetchRunLogs(
-      installationId,
-      repository.full_name,
-      runId,
-    );
+    const logText = jobId === null
+      ? await fetchRunLogs(installationId, repository.full_name, runId)
+      : await fetchJobLogs(installationId, repository.full_name, jobId);
     const signature = await sha256Hex(
       [
         ANALYSIS_RULESET_VERSION,
