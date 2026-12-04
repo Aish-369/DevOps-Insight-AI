@@ -8,7 +8,7 @@ import "./AccountSettingsPage.css";
 
 function initials(name: string, email: string) {
   const source = name.trim() || email.split("@")[0] || "Developer";
-  return source.split(/[\\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "D";
+  return source.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "D";
 }
 function validAvatarUrl(value: string) {
   if (!value.trim()) return true;
