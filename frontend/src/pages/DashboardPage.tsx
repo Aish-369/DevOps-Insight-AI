@@ -106,7 +106,7 @@ export default function DashboardPage() {
 
       const [runResult, alertResult] = await Promise.all([
         supabase.from("workflow_runs").select("github_run_id", { count: "exact", head: true }).in("team_id", teamIds),
-        supabase.from("alerts_sent").select("id", { count: "exact", head: true }).in("team_id", teamIds).in("status", ["pending", "failed"]),
+        supabase.from("alerts_sent").select("id", { count: "exact", head: true }).in("team_id", teamIds).in("status", ["pending", "processing", "sending", "failed", "delivery_unknown"]),
       ]);
       if (!active) return;
       setPlatformStats({
@@ -406,6 +406,24 @@ export default function DashboardPage() {
             );
           })}
         </section>
+
+        {platformStats.teams === "0" && (
+          <section className="dashboard-panel" aria-labelledby="workspace-onboarding-title">
+            <div className="dashboard-empty-icon">
+              <Users size={26} />
+            </div>
+            <h2 id="workspace-onboarding-title" className="dashboard-panel-title">
+              Set up your monitoring workspace
+            </h2>
+            <p className="dashboard-panel-text">
+              Create a workspace first, then connect the GitHub App and sync the repositories you want to monitor.
+              Workflow failures and their diagnostics will appear after GitHub sends workflow events to the app.
+            </p>
+            <Link to="/teams" className="dashboard-github-link">
+              Create workspace <ArrowRight size={17} />
+            </Link>
+          </section>
+        )}
 
         {/* GitHub repositories overview */}
         <section className="dashboard-panel">
