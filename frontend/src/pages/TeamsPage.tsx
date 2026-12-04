@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   Building2,
   Check,
@@ -22,7 +23,8 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";\nimport { canManageTeamMember, isValidTeamInvitationEmail } from "../lib/teamPermissions.js";
+import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { canManageTeamMember, isValidTeamInvitationEmail } from "../lib/teamPermissions.js";
 import "../styles/TeamsPage.css";
 
 type TeamRole = "Owner" | "Admin" | "Member";
@@ -104,8 +106,14 @@ export default function TeamsPage() {
 
   // Loading and notification states.
   const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState<"success" | "error" | "info">("success");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+
+  function showNotice(message: string, tone: "success" | "error" | "info" = "success") {
+    setNoticeTone(tone);
+    setNotice(message);
+  }
 
   // Automatically hide notifications.
   useEffect(() => {
@@ -274,10 +282,9 @@ export default function TeamsPage() {
     } catch (error) {
       console.error("Workspace loading failed:", error);
 
-      setNotice(
-        error instanceof Error
-          ? error.message
-          : "Unable to load workspaces.",
+      showNotice(
+        error instanceof Error ? error.message : "Unable to load workspaces.",
+        "error",
       );
     } finally {
       setLoading(false);
@@ -402,10 +409,9 @@ export default function TeamsPage() {
     } catch (error) {
       console.error("Workspace creation failed:", error);
 
-      setNotice(
-        error instanceof Error
-          ? error.message
-          : "Unable to create workspace.",
+      showNotice(
+        error instanceof Error ? error.message : "Unable to create workspace.",
+        "error",
       );
     } finally {
       setCreating(false);
@@ -469,6 +475,15 @@ export default function TeamsPage() {
 
   async function handleMemberAction(userId: string, action: "remove" | "set_role", role?: "admin" | "member") {
     if (!activeTeam) return;
+    const targetMember = activeTeam.members.find((member) => member.userId === userId);
+    if (!targetMember || !canManageTeamMember(activeTeam.myRole, targetMember.role, userId === currentUserId)) {
+      showNotice("You do not have permission to manage this team member.", "error");
+      return;
+    }
+    if (action === "set_role" && activeTeam.myRole !== "Owner") {
+      showNotice("Only the team owner can change administrator roles.", "error");
+      return;
+    }
     const actionKey = "member:" + userId;
     setMemberActionKey(actionKey);
     setNotice("");
@@ -526,8 +541,8 @@ export default function TeamsPage() {
 
         {/* Notification */}
         {notice && (
-          <div className="teams-toast" role="status">
-            <Check size={18} />
+          <div className={`teams-toast ${noticeTone}`} role={noticeTone === "error" ? "alert" : "status"}>
+            {noticeTone === "error" ? <AlertCircle size={18} /> : <Check size={18} />}
             <span>{notice}</span>
 
             <button
