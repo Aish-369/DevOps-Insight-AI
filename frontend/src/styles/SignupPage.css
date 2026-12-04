@@ -1,4 +1,4 @@
-/* Signup page shares the login page's warm ivory and sage palette. */
+/* Registration uses the exact dashboard slate-and-lavender palette. */
 .signup-page {
   min-height: 100vh;
   display: flex;
@@ -6,20 +6,21 @@
   justify-content: center;
   padding: 32px 20px;
   background:
-    radial-gradient(ellipse at 12% 12%, #f2e9d9 0, transparent 36%),
-    radial-gradient(ellipse at 88% 90%, #e3eee3 0, transparent 35%),
-    #faf8f3;
+    radial-gradient(ellipse at 12% 12%, rgba(240, 237, 255, .9) 0, transparent 38%),
+    radial-gradient(ellipse at 88% 90%, rgba(231, 244, 255, .75) 0, transparent 36%),
+    #f7f8fc;
   font-family: Inter, system-ui, sans-serif;
+  color: #252940;
 }
 
 .signup-card {
   width: 100%;
   max-width: 460px;
   padding: 42px;
-  background: #fffefa;
-  border: 1px solid rgba(111, 132, 112, 0.12);
+  background: #fff;
+  border: 1px solid #e9ebf3;
   border-radius: 24px;
-  box-shadow: 0 24px 70px rgba(65, 75, 61, 0.10);
+  box-shadow: 0 24px 70px rgba(38, 44, 88, .08);
 }
 
 .signup-brand {
@@ -27,8 +28,8 @@
   align-items: center;
   padding: 10px 15px;
   border-radius: 12px;
-  background: #e8eee2;
-  color: #5f7c61;
+  background: #f0edff;
+  color: #6757cc;
   font-size: 14px;
   font-weight: 750;
   margin-bottom: 25px;
@@ -37,13 +38,13 @@
 .signup-title {
   font-size: 30px;
   font-weight: 750;
-  color: #303b32;
+  color: #252940;
   letter-spacing: -1px;
   margin: 0;
 }
 
 .signup-subtitle {
-  color: #858f83;
+  color: #7d8499;
   font-size: 14px;
   margin: 10px 0 30px;
   line-height: 1.7;
@@ -64,32 +65,30 @@
 .signup-field label {
   font-size: 13px;
   font-weight: 650;
-  color: #4d584e;
+  color: #4b5067;
 }
 
 .signup-input {
   width: 100%;
   min-height: 49px;
   padding: 0 15px;
-  border: 1px solid #e8e9e1;
+  border: 1px solid #e9ebf3;
   border-radius: 12px;
-  background: #fcfcf8;
-  color: #344238;
+  background: #fbfbfe;
+  color: #252940;
   font-size: 13px;
   outline: none;
   box-sizing: border-box;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
 }
 
 .signup-input:focus {
-  border-color: #8ca58a;
-  background: #fffefa;
-  box-shadow: 0 0 0 3px rgba(140, 165, 138, 0.13);
+  border-color: #8a7be0;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(112, 97, 209, .13);
 }
 
-.signup-input::placeholder {
-  color: #b5b8af;
-}
+.signup-input::placeholder { color: #a2a7b8; }
 
 .signup-button {
   width: 100%;
@@ -98,72 +97,48 @@
   padding: 13px 15px;
   border: none;
   border-radius: 12px;
-  background: #718c72;
+  background: #7061d1;
   color: #fff;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 8px 16px rgba(113, 140, 114, 0.18);
-  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 8px 16px rgba(112, 97, 209, .18);
+  transition: background .2s ease, transform .2s ease, box-shadow .2s ease;
 }
 
 .signup-button:hover:not(:disabled) {
-  background: #5f7c61;
+  background: #5b4bb9;
   transform: translateY(-1px);
-  box-shadow: 0 10px 20px rgba(95, 124, 97, 0.20);
+  box-shadow: 0 10px 20px rgba(91, 75, 185, .20);
 }
 
 .signup-button:focus-visible,
 .signup-footer a:focus-visible {
-  outline: 3px solid rgba(140, 165, 138, 0.35);
+  outline: 3px solid rgba(112, 97, 209, .3);
   outline-offset: 3px;
 }
 
-.signup-button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
+.signup-button:disabled { opacity: .65; cursor: not-allowed; }
 
 .signup-footer {
   text-align: center;
   margin-top: 26px;
-  color: #92988e;
+  color: #8d93a5;
   font-size: 13px;
 }
 
 .signup-footer a {
-  color: #5f7c61;
+  color: #7061d1;
   font-weight: 700;
   text-decoration: none;
 }
 
-.signup-footer a:hover {
-  text-decoration: underline;
-}
-
-.signup-error {
-  color: #bd514a;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.signup-success {
-  color: #31966a;
-  font-size: 13px;
-  line-height: 1.5;
-}
+.signup-footer a:hover { color: #5b4bb9; text-decoration: underline; }
+.signup-error { color: #c53e56; font-size: 13px; line-height: 1.5; }
+.signup-success { color: #31966a; font-size: 13px; line-height: 1.5; }
 
 @media (max-width: 480px) {
-  .signup-page {
-    padding: 16px;
-  }
-
-  .signup-card {
-    padding: 28px 22px;
-    border-radius: 22px;
-  }
-
-  .signup-title {
-    font-size: 26px;
-  }
+  .signup-page { padding: 16px; }
+  .signup-card { padding: 28px 22px; border-radius: 22px; }
+  .signup-title { font-size: 26px; }
 }

@@ -584,3 +584,94 @@ a {
     padding: 25px 18px;
   }
 }
+
+
+/* Dashboard-matched authentication palette: cool slate + lavender purple. */
+:root {
+  color: #252940;
+  background: #f7f8fc;
+}
+
+.login-screen {
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(240, 237, 255, .9) 0, transparent 38%),
+    radial-gradient(ellipse at 88% 90%, rgba(231, 244, 255, .75) 0, transparent 36%),
+    #f7f8fc;
+}
+
+.login-card {
+  border-color: #e9ebf3;
+  background: #fff;
+  box-shadow: 0 28px 80px rgba(38, 44, 88, .08);
+}
+
+.login-visual {
+  background: linear-gradient(145deg, #f0edff, #e7f4ff 58%, #f5f3ff);
+}
+
+.visual-glow-one { background: rgba(255, 255, 255, .48); }
+.visual-glow-two { background: rgba(181, 170, 255, .22); }
+
+.brand,
+.mobile-brand,
+.visual-caption h1 { color: #252940; }
+
+.brand-icon {
+  background: #7061d1;
+  box-shadow: 0 5px 12px rgba(112, 97, 209, .22);
+}
+
+.orbit { border-color: rgba(112, 97, 209, .20); }
+.cloud-shape {
+  background: linear-gradient(145deg, #fff, #eeeaff);
+  box-shadow: 12px 17px 28px rgba(70, 64, 130, .10), inset -5px -7px 12px rgba(180, 172, 230, .16), inset 4px 5px 12px rgba(255, 255, 255, .9);
+}
+.cloud-dot,
+.platform-status span,
+.footer-dot { background: #8b7ce0; }
+.tile-check { background: #8b7ce0; }
+.tile-branch { color: #7061d1; }
+.base-platform { background: rgba(255, 255, 255, .9); }
+.platform-line { background: #e6e2ff; }
+.short-line { background: #dceeff; }
+.platform-status,
+.visual-footer { color: #7d8499; }
+.visual-caption p { color: #7d8499; }
+
+.login-form-panel { background: #fff; }
+.welcome-label { color: #7869d4; }
+.form-heading h2 { color: #252940; }
+.form-heading p { color: #9399ab; }
+.login-form label { color: #4b5067; }
+.login-form input {
+  border-color: #e9ebf3;
+  color: #252940;
+  background: #fbfbfe;
+}
+.login-form input::placeholder { color: #a2a7b8; }
+.login-form input:focus {
+  border-color: #8a7be0;
+  box-shadow: 0 0 0 3px rgba(112, 97, 209, .13);
+}
+.password-label-row a,
+.signup-note a { color: #7061d1; }
+.password-toggle { color: #7d8499; }
+.sign-in-button {
+  background: #7061d1;
+  box-shadow: 0 8px 16px rgba(112, 97, 209, .18);
+}
+.sign-in-button:hover { background: #5b4bb9; }
+.github-button {
+  border-color: #e9ebf3;
+  color: #4b5067;
+  background: #fff;
+}
+.github-button:hover { background: #f5f3ff; }
+.signup-note { color: #8d93a5; }
+.privacy-note { color: #a2a7b8; }
+.form-divider span { background: #e9ebf3; }
+.form-divider p { color: #9399ab; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-button { transition: none; }
+}
