@@ -88,3 +88,19 @@
 @media(max-width:650px) {
   .platform-job-list .platform-list-row > button { width:100%; }
 }
+
+.platform-chat-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid #e2e5ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #6658bd;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.platform-chat-link:hover { border-color: #cfc8f4; background: #f8f7ff; }
