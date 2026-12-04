@@ -66,7 +66,7 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 - Supabase project: `mtrmvvtobbbjusiteyvp`, previously verified ACTIVE_HEALTHY.
 - Vercel production deployment: READY at `https://dev-ops-insight-ai.vercel.app`.
 - All 11 Supabase Edge Functions were verified ACTIVE.
-- The hosted database has eight previously verified migrations; the workspace-owner SELECT fix in PR #24 adds the next migration after CI and review. Do not reapply already-recorded migrations.
+- The hosted database has nine migrations applied, including the workspace-owner SELECT policy that fixes INSERT ... RETURNING for new workspaces. Do not reapply already-recorded migrations.
 - GitHub OAuth sign-in has been enabled and manually confirmed successful by the project owner.
 - Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. The invited person must sign in with the invited verified email and accept the link before membership is created.
 - GitHub App registration/installation, webhook ingestion, scheduled alert dispatch, and optional alert-provider delivery still require live acceptance. Do not assume those integrations are operational.
