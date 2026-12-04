@@ -336,7 +336,8 @@ export default function DashboardPage() {
           </Link>
           <Link to="/workflow-runs" className="dashboard-nav-item">
             <Workflow size={19} /><span>Workflow Runs</span>
-          </Link>\n          <Link to="/workflow-runs" className="dashboard-nav-item"><MessageCircle size={19} /><span>Incidents & Chat</span></Link>
+          </Link>
+          <Link to="/workflow-runs" className="dashboard-nav-item"><MessageCircle size={19} /><span>Incidents & Chat</span></Link>
           <Link to="/settings/alerts" className="dashboard-nav-item">
             <Bell size={19} /><span>Alerts</span>
           </Link>
