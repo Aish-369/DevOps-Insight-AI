@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   canManageTeamMember,
+  isValidEmailAddress,
   isValidTeamInvitationEmail,
 } from "../src/lib/teamPermissions.js";
 
@@ -8,8 +9,11 @@ for (const email of [
   "person@example.com",
   "  PERSON+tag@example.co.in  ",
   "a.b-c_d@example.dev",
+  "support@example.com",
+  "first.last+ci@sub.example.co.uk",
 ]) {
   assert.equal(isValidTeamInvitationEmail(email), true, email);
+  assert.equal(isValidEmailAddress(email), true, email);
 }
 
 for (const email of [
@@ -21,8 +25,10 @@ for (const email of [
   "person@@example.com",
   "person name@example.com",
   "person@example.com".padEnd(255, "x"),
+  "person@exampleXcom",
 ]) {
   assert.equal(isValidTeamInvitationEmail(email), false, email);
+  assert.equal(isValidEmailAddress(email), false, email);
 }
 
 const roles = ["Owner", "Admin", "Member"];
@@ -40,4 +46,4 @@ for (const actor of roles) {
 assert.equal(canManageTeamMember("Owner", "Member", true), false);
 assert.equal(canManageTeamMember("Admin", "Member", true), false);
 
-console.log("Team invitation validation and RBAC matrix passed.");
+console.log("Email validation and team RBAC matrix passed.");
