@@ -3,6 +3,7 @@ import {
   fetchWithRetry,
   fetchWithTimeout,
   HttpError,
+  isAllowedOrigin,
   readJsonObject,
   readResponseBytes,
 } from "../_shared/http.ts";
@@ -165,4 +166,53 @@ Deno.test("readResponseBytes rejects a declared oversized body before reading it
   );
   assertEquals(error.status, 413);
   assertEquals(error.code, "ARCHIVE_TOO_LARGE");
+});
+
+
+Deno.test("production frontend origin is allowed when APP_BASE_URL is not configured", () => {
+  const previous = Deno.env.get("APP_BASE_URL");
+  Deno.env.delete("APP_BASE_URL");
+  try {
+    assertEquals(
+      isAllowedOrigin("https://dev-ops-insight-ai.vercel.app"),
+      true,
+    );
+    assertEquals(isAllowedOrigin("https://attacker.example"), false);
+  } finally {
+    if (previous === undefined) Deno.env.delete("APP_BASE_URL");
+    else Deno.env.set("APP_BASE_URL", previous);
+  }
+});
+
+Deno.test("verified Vercel preview origin is allowed without APP_BASE_URL", () => {
+  const previous = Deno.env.get("APP_BASE_URL");
+  Deno.env.delete("APP_BASE_URL");
+  try {
+    assertEquals(
+      isAllowedOrigin(
+        "https://dev-ops-insight-ai-aishwarya-pawar-s-projects.vercel.app",
+      ),
+      true,
+    );
+    assertEquals(isAllowedOrigin("https://untrusted-preview.vercel.app"), false);
+  } finally {
+    if (previous === undefined) Deno.env.delete("APP_BASE_URL");
+    else Deno.env.set("APP_BASE_URL", previous);
+  }
+});
+
+Deno.test("configured application origin is allowed without allowing arbitrary origins", () => {
+  const previous = Deno.env.get("APP_BASE_URL");
+  Deno.env.set("APP_BASE_URL", "https://preview.example");
+  try {
+    assertEquals(isAllowedOrigin("https://preview.example"), true);
+    assertEquals(isAllowedOrigin("https://attacker.example"), false);
+    assertEquals(
+      isAllowedOrigin("https://dev-ops-insight-ai.vercel.app"),
+      true,
+    );
+  } finally {
+    if (previous === undefined) Deno.env.delete("APP_BASE_URL");
+    else Deno.env.set("APP_BASE_URL", previous);
+  }
 });

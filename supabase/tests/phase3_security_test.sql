@@ -26,6 +26,14 @@ BEGIN
   IF has_table_privilege('anon', 'public.teams', 'SELECT') THEN
     RAISE EXCEPTION 'anon unexpectedly has SELECT on teams';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'teams'
+      AND policyname = 'teams_select_owner'
+      AND cmd = 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Workspace owners cannot select their newly created workspace';
+  END IF;
   IF has_table_privilege('anon', 'public.profiles', 'INSERT') THEN
     RAISE EXCEPTION 'anon unexpectedly has INSERT on profiles';
   END IF;
@@ -361,6 +369,11 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 INSERT INTO public.teams(name, owner_id) VALUES
   ('New Team', '00000000-0000-0000-0000-000000000002');
+-- The frontend uses INSERT ... RETURNING id. The owner SELECT policy must
+-- allow that RETURNING clause before the AFTER INSERT membership trigger runs.
+INSERT INTO public.teams(name, owner_id)
+VALUES ('New Team Returning', '00000000-0000-0000-0000-000000000002')
+RETURNING id;
 RESET ROLE;
 
 -- Workspace deletion must still cascade through the last owner membership.

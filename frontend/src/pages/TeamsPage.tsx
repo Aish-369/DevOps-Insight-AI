@@ -101,6 +101,7 @@ export default function TeamsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
   const [inviting, setInviting] = useState(false);
+  const [inviteLink, setInviteLink] = useState("");
   const [pendingInvitations, setPendingInvitations] = useState<PendingInvitation[]>([]);
   const [memberActionKey, setMemberActionKey] = useState("");
 
@@ -440,13 +441,14 @@ export default function TeamsPage() {
         body: { team_id: activeTeam.id, email: cleanEmail, role: inviteRole },
       });
       if (error) throw error;
-      if (!data?.ok || !data.invitation_id) {
-        throw new Error("Invitation was not created. Check your email provider configuration.");
+      if (!data?.ok || !data.invitation_id || !data.invitation_url) {
+        throw new Error("The invitation link could not be created. Please try again.");
       }
       setInviteEmail("");
       setInviteRole("member");
+      setInviteLink(data.invitation_url);
       setShowInviteForm(false);
-      setNotice("Invitation email sent to " + cleanEmail + ".");
+      setNotice("Invitation link created. Copy it and share it privately with " + cleanEmail + ".");
       await loadTeams();
     } catch (error) {
       showNotice(error instanceof Error ? error.message : "Unable to send the invitation.", "error");
@@ -1033,6 +1035,40 @@ export default function TeamsPage() {
                         </button>
                       </div>
                     </form>
+                  </section>
+                )}
+
+                {inviteLink && (
+                  <section className="teams-invitation-list" aria-label="Created invitation link">
+                    <h3>Share invitation link</h3>
+                    <p>Send this link privately to the invited person. They must sign in with the invited email address and accept it before becoming a workspace member. The link expires after seven days and can be used once.</p>
+                    <div className="teams-invitation-row">
+                      <input
+                        aria-label="Invitation link"
+                        readOnly
+                        value={inviteLink}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                      <button
+                        type="button"
+                        className="teams-secondary-button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(inviteLink).then(
+                            () => showNotice("Invitation link copied."),
+                            () => showNotice("Copy failed. Select the link and copy it manually.", "error"),
+                          );
+                        }}
+                      >
+                        Copy link
+                      </button>
+                      <button
+                        type="button"
+                        className="teams-secondary-button"
+                        onClick={() => setInviteLink("")}
+                      >
+                        Dismiss
+                      </button>
+                    </div>
                   </section>
                 )}
 

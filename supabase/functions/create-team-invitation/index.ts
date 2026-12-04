@@ -7,7 +7,6 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
-import { sendEmail } from "../_shared/email.ts";
 import { randomToken, sha256Hex } from "../_shared/security.ts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,18 +57,6 @@ Deno.serve(async (request: Request) => {
         "Invitations can only be for admin or member roles.",
       );
     }
-    if (
-      !Deno.env.get("APP_BASE_URL")?.trim() ||
-      !Deno.env.get("RESEND_API_KEY")?.trim() ||
-      !Deno.env.get("EMAIL_FROM")?.trim()
-    ) {
-      throw new HttpError(
-        503,
-        "INVITATION_DELIVERY_NOT_CONFIGURED",
-        "Invitation email delivery is not configured.",
-      );
-    }
-
     const inviterRole = await requireTeamRole(context, teamId);
     if (inviterRole === "admin" && requestedRole !== "member") {
       throw new HttpError(
@@ -133,34 +120,10 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const appBaseUrl = Deno.env.get("APP_BASE_URL")!.replace(/\/$/, "");
+    const appBaseUrl = (Deno.env.get("APP_BASE_URL")?.trim() ||
+      "https://dev-ops-insight-ai.vercel.app").replace(/\/$/, "");
     const inviteUrl = new URL("/accept-invitation", appBaseUrl);
     inviteUrl.searchParams.set("token", token);
-
-    try {
-      await sendEmail(
-        email,
-        `You have been invited to ${String(team.name)}`,
-        `<p>You have been invited to join <strong>${
-          escapeHtml(String(team.name))
-        }</strong> as a ${requestedRole}.</p>
-         <p><a href="${
-          escapeHtml(inviteUrl.toString())
-        }">Accept invitation</a></p>
-         <p>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p>`,
-      );
-    } catch {
-      await context.admin
-        .from("team_invitations")
-        .delete()
-        .eq("id", invitation.id)
-        .eq("status", "pending");
-      throw new HttpError(
-        503,
-        "INVITATION_DELIVERY_FAILED",
-        "The invitation email could not be delivered. No pending invitation was left behind.",
-      );
-    }
 
     await writeAudit(
       context.admin,
@@ -176,16 +139,10 @@ Deno.serve(async (request: Request) => {
     return jsonResponse(request, {
       ok: true,
       invitation_id: invitation.id,
+      invitation_url: inviteUrl.toString(),
       expires_at: expiresAt,
     }, 201);
   } catch (error) {
     return handleError(request, error);
   }
 });
-
-function escapeHtml(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  ).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-}
