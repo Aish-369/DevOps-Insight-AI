@@ -120,7 +120,8 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const appBaseUrl = Deno.env.get("APP_BASE_URL")!.replace(/\/$/, "");
+    const appBaseUrl = (Deno.env.get("APP_BASE_URL")?.trim() ||
+      "https://dev-ops-insight-ai.vercel.app").replace(/\/$/, "");
     const inviteUrl = new URL("/accept-invitation", appBaseUrl);
     inviteUrl.searchParams.set("token", token);
 
