@@ -78,3 +78,13 @@
 .platform-inline-form { display:grid; gap:10px; margin-top:14px; padding:14px; border:1px solid #eef0f6; border-radius:12px; }
 .platform-checkbox { display:flex!important; align-items:center; gap:9px!important; }
 .platform-checkbox input { width:auto!important; min-height:unset!important; }
+
+.platform-job-list { margin-top:16px; padding-top:12px; border-top:1px solid #eff0f5; }
+.platform-job-list > h3 { margin:0 0 6px; color:#555b70; font-size:12px; font-weight:800; }
+.platform-job-list .platform-list-row { align-items:flex-start; }
+.platform-job-list .platform-list-row > div { min-width:0; flex:1; }
+.platform-job-list .platform-list-row > button { flex-shrink:0; }
+.platform-analysis code { overflow-wrap:anywhere; white-space:pre-wrap; color:#41475d; font-size:11px; }
+@media(max-width:650px) {
+  .platform-job-list .platform-list-row > button { width:100%; }
+}

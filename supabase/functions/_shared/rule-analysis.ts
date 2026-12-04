@@ -70,7 +70,8 @@ const RULES: DiagnosticRule[] = [
     ],
   },
   {
-    pattern: /ETIMEDOUT|ECONNREFUSED|ENOTFOUND|network timeout|socket hang up/i,
+    pattern:
+      /\bETIMEDOUT\b|\bECONNREFUSED\b|\bENOTFOUND\b|network timeout|socket hang up/i,
     category: "network",
     cause: "A network request failed or could not reach its destination.",
     fixSteps: [
@@ -85,6 +86,97 @@ const RULES: DiagnosticRule[] = [
     fixSteps: [
       "Inspect the first Docker build error and the corresponding Dockerfile instruction.",
       "Reproduce the build with the same build context and arguments before changing the image.",
+    ],
+  },
+  {
+    pattern: /ModuleNotFoundError|ImportError:|No module named/i,
+    category: "python-import",
+    cause: "Python could not import a required module.",
+    fixSteps: [
+      "Check the exact interpreter and virtual environment used by the failing workflow step.",
+      "Add the missing package to the project's dependency manifest and install from the locked dependency set.",
+    ],
+  },
+  {
+    pattern:
+      /SyntaxError:|IndentationError:|NameError:|Traceback \(most recent call last\)/i,
+    category: "python-runtime",
+    cause: "A Python source or runtime exception stopped the workflow.",
+    fixSteps: [
+      "Use the traceback's final exception and first project-owned file/line as the starting point.",
+      "Reproduce with the same Python version and command, then add a regression test for the failing path.",
+    ],
+  },
+  {
+    pattern: /error CS\d{4}:|error MSB\d{4}:|Build FAILED/i,
+    category: "dotnet-build",
+    cause: ".NET compilation or MSBuild reported a build error.",
+    fixSteps: [
+      "Open the CS/MSB diagnostic and inspect the exact project file and line reported by the compiler.",
+      "Check target framework, SDK version and package references, then rerun the failing dotnet command.",
+    ],
+  },
+  {
+    pattern: /error\[E\d{4}\]|could not compile .* due to previous error/i,
+    category: "rust-build",
+    cause: "The Rust compiler reported a source or type error.",
+    fixSteps: [
+      "Inspect the rustc error code and source span shown immediately above the final build failure.",
+      "Apply the compiler's suggested type or ownership correction and rerun cargo test or cargo check.",
+    ],
+  },
+  {
+    pattern:
+      /undefined: [\w.]+|cannot find module providing package|go: updates to go\.mod needed/i,
+    category: "go-build",
+    cause:
+      "The Go compiler or module resolver could not resolve a symbol or dependency.",
+    fixSteps: [
+      "Check the package import path, module name and the exact symbol named in the compiler output.",
+      "Run go mod tidy and the same go test/go build command using the workflow's Go version.",
+    ],
+  },
+  {
+    pattern:
+      /error: cannot find symbol|Could not find or load main class|Execution failed for task|BUILD FAILURE/i,
+    category: "java-build",
+    cause:
+      "The Java compiler or build tool could not compile or execute the project.",
+    fixSteps: [
+      "Inspect the first javac/Gradle/Maven diagnostic and its source file or task name.",
+      "Verify the JDK version, dependency declarations and build configuration before rerunning the same task.",
+    ],
+  },
+  {
+    pattern:
+      /Invalid workflow file|Unexpected value ['"][\w-]+['"]|Unrecognized named-value/i,
+    category: "github-actions-config",
+    cause:
+      "GitHub Actions could not parse or evaluate the workflow configuration.",
+    fixSteps: [
+      "Open the workflow YAML file and inspect the line or expression identified by GitHub.",
+      "Validate the workflow syntax, expression context and action input names before pushing again.",
+    ],
+  },
+  {
+    pattern:
+      /secret .* not found|Required input .* not supplied|Input required and not supplied|environment variable .* (?:missing|not set)/i,
+    category: "missing-configuration",
+    cause:
+      "A required secret, action input or environment variable is unavailable to the workflow.",
+    fixSteps: [
+      "Identify the exact missing secret/input name from the evidence and add it in the repository or environment settings.",
+      "Check the workflow environment, secret scope and fork/PR restrictions; never print secret values in logs.",
+    ],
+  },
+  {
+    pattern: /No space left on device|ENOSPC/i,
+    category: "disk-space",
+    cause:
+      "The runner ran out of available disk space while executing the workflow.",
+    fixSteps: [
+      "Identify which build/cache/artifact directory consumed the runner storage.",
+      "Remove unnecessary intermediate files or reduce artifact/cache retention, then rerun the job.",
     ],
   },
 ];

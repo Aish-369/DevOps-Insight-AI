@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { getErrorMessage } from "../lib/errorMessage";
+import { isValidEmailAddress } from "../lib/teamPermissions.js";
 import { supabase } from "../lib/supabase";
 import "./AuthLifecycle.css";
 
@@ -44,7 +45,7 @@ export default function AccountSettingsPage() {
     setEmailMessage("");
 
     const candidate = newEmail.trim();
-    if (!candidate || candidate.length > 254 || !/^[^s@]+@[^s@]+.[^s@]+$/.test(candidate)) {
+    if (!isValidEmailAddress(candidate)) {
       setEmailError("Enter a valid email address.");
       return;
     }

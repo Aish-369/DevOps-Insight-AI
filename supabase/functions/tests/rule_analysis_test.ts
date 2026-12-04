@@ -95,3 +95,76 @@ Deno.test("rule analysis limits evidence to one bounded source line", () => {
   assertEquals(analysis.evidence.length, 1);
   assertEquals(analysis.evidence[0].length, 500);
 });
+
+Deno.test("rule analysis identifies Python missing-module failures", () => {
+  const analysis = analyzeLogsWithRules(
+    "Traceback\nModuleNotFoundError: No module named 'requests'",
+  );
+  assertEquals(analysis.category, "python-import");
+  assertEquals(analysis.evidence, [
+    "ModuleNotFoundError: No module named 'requests'",
+  ]);
+});
+
+Deno.test(
+  "rule analysis identifies .NET compiler diagnostics with file and line evidence",
+  () => {
+    const line =
+      "src/App.cs(18,9): error CS0103: The name 'missing' does not exist";
+    const analysis = analyzeLogsWithRules(line);
+    assertEquals(analysis.category, "dotnet-build");
+    assertEquals(analysis.evidence, [line]);
+  },
+);
+
+Deno.test("rule analysis identifies Rust compiler error codes", () => {
+  const analysis = analyzeLogsWithRules("error[E0308]: mismatched types");
+  assertEquals(analysis.category, "rust-build");
+  assertEquals(analysis.evidence, ["error[E0308]: mismatched types"]);
+});
+
+Deno.test("rule analysis identifies Go unresolved symbols", () => {
+  const analysis = analyzeLogsWithRules(
+    "main.go:12:2: undefined: missingFunction",
+  );
+  assertEquals(analysis.category, "go-build");
+  assertEquals(analysis.evidence, [
+    "main.go:12:2: undefined: missingFunction",
+  ]);
+});
+
+Deno.test(
+  "rule analysis identifies GitHub Actions workflow configuration errors",
+  () => {
+    const analysis = analyzeLogsWithRules(
+      "Invalid workflow file: .github/workflows/ci.yml#L12",
+    );
+    assertEquals(analysis.category, "github-actions-config");
+    assertEquals(analysis.evidence, [
+      "Invalid workflow file: .github/workflows/ci.yml#L12",
+    ]);
+  },
+);
+
+Deno.test(
+  "rule analysis identifies missing workflow secrets without exposing secret values",
+  () => {
+    const analysis = analyzeLogsWithRules(
+      "Error: Input required and not supplied: DEPLOY_TOKEN",
+    );
+    assertEquals(analysis.category, "missing-configuration");
+    assertEquals(analysis.evidence, [
+      "Error: Input required and not supplied: DEPLOY_TOKEN",
+    ]);
+  },
+);
+
+Deno.test("rule analysis identifies runner disk exhaustion", () => {
+  const analysis = analyzeLogsWithRules(
+    "write /tmp/cache: no space left on device",
+  );
+  assertEquals(analysis.category, "disk-space");
+  assertEquals(analysis.evidence, [
+    "write /tmp/cache: no space left on device",
+  ]);
+});

@@ -23,9 +23,20 @@ type Run = {
   completed_at: string | null;
 };
 type Repository = { github_repo_id: number; full_name: string };
+type Job = {
+  github_job_id: number;
+  github_run_id: number;
+  name: string;
+  status: string | null;
+  conclusion: string | null;
+  failed_step_name: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+};
 type Analysis = {
   id: string;
   github_run_id: number;
+  github_job_id: number | null;
   category: string | null;
   cause: string | null;
   confidence: "high" | "medium" | "low" | null;
@@ -47,9 +58,10 @@ export default function WorkflowRunsPage() {
   const [currentUserId, setCurrentUserId] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [loading, setLoading] = useState(true);
-  const [analyzingRunId, setAnalyzingRunId] = useState<number | null>(null);
+  const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const repositoryNames = useMemo(
@@ -85,22 +97,32 @@ export default function WorkflowRunsPage() {
       if (!selectedTeamId) {
         setRuns([]);
         setRepositories([]);
+        setJobs([]);
         setAnalyses([]);
         return;
       }
 
-      const [{ data: runRows, error: runsError }, { data: repositoryRows, error: repositoryError }, { data: analysisRows, error: analysisError }] = await Promise.all([
+      const [
+        { data: runRows, error: runsError },
+        { data: repositoryRows, error: repositoryError },
+        { data: jobRows, error: jobsError },
+        { data: analysisRows, error: analysisError },
+      ] = await Promise.all([
         supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
           .eq("team_id", selectedTeamId).order("run_started_at", { ascending: false }).limit(100),
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
-        supabase.from("failure_analyses").select("id,github_run_id,category,cause,confidence,fix_steps,evidence,created_at")
+        supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
+          .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
+        supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
       ]);
       if (runsError) throw runsError;
       if (repositoryError) throw repositoryError;
+      if (jobsError) throw jobsError;
       if (analysisError) throw analysisError;
       setRuns((runRows ?? []) as Run[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
+      setJobs((jobRows ?? []) as Job[]);
       setAnalyses((analysisRows ?? []) as Analysis[]);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load workflow history.");
@@ -119,22 +141,27 @@ export default function WorkflowRunsPage() {
     };
   }, [loadData]);
 
-  async function analyze(runId: number) {
-    setAnalyzingRunId(runId);
+  async function analyze(runId: number, jobId?: number) {
+    const requestKey = jobId === undefined ? "run:" + runId : "job:" + jobId;
+    setAnalyzingKey(requestKey);
     setError("");
     setNotice("");
     try {
       const { data, error: requestError } = await supabase.functions.invoke("analyze-failed-run", {
-        body: { team_id: teamId, run_id: runId },
+        body: { team_id: teamId, run_id: runId, ...(jobId === undefined ? {} : { job_id: jobId }) },
       });
       if (requestError) throw requestError;
       if (!data?.ok || !data.analysis) throw new Error("The analysis did not complete.");
-      setNotice(data.reused ? "An existing analysis was reused." : "Failure diagnostics completed.");
+      setNotice(data.reused
+        ? "An existing analysis was reused."
+        : jobId === undefined
+          ? "Workflow failure diagnostics completed."
+          : "Job-specific failure diagnostics completed.");
       await loadData();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Failure diagnostics are not available.");
     } finally {
-      setAnalyzingRunId(null);
+      setAnalyzingKey(null);
     }
   }
 
@@ -166,7 +193,8 @@ export default function WorkflowRunsPage() {
         {loading ? <p role="status">Loading workflow runs…</p> : runs.length === 0 ? (
           <p className="platform-muted">No workflow runs have been received for this workspace. Connect a GitHub App installation and configure its webhook.</p>
         ) : runs.map((run) => {
-          const analysis = analyses.find((item) => item.github_run_id === run.github_run_id);
+          const runAnalysis = analyses.find((item) => item.github_run_id === run.github_run_id && item.github_job_id === null);
+          const runJobs = jobs.filter((job) => job.github_run_id === run.github_run_id);
           const runFailed = run.status === "completed" && run.conclusion !== "success";
           return (
             <article className="platform-run-card" key={run.github_run_id}>
@@ -181,28 +209,75 @@ export default function WorkflowRunsPage() {
               <div className="platform-actions">
                 {run.html_url && <a href={run.html_url} target="_blank" rel="noreferrer">Open run ↗</a>}
                 {runFailed && (
-                  <button type="button" onClick={() => void analyze(run.github_run_id)} disabled={analyzingRunId === run.github_run_id}>
-                    <Search size={15} /> {analyzingRunId === run.github_run_id ? "Analyzing…" : analysis ? "Re-analyze failure" : "Analyze failure"}
+                  <button type="button" onClick={() => void analyze(run.github_run_id)} disabled={analyzingKey === "run:" + run.github_run_id}>
+                    <Search size={15} /> {analyzingKey === "run:" + run.github_run_id ? "Analyzing…" : runAnalysis ? "Re-analyze workflow" : "Analyze workflow"}
                   </button>
                 )}
               </div>
-              {analysis && (
+              {runJobs.length > 0 && (
+                <div className="platform-job-list">
+                  <h3>Workflow jobs</h3>
+                  {runJobs.map((job) => {
+                    const jobAnalysis = analyses.find((item) =>
+                      item.github_run_id === run.github_run_id && item.github_job_id === job.github_job_id
+                    );
+                    const jobFailed = job.conclusion === "failure";
+                    const jobKey = "job:" + job.github_job_id;
+                    return (
+                      <div className="platform-list-row" key={job.github_job_id}>
+                        <div>
+                          <strong>{job.name}</strong>
+                          <p>
+                            {job.conclusion ?? job.status ?? "unknown"}
+                            {job.failed_step_name ? " · Failed step: " + job.failed_step_name : ""}
+                          </p>
+                          {jobAnalysis && (
+                            <div className="platform-analysis">
+                              <strong>{jobAnalysis.category ?? "Failure analysis"}</strong>
+                              <span className="platform-status platform-status-neutral">{jobAnalysis.confidence ?? "unknown"} confidence</span>
+                              <p>{jobAnalysis.cause}</p>
+                              {jobAnalysis.evidence?.length > 0 && (
+                                <>
+                                  <h4>Exact log evidence</h4>
+                                  <ul>{jobAnalysis.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
+                                </>
+                              )}
+                              {jobAnalysis.fix_steps?.length > 0 && (
+                                <>
+                                  <h4>How to fix</h4>
+                                  <ol>{jobAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        {jobFailed && (
+                          <button type="button" onClick={() => void analyze(run.github_run_id, job.github_job_id)} disabled={analyzingKey === jobKey}>
+                            <Search size={14} /> {analyzingKey === jobKey ? "Analyzing…" : jobAnalysis ? "Re-analyze job" : "Diagnose job"}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {runAnalysis && (
                 <div className="platform-analysis">
                   <div className="platform-run-heading">
-                    <strong>{analysis.category ?? "Failure analysis"}</strong>
-                    <span className="platform-status platform-status-neutral">{analysis.confidence ?? "unknown"} confidence</span>
+                    <strong>{runAnalysis.category ?? "Failure analysis"}</strong>
+                    <span className="platform-status platform-status-neutral">{runAnalysis.confidence ?? "unknown"} confidence</span>
                   </div>
-                  <p>{analysis.cause}</p>
-                  {analysis.evidence?.length > 0 && (
+                  <p>{runAnalysis.cause}</p>
+                  {runAnalysis.evidence?.length > 0 && (
                     <>
                       <h3>Evidence</h3>
-                      <ul>{analysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                      <ul>{runAnalysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
                     </>
                   )}
-                  {analysis.fix_steps?.length > 0 && (
+                  {runAnalysis.fix_steps?.length > 0 && (
                     <>
                       <h3>Suggested next steps</h3>
-                      <ol>{analysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                      <ol>{runAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
                     </>
                   )}
                 </div>

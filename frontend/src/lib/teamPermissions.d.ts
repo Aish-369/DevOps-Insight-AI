@@ -1,5 +1,7 @@
 export type TeamRole = "Owner" | "Admin" | "Member";
 
+export function isValidEmailAddress(value: string): boolean;
+
 export function isValidTeamInvitationEmail(value: string): boolean;
 
 export function canManageTeamMember(
