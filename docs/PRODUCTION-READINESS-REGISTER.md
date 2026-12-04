@@ -31,7 +31,7 @@ This register separates code/CI verification from hosted deployment and live-pro
 
 | Area | Current status | Required action |
 |---|---|---|
-| Supabase Edge Function code deployment | COMPLETE | 11/11 functions report ACTIVE; eight user-facing functions redeployed with production/preview CORS allow-list, and invitation creation no longer depends on Resend |
+| Supabase Edge Function code deployment | COMPLETE | 11/11 functions report ACTIVE; nine user-facing functions redeployed with production/preview CORS allow-list, and invitation creation no longer depends on Resend |
 | Hosted migrations | COMPLETE | Nine expected migrations verified; do not reapply |
 | Frontend deployment and CI | COMPLETE | Current main deployment READY and frontend CI green |
 | Supabase Edge Function secrets | PARTIALLY CONFIGURATION-DEPENDENT | GitHub App, scheduler and optional alert providers still need setup; production CORS and share-link invitations no longer require APP_BASE_URL or Resend |
