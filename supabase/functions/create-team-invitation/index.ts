@@ -124,31 +124,6 @@ Deno.serve(async (request: Request) => {
     const inviteUrl = new URL("/accept-invitation", appBaseUrl);
     inviteUrl.searchParams.set("token", token);
 
-    try {
-      await sendEmail(
-        email,
-        `You have been invited to ${String(team.name)}`,
-        `<p>You have been invited to join <strong>${
-          escapeHtml(String(team.name))
-        }</strong> as a ${requestedRole}.</p>
-         <p><a href="${
-          escapeHtml(inviteUrl.toString())
-        }">Accept invitation</a></p>
-         <p>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p>`,
-      );
-    } catch {
-      await context.admin
-        .from("team_invitations")
-        .delete()
-        .eq("id", invitation.id)
-        .eq("status", "pending");
-      throw new HttpError(
-        503,
-        "INVITATION_DELIVERY_FAILED",
-        "The invitation email could not be delivered. No pending invitation was left behind.",
-      );
-    }
-
     await writeAudit(
       context.admin,
       teamId,
