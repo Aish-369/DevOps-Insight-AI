@@ -14,15 +14,15 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 
 | Secret name | Required for | Notes |
 |---|---|---|
-| `APP_BASE_URL` | Browser CORS and invitation links | Set to `https://dev-ops-insight-ai.vercel.app` |
+| `APP_BASE_URL` | Optional custom/preview frontend origin | Production origin is safely allow-listed and used as the invitation-link fallback; set this only when using a different trusted frontend origin |
 | `GITHUB_APP_ID` | GitHub App integration | Numeric GitHub App ID |
 | `GITHUB_APP_SLUG` | GitHub App installation URL | App slug |
 | `GITHUB_APP_PRIVATE_KEY` | GitHub App API calls | Full PEM private key; server-side only |
 | `GITHUB_WEBHOOK_SECRET` | Webhook signature validation | Must exactly match the GitHub App webhook secret |
 | `ALERT_SCHEDULER_SECRET` | Scheduled alert dispatch | Generate at least 32 random characters; use the identical value in GitHub Actions |
 | `ALERT_VERIFICATION_PEPPER` | Alert destination verification | Long, random, independent secret |
-| `RESEND_API_KEY` | Email invitations and email alerts | Only if email delivery is selected |
-| `EMAIL_FROM` | Email invitations and email alerts | Verified sender supported by the selected provider |
+| `RESEND_API_KEY` | Optional email alerts | Workspace invitations use secure copy-and-share links and do not require an email provider |
+| `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
 The internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
@@ -68,7 +68,7 @@ Use a non-production test repository and controlled accounts. Do not use custome
 3. Verify an invalid GitHub webhook signature is rejected. Then install the App on the test repository and confirm a signed `workflow_run` / `workflow_job` delivery is persisted once; replay the same delivery and verify deduplication.
 4. Trigger a controlled failing GitHub Actions workflow. Verify the run and jobs appear in the product, analysis fetches logs, secret-like values are redacted, and a recognized cause includes an exact evidence excerpt.
 5. Trigger an unknown failure and confirm the analyzer does not invent a root cause.
-6. Configure one alert channel only after confirming the provider can be used within the strict zero-cost policy. Verify destination verification, one delivery, duplicate suppression, retry limits and conservative `delivery_unknown` handling.
+6. Create a workspace invitation and verify the owner can copy the link, the intended user must sign in with the invited email, acceptance adds exactly one membership, and the link cannot be reused. Configure one alert channel only after confirming the provider can be used within the strict zero-cost policy. Verify destination verification, one delivery, duplicate suppression, retry limits and conservative `delivery_unknown` handling.
 7. Run the scheduled-dispatch workflow with the valid scheduler secret. Confirm the workflow returns `ok: true`; separately verify that an invalid secret cannot dispatch.
 8. Test owner/admin/member permissions and cross-workspace access denial using separate controlled accounts.
 9. Confirm Auth redirects and browser flows on the production origin.
