@@ -8,17 +8,21 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
     "CLOUDFLARE_AI_MODEL",
   ] as const;
   const original = keys.map((key) => Deno.env.get(key));
-  const restore = () => keys.forEach((key, index) => {
-    const value = original[index];
-    if (value === undefined) Deno.env.delete(key);
-    else Deno.env.set(key, value);
-  });
+  const restore = () =>
+    keys.forEach((key, index) => {
+      const value = original[index];
+      if (value === undefined) Deno.env.delete(key);
+      else Deno.env.set(key, value);
+    });
 
   try {
     keys.forEach((key) => Deno.env.delete(key));
-    const unconfigured = await analyzeWithOptionalProvider("Build failed", () => {
-      throw new Error("fetch must not be called");
-    });
+    const unconfigured = await analyzeWithOptionalProvider(
+      "Build failed",
+      () => {
+        throw new Error("fetch must not be called");
+      },
+    );
     assertEquals(unconfigured, null);
 
     Deno.env.set(keys[0], "0123456789abcdef0123456789abcdef");
@@ -50,7 +54,10 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
 
     const httpFailure = await analyzeWithOptionalProvider(
       "Build failed",
-      () => Promise.resolve(new Response("private provider detail", { status: 429 })),
+      () =>
+        Promise.resolve(
+          new Response("private provider detail", { status: 429 }),
+        ),
     );
     assertEquals(httpFailure, null);
 
