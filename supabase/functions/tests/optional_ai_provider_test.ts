@@ -27,10 +27,10 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
 
     const valid = await analyzeWithOptionalProvider(
       "Build failed\nnpm ERR! code ERESOLVE",
-      async (_input, init) => {
+      (_input, init) => {
         const body = JSON.parse(String(init?.body));
         assertEquals(body.max_tokens, 700);
-        return Response.json({
+        return Promise.resolve(Response.json({
           success: true,
           result: {
             response: JSON.stringify({
@@ -41,7 +41,7 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
               confidence: "medium",
             }),
           },
-        });
+        }));
       },
     );
     assertEquals(valid?.analysis.evidence, ["npm ERR! code ERESOLVE"]);
@@ -50,14 +50,14 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
 
     const httpFailure = await analyzeWithOptionalProvider(
       "Build failed",
-      async () => new Response("private provider detail", { status: 429 }),
+      () => Promise.resolve(new Response("private provider detail", { status: 429 })),
     );
     assertEquals(httpFailure, null);
 
     const inventedEvidence = await analyzeWithOptionalProvider(
       "Build failed",
-      async () =>
-        Response.json({
+      () =>
+        Promise.resolve(Response.json({
           success: true,
           result: {
             response: JSON.stringify({
@@ -68,7 +68,7 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
               confidence: "high",
             }),
           },
-        }),
+        })),
     );
     assertEquals(inventedEvidence?.analysis.category, "unknown");
     assertEquals(inventedEvidence?.analysis.fix_steps, []);
