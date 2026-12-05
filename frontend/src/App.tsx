@@ -37,7 +37,9 @@ export default function App() {
       <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
 
       <Route path="/integrations" element={<ProtectedRoute><IntegrationsPage /></ProtectedRoute>} />
-      <Route path="/integrations/github/callback" element={<ProtectedRoute><GithubInstallationCallbackPage /></ProtectedRoute>} />
+      {/* GitHub must be able to return here before the app checks the existing session.
+          The callback page preserves its query string and asks the user to sign in if needed. */}
+      <Route path="/integrations/github/callback" element={<GithubInstallationCallbackPage />} />
 
       <Route path="/workflow-runs" element={<ProtectedRoute><WorkflowRunsPage /></ProtectedRoute>} />
       <Route path="/team-chat" element={<ProtectedRoute><TeamChatPage /></ProtectedRoute>} />

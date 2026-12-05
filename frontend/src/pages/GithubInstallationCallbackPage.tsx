@@ -3,19 +3,34 @@ import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import "./PlatformPages.css";
 
+type CallbackResult = { status: string; message: string };
+
 export default function GithubInstallationCallbackPage() {
   const [params] = useSearchParams();
-  const requestRef = useRef<Promise<{ status: string; message: string }> | null>(null);
+  const requestRef = useRef<Promise<CallbackResult> | null>(null);
   const [status, setStatus] = useState("processing");
   const [message, setMessage] = useState("Verifying the GitHub installation…");
 
   const installationId = Number(params.get("installation_id"));
   const state = params.get("state") ?? "";
   const setupAction = params.get("setup_action");
+  const callbackPath = window.location.pathname + window.location.search;
+  const loginHref = "/login?next=" + encodeURIComponent(callbackPath);
 
   useEffect(() => {
     let active = true;
-    async function complete(): Promise<{ status: string; message: string }> {
+    async function complete(): Promise<CallbackResult> {
+      // GitHub's setup callback can arrive after the browser session has expired.
+      // Preserve the one-time state in the URL and resume this exact callback after login.
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) {
+        return {
+          status: "auth-required",
+          message: "Sign in to DevOps Insight AI to finish connecting this GitHub installation. This callback will be preserved.",
+        };
+      }
+
       if (setupAction === "request") {
         throw new Error("The GitHub installation request was sent to the organization owner. Complete approval in GitHub, then retry the connection.");
       }
@@ -49,8 +64,7 @@ export default function GithubInstallationCallbackPage() {
       };
     }
 
-    // React StrictMode replays effects in development; reuse a single promise
-    // so the one-time GitHub OAuth state is not submitted twice from this tab.
+    // React StrictMode replays effects in development; reuse one promise per mounted callback.
     if (!requestRef.current) requestRef.current = complete();
     void requestRef.current.then((result) => {
       if (!active) return;
@@ -71,9 +85,10 @@ export default function GithubInstallationCallbackPage() {
     <main className="platform-page">
       <section className="platform-card">
         <p className="platform-eyebrow">DEVOPS INSIGHT AI / GITHUB CALLBACK</p>
-        <h1>{status === "success" ? "GitHub connected" : status === "processing" ? "Connecting GitHub…" : "GitHub connection"}</h1>
+        <h1>{status === "success" ? "GitHub connected" : status === "processing" ? "Connecting GitHub…" : status === "auth-required" ? "Sign in to finish connecting" : "GitHub connection"}</h1>
         {status === "processing" ? <p role="status">{message}</p> : <p className={status === "success" ? "platform-success" : "platform-error"} role={status === "error" ? "alert" : "status"}>{message}</p>}
-        {status !== "processing" && <Link className="platform-primary-link" to="/integrations">Open integrations</Link>}
+        {status === "auth-required" && <Link className="platform-primary-link" to={loginHref}>Sign in and continue</Link>}
+        {status !== "processing" && status !== "auth-required" && <Link className="platform-primary-link" to="/integrations">Open integrations</Link>}
       </section>
     </main>
   );
