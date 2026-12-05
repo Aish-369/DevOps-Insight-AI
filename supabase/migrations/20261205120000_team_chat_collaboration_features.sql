@@ -25,6 +25,8 @@ CREATE TABLE public.team_message_reads (
   PRIMARY KEY (team_id, user_id)
 );
 
+GRANT UPDATE, DELETE ON TABLE public.team_messages TO authenticated;
+
 ALTER TABLE public.team_message_reactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_message_reads ENABLE ROW LEVEL SECURITY;
 REVOKE ALL PRIVILEGES ON TABLE public.team_message_reactions, public.team_message_reads FROM PUBLIC, anon, authenticated;
