@@ -1,5 +1,5 @@
 import { fetchWithTimeout, readResponseBytes } from "./http.ts";
-import { parseAnalysis, type FailureAnalysis } from "./ai-analysis.ts";
+import { type FailureAnalysis, parseAnalysis } from "./ai-analysis.ts";
 
 const MAX_PROVIDER_RESPONSE_BYTES = 32_000;
 const MAX_PROMPT_LOG_CHARS = 18_000;
@@ -85,7 +85,10 @@ export async function analyzeWithOptionalProvider(
     const result = (payload as Record<string, unknown>).result;
     if (typeof result !== "object" || result === null) return null;
     const content = (result as Record<string, unknown>).response;
-    if (typeof content !== "string" || content.length > MAX_PROVIDER_RESPONSE_BYTES) {
+    if (
+      typeof content !== "string" ||
+      content.length > MAX_PROVIDER_RESPONSE_BYTES
+    ) {
       return null;
     }
 
