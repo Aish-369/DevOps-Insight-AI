@@ -768,12 +768,28 @@ export async function handleGithubWebhook(
       .is("deleted_at", null)
       .maybeSingle();
 
-    if (installationError || !installation) {
+    if (installationError) {
+      throw new HttpError(
+        500,
+        "INSTALLATION_MAPPING_LOOKUP_FAILED",
+        "The GitHub installation mapping could not be checked.",
+      );
+    }
+    if (!installation) {
+      // The GitHub App can deliver installation_repositories/workflow events
+      // before the browser callback finishes creating the team mapping. Do not
+      // terminally acknowledge this delivery: return 503 so GitHub retries it.
+      // The duplicate-delivery path treats failed rows as retryable.
       await admin.from("webhook_events").update({
-        status: "unmatched",
+        status: "failed",
+        attempts: deliveryAttempt,
         last_error: "INSTALLATION_NOT_MAPPED",
       }).eq("delivery_id", deliveryId);
-      return jsonResponse(request, { ok: true, unmatched: true });
+      return jsonResponse(
+        request,
+        { error: "INSTALLATION_NOT_MAPPED_RETRY" },
+        503,
+      );
     }
 
     if (eventType === "installation_repositories") {
