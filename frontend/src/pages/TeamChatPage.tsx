@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { readActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import "./IncidentChatPage.css";
 
 type TeamMessage = { id:string; team_id:string; sender_id:string; body:string; created_at:string };
@@ -44,9 +45,12 @@ export default function TeamChatPage(){
         if(!active)return;
         setUserId(authData.user.id);
         const {data:memberships,error:membershipError}=await supabase.from("team_members")
-          .select("team_id,teams(name)").eq("user_id",authData.user.id).limit(1);
+          .select("team_id,joined_at,teams(name)").eq("user_id",authData.user.id)
+          .order("joined_at",{ascending:true});
         if(membershipError) throw membershipError;
-        const membership=memberships?.[0] as {team_id:string;teams:{name:string}|{name:string}[]|null}|undefined;
+        const preferredTeamId=readActiveWorkspaceId(authData.user.id);
+        const membership=(memberships??[]).find(item=>item.team_id===preferredTeamId)??memberships?.[0];
+
         if(!membership) throw new Error("You are not a member of a workspace yet. Create or join a workspace to use team chat.");
         const id=membership.team_id;
         const related=Array.isArray(membership.teams)?membership.teams[0]:membership.teams;
