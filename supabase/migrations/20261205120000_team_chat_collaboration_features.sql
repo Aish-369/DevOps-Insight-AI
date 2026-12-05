@@ -37,7 +37,7 @@ CREATE POLICY team_message_reactions_insert_self ON public.team_message_reaction
   FOR INSERT TO authenticated WITH CHECK (
     private.is_team_member(team_id)
     AND user_id = (SELECT auth.uid())
-    AND EXISTS (SELECT 1 FROM public.team_messages m WHERE m.id = message_id AND m.team_id = team_id)
+    AND EXISTS (SELECT 1 FROM public.team_messages m WHERE m.id = message_id AND m.team_id = team_message_reactions.team_id)
   );
 CREATE POLICY team_message_reactions_delete_self ON public.team_message_reactions
   FOR DELETE TO authenticated USING (user_id = (SELECT auth.uid()) AND private.is_team_member(team_id));
