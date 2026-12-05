@@ -34,8 +34,10 @@
 ### Zero-cost failure diagnostics
 - Authenticated team members can request analysis of completed unsuccessful workflow runs.
 - Logs are size-bounded and common credential patterns are redacted before analysis.
-- The current zero-cost analyzer uses deterministic log signatures (`rules-v1`) for common dependency, module, TypeScript, lint, test, permissions, network and Docker failures.
-- Results include exact verified log evidence, proposed next steps and a confidence label; unknown signatures remain low-confidence and require human review.
+- The default analyzer uses deterministic log signatures for common dependency, module, TypeScript, lint, test, permissions, network, Docker and language build failures.
+- Unknown signatures may use an optional Cloudflare Workers AI fallback only when all three server-side settings are configured; otherwise the deterministic low-confidence result is retained.
+- AI receives redacted, bounded logs; its evidence is checked against the source logs, and unverifiable evidence causes a low-confidence fallback with no suggested fixes.
+- Provider failures, invalid responses, missing credentials and timeouts do not break analysis. No AI provider is required for the core feature.
 - Daily analysis usage is reserved by an atomic PostgreSQL function and capped per team.
 - This implementation is deterministic diagnostics, not an LLM. It makes no hosted-model requests, requires no AI API key, and never applies code changes automatically.
 
@@ -55,7 +57,7 @@
 | GitHub | GitHub App + webhooks | Repository access, workflow events, logs |
 | Email alerts | Optional Resend integration | Only when email alert delivery is explicitly configured |
 | Telegram | Telegram Bot API | Verified chat delivery |
-| CI diagnostics | In-process deterministic rules | Evidence-backed zero-cost failure signatures |
+| CI diagnostics | Deterministic rules + optional Cloudflare Workers AI | Evidence-verified failure analysis with deterministic fallback |
 
 The frontend talks to Supabase using only a publishable/anon key. The service-role key and all provider secrets remain in Edge Function/server configuration and are never Vite variables.
 
@@ -125,7 +127,7 @@ Database CI runs PostgreSQL 17.11 in an isolated GitHub Actions service containe
 
 Follow docs/PHASE-3-OPERATIONS.md for project verification, Auth redirect configuration, Edge Function secrets, GitHub App permissions/webhooks, alert providers and scheduler setup. The currently verified frontend origin is `https://dev-ops-insight-ai.vercel.app`.
 
-Required Edge Function environment variables are listed in supabase/functions/.env.example. That file contains placeholders only. The current CI diagnostics need no AI provider secret. Keep optional alert credentials out of Git.
+Required Edge Function environment variables are listed in supabase/functions/.env.example. That file contains placeholders only. The default CI diagnostics need no AI provider secret. Optional AI fallback uses `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` as server-side Edge Function secrets only. Leave them unset for deterministic-only operation. Check Cloudflare's current pricing, limits and data terms before enabling. Keep all provider credentials out of Git.
 
 ## Repository workflow
 

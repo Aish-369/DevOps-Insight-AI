@@ -14,13 +14,14 @@ import { redactSecrets, sha256Hex } from "../_shared/security.ts";
 import { unzipSync } from "fflate";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
+import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
 
 const MAX_LOG_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_LOG_TEXT_CHARS = 120_000;
 const MAX_LOG_ENTRY_BYTES = 1_000_000;
 const MAX_LOG_ARCHIVE_FILES = 200;
 const MAX_LOG_TOTAL_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
-const ANALYSIS_RULESET_VERSION = "ci-rules-v2";
+const ANALYSIS_RULESET_VERSION = "ci-rules-v3";
 
 async function fetchRunLogs(
   installationId: number,
@@ -321,9 +322,13 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    // Zero-cost deterministic diagnostics: no external AI provider or API key.
-    const analysis = analyzeLogsWithRules(logText);
-    const model = "rules-v1";
+    // Rules are the default. Optional AI is used only when rules cannot classify the failure.
+    const ruleAnalysis = analyzeLogsWithRules(logText);
+    const providerAnalysis = ruleAnalysis.category === "unknown"
+      ? await analyzeWithOptionalProvider(logText)
+      : null;
+    const analysis = providerAnalysis?.analysis ?? ruleAnalysis;
+    const model = providerAnalysis?.model ?? "rules-v1";
     const tokensIn: number | null = null;
     const tokensOut: number | null = null;
     const { data: saved, error: saveError } = await context.admin.from(
