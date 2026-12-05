@@ -106,3 +106,5 @@
   .incident-unread,.incident-pinned { padding:9px 14px; }
   .incident-reaction-add { margin-left:0; }
 }
+
+.incident-seen { display:block; margin-top:5px; color:#7c70bf; font-size:10px; text-align:right; }
