@@ -93,6 +93,23 @@ Deno.serve(async (request: Request) => {
       );
     }
 
+    const installation = await githubAppRequest<GithubInstallation>(
+      "/app/installations/" + installationId,
+    );
+    if (
+      installation.id !== installationId ||
+      !installation.account?.login ||
+      !installation.account.type
+    ) {
+      throw new HttpError(
+        400,
+        "INSTALLATION_NOT_FOUND",
+        "GitHub did not return a valid installation.",
+      );
+    }
+
+    // Verify the installation with GitHub before consuming the one-time state.
+    // A transient GitHub API failure must not make a valid callback unretryable.
     const claimedAt = new Date().toISOString();
     const { data: claimedState, error: claimError } = await context.admin
       .from("github_installation_states")
@@ -108,21 +125,6 @@ Deno.serve(async (request: Request) => {
         409,
         "INSTALLATION_STATE_ALREADY_USED",
         "This GitHub installation callback was already used. Start a new connection.",
-      );
-    }
-
-    const installation = await githubAppRequest<GithubInstallation>(
-      "/app/installations/" + installationId,
-    );
-    if (
-      installation.id !== installationId ||
-      !installation.account?.login ||
-      !installation.account.type
-    ) {
-      throw new HttpError(
-        400,
-        "INSTALLATION_NOT_FOUND",
-        "GitHub did not return a valid installation.",
       );
     }
 
