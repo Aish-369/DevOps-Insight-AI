@@ -19,7 +19,7 @@ export default function TeamChatPage(){
   const [draft,setDraft]=useState(""); const [loading,setLoading]=useState(true); const [sending,setSending]=useState(false); const [error,setError]=useState(""); const [realtimeStatus,setRealtimeStatus]=useState("CONNECTING");
   const [replyTo,setReplyTo]=useState<TeamMessage|null>(null); const [editing,setEditing]=useState<TeamMessage|null>(null); const [showEmoji,setShowEmoji]=useState(false);
   const [search,setSearch]=useState(""); const [typingUsers,setTypingUsers]=useState<string[]>([]); const [onlineUsers,setOnlineUsers]=useState<string[]>([]);
-  const listRef=useRef<HTMLDivElement|null>(null); const typingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const listRef=useRef<HTMLDivElement|null>(null); const chatChannel=useRef<ReturnType<typeof supabase.channel>|null>(null); const typingTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const loadMessages=useCallback(async(id:string)=>{const {data,error:queryError}=await supabase.from("team_messages").select("id,team_id,sender_id,body,created_at,reply_to_message_id,edited_at,deleted_at,pinned_at,pinned_by").eq("team_id",id).order("created_at",{ascending:true}).limit(100);if(queryError)throw queryError;setMessages((data??[]) as TeamMessage[]);},[]);
   const loadExtras=useCallback(async(id:string)=>{const [r,rr]=await Promise.all([supabase.from("team_message_reactions").select("id,message_id,user_id,emoji").eq("team_id",id),supabase.from("team_message_reads").select("user_id,last_read_at").eq("team_id",id)]);if(!r.error)setReactions((r.data??[]) as Reaction[]);if(!rr.error)setReceipts((rr.data??[]) as ReadReceipt[]);},[]);
   useEffect(()=>{let active=true;let channel:ReturnType<typeof supabase.channel>|null=null;
@@ -34,9 +34,9 @@ export default function TeamChatPage(){
         .on("postgres_changes",{event:"*",schema:"public",table:"team_message_reads",filter:"team_id=eq."+id},()=>{void loadExtras(id);})
         .on("broadcast",{event:"typing"},payload=>{const who=String(payload.payload?.user_id??"");if(who&&who!==authData.user.id){setTypingUsers(cur=>cur.includes(who)?cur:[...cur,who]);setTimeout(()=>setTypingUsers(cur=>cur.filter(x=>x!==who)),2500);}})
         .on("presence",{event:"sync"},()=>{const state=channel?.presenceState()??{};setOnlineUsers(Object.keys(state).filter(x=>x!==authData.user.id));})
-        .subscribe(async status=>{if(!active)return;setRealtimeStatus(status);if(status==="SUBSCRIBED"){await channel?.track({user_id:authData.user.id,online_at:new Date().toISOString()});await Promise.all([loadMessages(id),loadExtras(id)]);}});
+        .subscribe(async status=>{if(!active)return;setRealtimeStatus(status);if(status==="SUBSCRIBED"){chatChannel.current=channel;await channel?.track({user_id:authData.user.id,online_at:new Date().toISOString()});await Promise.all([loadMessages(id),loadExtras(id)]);}});
     }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to open team chat.");}finally{if(active)setLoading(false);}}
-    void initialize();return()=>{active=false;if(typingTimer.current)clearTimeout(typingTimer.current);if(channel)void supabase.removeChannel(channel);};
+    void initialize();return()=>{active=false;chatChannel.current=null;if(typingTimer.current)clearTimeout(typingTimer.current);if(channel)void supabase.removeChannel(channel);};
   },[loadMessages,loadExtras]);
   const visibleMessages=useMemo(()=>messages.filter(m=>!m.deleted_at&&(!search.trim()||m.body.toLowerCase().includes(search.toLowerCase()))),[messages,search]);
   const pinned=visibleMessages.filter(m=>m.pinned_at);
@@ -50,7 +50,7 @@ export default function TeamChatPage(){
   async function toggleReaction(messageId:string,emoji:string){if(!userId)return;const existing=reactions.find(r=>r.message_id===messageId&&r.user_id===userId&&r.emoji===emoji);const result=existing?await supabase.from("team_message_reactions").delete().eq("id",existing.id):await supabase.from("team_message_reactions").insert({message_id:messageId,team_id:teamId,user_id:userId,emoji});if(result.error)setError(result.error.message);else await loadExtras(teamId);}
   async function removeMessage(message:TeamMessage){if(!window.confirm("Delete this message?"))return;const {error:e}=await supabase.from("team_messages").delete().eq("id",message.id).eq("sender_id",userId);if(e)setError(e.message);else setMessages(cur=>cur.filter(m=>m.id!==message.id));}
   async function togglePin(message:TeamMessage){const pinnedAt=message.pinned_at?null:new Date().toISOString();const {error:e}=await supabase.from("team_messages").update({pinned_at:pinnedAt,pinned_by:pinnedAt?userId:null}).eq("id",message.id).eq("sender_id",userId);if(e)setError(e.message);else setMessages(cur=>cur.map(m=>m.id===message.id?{...m,pinned_at:pinnedAt,pinned_by:pinnedAt?userId:null}:m));}
-  function onDraftChange(value:string){setDraft(value);if(!teamId||!userId)return;const ch=supabase.channel("team-chat-"+teamId);void ch.send({type:"broadcast",event:"typing",payload:{user_id:userId}});}
+  function onDraftChange(value:string){setDraft(value);if(!teamId||!userId)return;void chatChannel.current?.send({type:"broadcast",event:"typing",payload:{user_id:userId}});}
   function startEdit(message:TeamMessage){setEditing(message);setReplyTo(null);setDraft(message.body);}
   function startReply(message:TeamMessage){setReplyTo(message);setEditing(null);}
   return <main className="platform-page platform-wide incident-chat-page">
