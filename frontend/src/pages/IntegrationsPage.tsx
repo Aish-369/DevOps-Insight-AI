@@ -96,6 +96,14 @@ export default function IntegrationsPage() {
 
   async function connectGithub() {
     if (!teamId) return;
+    // GitHub App Setup URL is pinned to the production origin. Starting from a
+    // Vercel preview would create a state on a different browser origin and
+    // lose the preview auth session when GitHub returns to production.
+    const productionOrigin = "https://dev-ops-insight-ai.vercel.app";
+    if (window.location.origin !== productionOrigin) {
+      window.location.assign(productionOrigin + "/integrations");
+      return;
+    }
     setConnecting(true);
     setError("");
     setNotice("");
