@@ -36,7 +36,7 @@ export default function TeamChatPage(){
         .on("presence",{event:"sync"},()=>{const state=channel?.presenceState()??{};setOnlineUsers(Object.keys(state).filter(x=>x!==authData.user.id));})
         .subscribe(async status=>{if(!active)return;setRealtimeStatus(status);if(status==="SUBSCRIBED"){chatChannel.current=channel;await channel?.track({user_id:authData.user.id,online_at:new Date().toISOString()});await Promise.all([loadMessages(id),loadExtras(id)]);}});
     }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to open team chat.");}finally{if(active)setLoading(false);}}
-    void initialize();return()=>{active=false;chatChannel.current=null;if(typingTimer.current)clearTimeout(typingTimer.current);if(channel)void supabase.removeChannel(channel);};
+    void initialize();const pendingTypingTimer=typingTimer.current;return()=>{active=false;chatChannel.current=null;if(pendingTypingTimer)clearTimeout(pendingTypingTimer);if(channel)void supabase.removeChannel(channel);};
   },[loadMessages,loadExtras]);
   const visibleMessages=useMemo(()=>messages.filter(m=>!m.deleted_at&&(!search.trim()||m.body.toLowerCase().includes(search.toLowerCase()))),[messages,search]);
   const pinned=visibleMessages.filter(m=>m.pinned_at);
