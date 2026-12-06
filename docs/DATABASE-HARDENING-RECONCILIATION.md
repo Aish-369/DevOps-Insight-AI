@@ -16,7 +16,7 @@ One GitHub file-creation call omitted its branch argument. GitHub created commit
 
 ### Current branch divergence
 
-As of 2026-12-06, PR #45 head `8d99be5ea693db3043ffb98fd2b3e296d46cc5d3` is **159 commits ahead and 19 commits behind** current `main`, with merge base `f0a1d05808448aa115384faf131e8625ef4b6256`. The 19 main-side commits include PR #42 callback-resume test coverage and PR #48 GitHub API rate-limit handling. Their net file changes are:
+As of 2026-12-06, PR #45 head `4879026c8717586a627089d2bd2d49ed41420d36` is **160 commits ahead and 19 commits behind** current `main`, with merge base `f0a1d05808448aa115384faf131e8625ef4b6256`. The 19 main-side commits include PR #42 callback-resume test coverage and PR #48 GitHub API rate-limit handling. Their net file changes are:
 
 - `frontend/e2e/auth-smoke.spec.ts`
 - `frontend/scripts/test-foundation-utils.mjs`
