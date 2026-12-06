@@ -11,3 +11,5 @@ export function canManageTeamMember(
 ): boolean;
 
 export function canManageWorkspace(role: string | null | undefined): boolean;
+
+export function canManageWorkspace(role: string | null | undefined): boolean;
