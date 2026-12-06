@@ -115,9 +115,9 @@ export default function WorkflowRunsPage() {
           .eq("team_id", selectedTeamId).order("github_updated_at", { ascending: false }).limit(runLimit),
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
         supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
-          .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
+          .eq("team_id", selectedTeamId).order("started_at", { ascending: false }).limit(Math.min(runLimit * 5, 5000)),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,created_at")
-          .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
+          .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(Math.min(runLimit, 500)),
       ]);
       if (runsError) throw runsError;
       if (repositoryError) throw repositoryError;
