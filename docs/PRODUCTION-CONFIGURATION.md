@@ -6,7 +6,7 @@ Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. 12 migration records are applied in the hosted database. Two Team Chat migration version identifiers differ from the checked-in filenames; do not run `supabase db push` until the source/history alignment is reconciled. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY at main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`, and main-branch Frontend, Database Security and Edge Functions CI passed. All 11 Supabase Edge Functions report ACTIVE, but the deployed `github-webhook` is operationally failing: at 2026-12-06 13:15:12 UTC the webhook table contained 6,517 records (5,914 failed, 598 unmatched, 1 processed), with zero installation mappings. Function logs showed 5,904 HTTP 503 webhook requests in the preceding 24 hours. No `complete-github-installation` invocation was observed; the most recent installation-link creation was on 2026-12-05 14:42 UTC. 12 migration records are applied in the hosted database. Two Team Chat migration version identifiers differ from the checked-in filenames; do not run `supabase db push` until the source/history alignment is reconciled. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
@@ -49,6 +49,8 @@ Create or use a GitHub App owned by the project owner. Configure:
 - Subscribe to: `installation`, `installation_repositories`, `workflow_run`, `workflow_job`, `push`, and `pull_request`.
 - Repository permissions: Metadata **Read-only** and Actions **Read-only** for repository listing and workflow log access. Do not grant write permissions unless a later reviewed feature explicitly requires them.
 - Store App ID, App slug and generated private key in Supabase as `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, and `GITHUB_APP_PRIVATE_KEY`.
+
+**Required GitHub App Setup URL:** `https://dev-ops-insight-ai.vercel.app/integrations/github/callback`. This frontend callback route is registered in the application router. GitHub must redirect a completed installation to this exact URL with `installation_id`, `setup_action` and the one-time `state` query parameter. The callback page then invokes the `complete-github-installation` Edge Function. Hosted logs currently show no invocation of that function, so verify the GitHub App's Setup URL in its settings before attempting another installation. A valid callback must create one row in `public.github_installations` for the authorized workspace.
 
 Install the App only on a controlled test repository first. Complete the app installation flow from the application and verify repository sync before connecting production repositories.
 
