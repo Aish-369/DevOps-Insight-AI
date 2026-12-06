@@ -97,7 +97,13 @@ Use a non-production test repository and controlled accounts. Do not use custome
 9. Confirm Auth redirects and browser flows on the production origin.
 10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
 
-## 9. Zero-cost and safety constraints
+## 9. Vercel public access gate
+
+Read-only Vercel project metadata reports SSO protection enabled with `deploymentType = all_except_custom_domains`. The configured domains are only Vercel-managed `.vercel.app` hostnames; no custom domain is configured. The production deployment for main SHA `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY, but anonymous access to the Vercel-managed production URL has not been established and may be gated by Vercel Authentication.
+
+Vercel documents Standard Protection as protecting previews/deployment URLs while leaving the production domain public. If public SaaS access is intended, verify in a clean unauthenticated browser and request approval to change the project scope to Standard Protection (`prod_deployment_urls_and_all_previews`). This is a Vercel project setting change; it was not changed in this audit. Standard Protection is available on Hobby, so no paid upgrade is required.
+
+## 10. Zero-cost and safety constraints
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
 - Default failure analysis uses deterministic local rules, not an LLM. An optional Cloudflare Workers AI fallback exists only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are configured. Keep those settings unset unless the provider's current cost, quota and payment requirements are confirmed to satisfy the strict zero-cost policy.
