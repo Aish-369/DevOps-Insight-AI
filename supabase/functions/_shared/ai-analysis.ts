@@ -17,6 +17,22 @@ const UNSAFE_RECOMMENDATION_PATTERNS = [
   /\bcurl\b.{0,120}\|\s*(?:sh|bash)\b/i,
   /\b(?:print|echo|cat|log|upload|expose|paste|share)\b.{0,80}\b(?:secret|token|password|private key|credential|environment variable)\b/i,
   /\b(?:disable|turn off|bypass)\b.{0,80}\b(?:rls|row[- ]level security|authentication|mfa|tls|ssl|webhook signature|branch protection|rate limiting)\b/i,
+  /\bdelete\s+from\b/i,
+  /\b(?:terraform|pulumi)\s+destroy\b/i,
+  /\bkubectl\s+delete\b/i,
+  /\bhelm\s+uninstall\b/i,
+  /\baws\s+cloudformation\s+delete-stack\b/i,
+  /\baz\s+group\s+delete\b/i,
+  /\bgcloud\s+projects\s+delete\b/i,
+  /\b(?:aws\s+s3|gsutil)\s+rm\b/i,
+  /\bdocker\s+system\s+prune\b/i,
+  /\bgit\s+reset\s+--hard\b/i,
+  /\bgit\s+clean\s+-[^\s]*f[^\s]*\b/i,
+  /\b(?:npm|pnpm|yarn)\s+audit\s+fix\s+--force\b/i,
+  /\bgrant\s+all(?:\s+privileges)?\b/i,
+  /\b(?:grant|alter\s+(?:role|user))\b.{0,120}\b(?:superuser|bypassrls|createrole|all\s+privileges)\b/i,
+  /\bchmod\s+-R\b.{0,40}\b777\b/i,
+  /\bdrop\s+owned\b/i,
 ];
 
 function containsUnsafeRecommendation(value: string): boolean {
