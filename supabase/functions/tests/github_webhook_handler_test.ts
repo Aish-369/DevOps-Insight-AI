@@ -327,7 +327,7 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
 
 function mockAdmin(config: RepositoryMockConfig): {
   client: ReturnType<WebhookHandlerDependencies["createAdminClient"]>;
-  writes: { pendingJobs: unknown[]; pendingUpdates: unknown[] };
+  writes: { pendingJobs: unknown[]; pendingUpdates: unknown[]; replayUpdates: unknown[] };
 } {
   const writes = {
     pendingJobs: [] as unknown[],
