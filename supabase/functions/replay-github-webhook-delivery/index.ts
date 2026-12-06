@@ -61,9 +61,12 @@ Deno.serve(async (request: Request) => {
         );
       }
       await requireTeamRole(context, teamId);
-      const { data: replayRequest, error: replayStatusError } = await context.admin
+      const { data: replayRequest, error: replayStatusError } = await context
+        .admin
         .from("webhook_replay_requests")
-        .select("id,delivery_id,attempt_number,status,github_delivery_id,last_error,created_at,updated_at")
+        .select(
+          "id,delivery_id,attempt_number,status,github_delivery_id,last_error,created_at,updated_at",
+        )
         .eq("id", requestId)
         .eq("team_id", teamId)
         .maybeSingle();
@@ -75,9 +78,17 @@ Deno.serve(async (request: Request) => {
         );
       }
       if (!replayRequest) {
-        throw new HttpError(404, "REPLAY_REQUEST_NOT_FOUND", "The replay request was not found.");
+        throw new HttpError(
+          404,
+          "REPLAY_REQUEST_NOT_FOUND",
+          "The replay request was not found.",
+        );
       }
-      return jsonResponse(request, { ok: true, replay_request: replayRequest }, 200);
+      return jsonResponse(
+        request,
+        { ok: true, replay_request: replayRequest },
+        200,
+      );
     }
 
     if (request.method !== "POST") {
