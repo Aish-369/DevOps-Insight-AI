@@ -157,8 +157,10 @@ export default function PipelinesPage() {
                 Repository
                 <select value={repositoryFilter} onChange={(event) => setRepositoryFilter(event.target.value)}>
                   <option value="all">All repositories</option>
-                  {repositories.map((repository) => (
-                    <option key={repository.github_repo_id} value={String(repository.github_repo_id)}>{repository.full_name}</option>
+                  {[...new Set(runs.map((run) => run.github_repo_id))].sort((a, b) => a - b).map((repositoryId) => (
+                    <option key={repositoryId} value={String(repositoryId)}>
+                      {repositoryNames.get(repositoryId) ?? "Repository " + repositoryId}
+                    </option>
                   ))}
                 </select>
               </label>
