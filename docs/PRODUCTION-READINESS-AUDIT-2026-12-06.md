@@ -32,7 +32,7 @@ No CRITICAL vulnerability was confirmed in this baseline. HIGH findings below ar
 
 - Project ACTIVE_HEALTHY; PostgreSQL 17.11; region `ap-northeast-1`.
 - 12 hosted migration records exist. The hosted Team Chat versions `20261205090540` and `20261205101946` differ from repository filenames `20261204153000_create_workspace_team_chat.sql` and `20261205120000_team_chat_collaboration_features.sql`. Hosted SQL bodies were not available for byte-for-byte comparison.
-- All 25 application tables in `public` and `private` have RLS enabled. No `anon` table grants were found on these application tables. Authenticated grants are limited to selected tables/operations.
+- All 26 application tables (25 in `public`, one in `private`) have RLS enabled. No `anon` table grants were found on these application tables. Authenticated grants are limited to selected tables/operations.
 - `private.api_rate_limits` has RLS enabled and no policies, but no anon/authenticated table grants; this is deny-by-default.
 - Nine inspected application SECURITY DEFINER functions have empty `search_path`. No public/private application views were found.
 - Auth trigger `on_auth_user_created` exists.
@@ -162,6 +162,10 @@ The current Team Chat uses a public Realtime channel for presence and typing; `r
 ### AUD-14 — MEDIUM: webhook processing can acknowledge success after status-write failure
 
 `github-webhook/handler.ts` ignores PostgREST errors from several webhook-event status updates. A handler can return HTTP 200 even when the status transition to processed/failed was not persisted, leaving a stale processing row and preventing GitHub from retrying the delivery. The deployed handler matches main apart from package-relative import paths. PR #44 introduces checked status updates that fail the request when persistence fails. This fix is not deployed.
+
+### AUD-15 — MEDIUM: Team Chat message metadata is not immutable
+
+The hosted `team_messages_update_own` RLS policy verifies that the sender is the authenticated user and remains a workspace member, but it does not freeze `team_id`, `reply_to_message_id`, or pin attribution fields. A user who belongs to multiple workspaces can move their own message between those workspaces or create a cross-workspace reply reference; pin metadata can also be spoofed through direct PostgREST updates. The deployed Team Chat schema has no metadata-guard trigger. PR #45 adds a database trigger and stricter column-level grants/constraints, with local database tests; it is not deployed.
 
 ## 3. Test coverage and gaps
 
