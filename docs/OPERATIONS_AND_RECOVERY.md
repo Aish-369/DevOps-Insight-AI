@@ -107,7 +107,9 @@ Supabase documents that target default privileges can affect restored table perm
 
 ### 4.1 GitHub webhook ingestion
 
-As of this audit, production webhook deliveries for installation ID `189071137` were reaching `github-webhook`, but the corresponding `github_installations` mapping was absent. The function returned HTTP 503. Production had zero installation mappings and zero repository mappings.
+As of the 2026-12-06 15:50:55 UTC production snapshot, webhook deliveries for installation ID `189071137` were reaching `github-webhook`, but the corresponding `github_installations` mapping was absent. The function returned HTTP 503. Production had zero installation mappings, zero repository mappings, zero workflow runs, and zero failure analyses.
+
+At that snapshot, `webhook_events` contained 10,123 `failed` rows and 598 `unmatched` rows; every failed/unmatched row had `last_error = INSTALLATION_NOT_MAPPED`. There was one processed row. The oldest unmatched delivery was received at `2026-12-04 16:10:50 UTC`. PR #44's controlled replay migration enforces a three-day replay window, so that oldest unmatched event reaches the window boundary at approximately `2026-12-07 16:10:50 UTC`. Re-query these counts and timestamps before any recovery operation; this is a time-sensitive snapshot.
 
 Recovery order:
 
