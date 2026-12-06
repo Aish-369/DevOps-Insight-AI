@@ -78,7 +78,7 @@ PREFLIGHT_STATUS="$(curl -sS -D "$RUNNER_TEMP/pr45-preflight.headers" -o "$RUNNE
 echo "Local Edge CORS preflight HTTP status: $PREFLIGHT_STATUS"
 cat "$RUNNER_TEMP/pr45-preflight.headers" || true
 test "$PREFLIGHT_STATUS" = "204"
-grep -qi "access-control-allow-origin: \\*" "$RUNNER_TEMP/pr45-preflight.headers"
+grep -Fqi 'access-control-allow-origin: *' "$RUNNER_TEMP/pr45-preflight.headers"
 echo "Local API gateway returned its CORS preflight response."
 
 # The Edge handler must reject an unapproved browser origin, independently
