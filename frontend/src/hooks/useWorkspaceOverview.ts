@@ -171,7 +171,7 @@ export function useWorkspaceOverview() {
         supabase.from("workflow_runs")
           .select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
           .eq("team_id", selectedTeamId)
-          .order("github_updated_at", { ascending: false })
+          .order("github_updated_at", { ascending: false, nullsFirst: false })
           .limit(runLimit),
         supabase.from("workflow_runs")
           .select("github_run_id", { count: "exact", head: true })
