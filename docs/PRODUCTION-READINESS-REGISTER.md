@@ -95,9 +95,10 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-09 | LOW | Documentation still reports old migration and webhook counts in several files. | Updated on the documentation branch. |
 | AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |
 | AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the documentation branch. |
-| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |\n| AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | Add membership-scoped Realtime policies, use private channels, and obtain separate approval to disable public access before production. |
+| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
+| AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | Add membership-scoped Realtime policies, use private channels, and obtain separate approval to disable public access before production. |
 
-No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers remain.
+No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers plus a MEDIUM Realtime authorization gap remain.
 
 ## Test and deployment evidence
 
