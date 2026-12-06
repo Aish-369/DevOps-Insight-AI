@@ -77,6 +77,32 @@ Deno.serve(async (request: Request) => {
 
     await requireTeamRole(context, teamId);
 
+    const { data: priorRequest, error: priorRequestError } = await context.admin
+      .from("webhook_replay_requests")
+      .select("id,delivery_id,team_id,requested_by,attempt_number,status")
+      .eq("idempotency_key", idempotencyKey)
+      .maybeSingle();
+    if (priorRequestError) {
+      throw new HttpError(500, "REPLAY_IDEMPOTENCY_LOOKUP_FAILED", "The replay request could not be verified.");
+    }
+    if (priorRequest) {
+      if (
+        priorRequest.delivery_id !== deliveryId ||
+        priorRequest.team_id !== teamId ||
+        priorRequest.requested_by !== context.user.id
+      ) {
+        throw new HttpError(409, "IDEMPOTENCY_KEY_REUSED", "This idempotency key belongs to a different replay request.");
+      }
+      return jsonResponse(request, {
+        ok: true,
+        idempotent: true,
+        request_id: priorRequest.id,
+        delivery_id: deliveryId,
+        attempt_number: priorRequest.attempt_number,
+        status: priorRequest.status,
+      }, 202);
+    }
+
     const { data: event, error: eventError } = await context.admin
       .from("webhook_events")
       .select("delivery_id,event_type,installation_id,status,attempts,last_error,received_at,dead")
