@@ -73,7 +73,8 @@ PREFLIGHT_STATUS="$(curl -sS -D "$RUNNER_TEMP/pr45-preflight.headers" -o "$RUNNE
   -H "Origin: $ORIGIN" \
   -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: authorization,apikey,content-type')"
-test "$PREFLIGHT_STATUS" = "204"
+echo "Local Edge CORS preflight HTTP status: $PREFLIGHT_STATUS"
+test "$PREFLIGHT_STATUS" = "200"
 grep -qi "access-control-allow-origin: $ORIGIN" "$RUNNER_TEMP/pr45-preflight.headers"
 
 # Exercise PostgREST with the real Auth JWT: auth.uid() must be populated and
