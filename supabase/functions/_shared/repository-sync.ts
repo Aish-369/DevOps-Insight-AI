@@ -4,7 +4,9 @@ export interface RepositorySyncRecord {
   active?: boolean;
 }
 
-/** Repositories already owned by a different workspace must never be reassigned. */
+/**
+ * Repositories already owned by a different workspace must never be reassigned.
+ */
 export function getForeignRepositoryIds(
   existing: RepositorySyncRecord[],
   requestedTeamId: string,
@@ -18,7 +20,10 @@ export function getForeignRepositoryIds(
   ].sort((left, right) => left - right);
 }
 
-/** Only a complete GitHub inventory can safely deactivate repositories omitted from it. */
+/**
+ * Only a complete GitHub inventory can safely deactivate repositories omitted
+ * from it.
+ */
 export function getStaleRepositoryIds(
   existing: RepositorySyncRecord[],
   syncedRepositoryIds: number[],
@@ -62,7 +67,10 @@ export type RepositoryPageDecision =
   | "empty_with_next_page"
   | "page_limit";
 
-/** A repository inventory is complete only when GitHub explicitly has no next page. */
+/**
+ * A repository inventory is complete only when GitHub explicitly has no next
+ * page.
+ */
 export function getRepositoryPageDecision(
   page: number,
   pageItemCount: number,
