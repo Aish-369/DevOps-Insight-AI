@@ -186,3 +186,40 @@ $chat_write_rate_limit_test$;
 
 RESET ROLE;
 ROLLBACK;
+
+DO $chat_write_rate_limit_triggers$
+DECLARE
+  v_missing text[];
+BEGIN
+  SELECT array_agg(expected.table_name)
+  INTO v_missing
+  FROM (
+    VALUES
+      ('team_messages', 'team_messages_write_rate_limit'),
+      ('incident_messages', 'incident_messages_write_rate_limit'),
+      ('team_message_reactions', 'team_message_reactions_write_rate_limit'),
+      ('team_message_reads', 'team_message_reads_write_rate_limit')
+  ) AS expected(table_name, trigger_name)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger AS trigger_row
+    WHERE trigger_row.tgrelid = format('public.%I', expected.table_name)::regclass
+      AND trigger_row.tgname = expected.trigger_name
+      AND NOT trigger_row.tgisinternal
+  );
+
+  IF v_missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Missing chat write rate-limit triggers: %', v_missing;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_proc AS procedure_row
+    WHERE procedure_row.oid = 'private.enforce_chat_write_rate_limit()'::regprocedure
+      AND procedure_row.prosecdef
+      AND procedure_row.proconfig @> ARRAY['search_path=']
+  ) THEN
+    RAISE EXCEPTION 'Chat write rate-limit trigger function must be SECURITY DEFINER with an empty search_path';
+  END IF;
+END;
+$chat_write_rate_limit_triggers$;
