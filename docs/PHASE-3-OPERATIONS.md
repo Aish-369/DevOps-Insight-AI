@@ -106,7 +106,7 @@ After deployment, verify:
 - User-authenticated team/invitation/member operations with owner, admin and member accounts.
 - GitHub App installation, repository sync and webhook signature rejection/acceptance using a non-production repository.
 - Alert-channel verification and email/Telegram delivery only for configured providers.
-- Zero-cost deterministic failure diagnostics and the existing per-team daily allowance; no AI endpoint or model secret is required.
+- Deterministic failure diagnostics and the existing per-team daily allowance; the optional Cloudflare Workers AI fallback must remain disabled unless separately approved under the zero-cost policy.
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
 
