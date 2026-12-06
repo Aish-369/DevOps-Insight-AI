@@ -14,6 +14,7 @@ interface AcceptInvitationResult {
   code?: string;
   team_id?: string;
   role?: string;
+  invitation_id?: string;
   already_accepted?: boolean;
 }
 
@@ -117,7 +118,7 @@ Deno.serve(async (request: Request) => {
         result.team_id,
         context.user.id,
         "team.invitation.accepted",
-        {},
+        { invitation_id: result.invitation_id },
       );
     }
 
