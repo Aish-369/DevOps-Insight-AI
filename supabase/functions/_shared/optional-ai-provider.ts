@@ -104,8 +104,17 @@ export async function analyzeWithOptionalProvider(
 
     const analysis = parseAnalysis(content, redactedLogs);
     return { analysis, model: "cloudflare-workers-ai:" + config.model };
-  } catch {
-    // Provider errors are intentionally non-fatal; callers retain rule results.
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    const errorCode = typeof error === "object" && error !== null &&
+        "code" in error && typeof error.code === "string"
+      ? error.code
+      : "AI_PROVIDER_ERROR";
+    // Log only stable metadata; never include provider bodies, prompts, or logs.
+    console.error("Optional AI provider failed", {
+      error_name: errorName,
+      error_code: errorCode,
+    });
     return null;
   }
 }
