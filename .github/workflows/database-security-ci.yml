@@ -98,12 +98,21 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_chat_fk_indexes.sql
+      - name: Apply atomic invitation lifecycle RPC proposal (CI-only)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_invitation_atomic_lifecycle.sql
       - name: Verify FK index definitions and workspace permission isolation
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database_fk_index_proposal_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workspace_permission_regression_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
+      - name: Verify invitation accept/revoke concurrency invariants
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: bash supabase/tests/invitation_concurrency_test.sh
       - name: Verify least privilege, RLS isolation and owner trigger
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
