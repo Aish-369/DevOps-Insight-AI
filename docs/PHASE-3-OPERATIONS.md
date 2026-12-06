@@ -1,7 +1,7 @@
 # Phase 3 — Operations and deployment guide
 
 **Confirmed Supabase target:** `mtrmvvtobbbjusiteyvp`  
-**Current state (2026-12-06):** 12 migrations are recorded as applied in the hosted database. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
+**Current state (2026-12-06):** 12 migration records are present in the hosted database. The two hosted Team Chat version IDs differ from checked-in filenames; do not run `supabase db push` until reconciliation is complete. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
 
 ## 1. Database state — already applied
 
@@ -16,11 +16,9 @@ The target project's migration history is:
 - `20261125134241_index_workflow_run_attempts_fk`
 - `20261204122241_enable_rls_private_api_rate_limits`
 - `20261204134008_create_realtime_incident_chat`
-- `20261204140926_allow_owner_to_select_new_workspace`
-- `20261205090540_create_workspace_team_chat`
-- `20261205101946_team_chat_collaboration_features`
+- `20261204140926_allow_owner_to_select_new_workspace`\n- `20261205090540_create_workspace_team_chat` (repository filename currently uses `20261204153000_...`)\n- `20261205101946_team_chat_collaboration_features` (repository filename currently uses `20261205120000_...`)
 
-Do not re-run these migrations. The live Team Chat migration versions (`20261205090540`, `20261205101946`) differ from the checked-in SQL filenames (`20261204153000`, `20261205120000`). The live schema matches the checked-in Team Chat SQL, but the migration version mismatch must be resolved before any `supabase db push`. The original incremental migrations were applied after a successful transaction/rollback validation. Workspace row counts for teams, members, invitations and projects were zero before and after. No database backup was created during this session; the migration set was additive/security-focused, and the existing workspace tables contained no rows at the time of application.
+Do not re-run these migrations. The hosted Team Chat version identifiers differ from the checked-in filenames. The hosted SQL bodies were not available for byte-for-byte comparison; preserve the existing history and do not use `supabase db push` until a reviewed reconciliation is prepared. The original incremental migrations were applied after a successful transaction/rollback validation. Workspace row counts for teams, members, invitations and projects were zero before and after. No database backup was created during this session; the migration set was additive/security-focused, and the existing workspace tables contained no rows at the time of application.
 
 The canonical repository migration `20261125134153_reliable_event_delivery.sql` is aligned with the hosted migration history and is applied and verified. The older `20261125112000_reliable_event_delivery.sql` path is retained as a documented no-op to prevent duplicate DDL on fresh databases. The follow-up migration `20261125134241_index_workflow_run_attempts_fk.sql` adds the missing composite index for the attempt-history foreign key. The hosted project currently has zero workflow runs and zero alert rows, so the reliability migration's legacy `processing`-alert transition did not alter existing alert data.
 
@@ -108,7 +106,7 @@ After deployment, verify:
 - User-authenticated team/invitation/member operations with owner, admin and member accounts.
 - GitHub App installation, repository sync and webhook signature rejection/acceptance using a non-production repository.
 - Alert-channel verification and email/Telegram delivery only for configured providers.
-- Zero-cost deterministic failure diagnostics and the existing per-team daily allowance; no AI endpoint or model secret is required.
+- Deterministic failure diagnostics and the existing per-team daily allowance; the optional Cloudflare Workers AI fallback must remain disabled unless separately approved under the zero-cost policy.
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
 
