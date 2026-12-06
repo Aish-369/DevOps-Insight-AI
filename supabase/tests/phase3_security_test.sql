@@ -434,7 +434,7 @@ VALUES ('20000000-0000-0000-0000-000000000001',
 INSERT INTO public.team_message_reads(team_id,user_id,last_read_at)
 VALUES ('10000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-000000000003',now());
-DO $
+DO $team_chat_member_access$
 BEGIN
   IF (SELECT count(*) FROM public.teams) <> 1 THEN
     RAISE EXCEPTION 'Member cannot see their team';
@@ -465,7 +465,7 @@ BEGIN
     RAISE EXCEPTION 'Member has direct invite write permission';
   END IF;
 END
-$;
+$team_chat_member_access$;
 
 RESET ROLE;
 
