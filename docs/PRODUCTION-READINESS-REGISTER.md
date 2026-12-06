@@ -1,16 +1,28 @@
 # Production Readiness Register
 
-Last reviewed: 2026-12-04  
+Last reviewed: 2026-12-06  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Integrated branch: `main`  
+Audited integrated branch: `main`  
+Audited main commit: `59cd017e81887bfef2aa022f0b1d11a02a07e75e`  
 Supabase project: `mtrmvvtobbbjusiteyvp`
 
-This register separates code/CI verification from hosted deployment and live-provider acceptance. Passing CI or deploying a function does not prove that GitHub, email, Telegram, or browser-to-production flows are operational.
+This register separates source-code/CI verification, hosted deployment, and real provider acceptance. A green build or ACTIVE Edge Function does not prove that GitHub ingestion, failure analysis, invitations, alerts, or cross-workspace isolation works end to end.
 
-## Verified current state
+## Current verified baseline
 
-- Supabase project is `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
-- Hosted migration history contains all ten applied migrations:
+### Repository and deployment
+
+- The default branch is `main`; the audited head is `59cd017e81887bfef2aa022f0b1d11a02a07e75e`.
+- Commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is a normal revert of the accidental workflow-only commit `9186c2094337fc4b580849005aafb3a1edae93ba`. The revert removes `.github/workflows/supabase-local-stack-security-ci.yml` from main without rewriting history.
+- Current main GitHub Actions checks passed: Frontend quality gates, Deno Edge Function checks, and PostgreSQL RLS/privilege integration tests (3/3).
+- Vercel Hobby production deployment for the exact main commit above is `READY`; production alias: https://dev-ops-insight-ai.vercel.app. Deployment record: https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm.
+- PR #45 remains open, draft, and unmerged. Its six GitHub Actions checks passed on head `be4d8a53790b5f0939637f6364b643c8aafa7d98`; its Vercel preview check failed with a provider build-rate-limit/upgrade message. No paid upgrade was made.
+- Open work relevant to production readiness: PRs #39, #40, #41, #42, #43, #44, and #45. None is treated as merged merely because its checks passed.
+
+### Hosted Supabase inventory — read-only
+
+- Project status: `ACTIVE_HEALTHY`; PostgreSQL 17.11; region `ap-northeast-1`.
+- Hosted migration history contains 12 records:
   - `20261112100118_create_team_workspace_foundation`
   - `20261125111227_secure_workspace_data_plane`
   - `20261125111400_index_phase3_foreign_keys`
@@ -21,57 +33,81 @@ This register separates code/CI verification from hosted deployment and live-pro
   - `20261204122241_enable_rls_private_api_rate_limits`
   - `20261204134008_create_realtime_incident_chat`
   - `20261204140926_allow_owner_to_select_new_workspace`
-- `private.api_rate_limits` now has RLS enabled; direct `anon`/`authenticated` privileges remain revoked, while `service_role` retains required CRUD privileges and bypass-RLS access.
-- All 11 repository Edge Functions were deployed and the live Supabase inventory returned 11 functions with status `ACTIVE`: `accept-team-invitation`, `analyze-failed-run`, `complete-github-installation`, `create-github-installation-link`, `create-team-invitation`, `dispatch-alerts`, `github-webhook`, `manage-team-member`, `revoke-team-invitation`, `sync-github-installation`, `verify-alert-channel`.
-- Function gateway JWT verification is disabled as declared in `supabase/config.toml`; user-facing functions perform their own Supabase user validation and role checks, GitHub webhook verifies HMAC signatures, and scheduled dispatch checks its independent scheduler secret. Keep these in-function checks intact.
-- Vercel production deployment for commit `816878f46f83c5b5fcf86f526e16767d2f0ffd91` is `READY`; verified project alias: `https://dev-ops-insight-ai.vercel.app`.
-- Frontend CI for the same main commit passed, including npm audit, Vite security floor, unit tests, lint, typecheck, production build, Playwright browser regression and source archive packaging.
-- PR #14 (zero-cost deterministic diagnostics) and PR #15 (dependency security remediation) are merged. PR #15 patched `cross-spawn` and React Router dependency advisories.
-- Failure diagnostics are deterministic rules, not an LLM. No hosted model or AI API key is required.
+  - `20261205090540_create_workspace_team_chat`
+  - `20261205101946_team_chat_collaboration_features`
+- **Migration history alignment is BLOCKED:** the two hosted Team Chat versions above do not match the checked-in filenames `20261204153000_create_workspace_team_chat.sql` and `20261205120000_team_chat_collaboration_features.sql`. The hosted SQL bodies were not available for byte-for-byte comparison. Do not run `supabase db push`, reset production, edit applied migrations, or fabricate migration-history rows.
+- All 25 application tables in `public` and `private` have RLS enabled. No `anon` table grants were found on those application tables. Authenticated grants exist only on selected tables/operations; `service_role` has server-side access.
+- `private.api_rate_limits` has RLS enabled and no policies; read-only grants inspection found no `anon` or `authenticated` table grants. This is currently deny-by-default, not evidence of client exposure.
+- Nine inspected application `SECURITY DEFINER` functions have an empty `search_path`. Private membership predicates are executable by authenticated users; internal helpers are not directly executable by client roles; the AI quota and API rate-limit RPCs are restricted to `service_role`.
+- No application views were found in `public` or `private`.
+- The Auth `on_auth_user_created` trigger exists. The read-only inventory returned four Auth users and four profile rows.
+- Hosted application row counts: one team, one team member, one invitation, zero GitHub installations, zero synced repositories, and zero workflow runs.
+- Storage has zero buckets and zero objects. Storage system tables have RLS enabled; no application Storage policies were found. The application currently has no configured Storage workflow.
+- All 11 repository Edge Functions are present in the hosted project and report `ACTIVE`. Their gateway `verify_jwt` setting is false; user-facing handlers must therefore retain their own bearer-token validation and role checks, while webhook and scheduler endpoints must retain their separate signature/secret validation.
 
-## Remaining production blockers
+### GitHub integration and webhook state
 
-| Area | Current status | Required action |
-|---|---|---|
-| Supabase Edge Function code deployment | COMPLETE | 11/11 functions report ACTIVE; nine user-facing functions redeployed with production/preview CORS allow-list, and invitation creation no longer depends on Resend |
-| Hosted migrations | COMPLETE | All ten hosted migrations verified; do not reapply |
-| Frontend deployment and CI | COMPLETE ON MAIN | Main production deployment is READY and main CI is green; PR #26 CI is green but its Vercel status is rate-limited, so the exact PR head is not deployed |
-| Supabase Edge Function secrets | PARTIALLY CONFIGURATION-DEPENDENT | GitHub App, scheduler and optional alert providers still need setup; production CORS and share-link invitations no longer require APP_BASE_URL or Resend |
-| GitHub App registration and installation | NOT VERIFIED | Configure App ID, slug, private key, webhook secret, required events/permissions; install on a non-production test repository |
-| GitHub webhook live ingestion | NOT TESTED | Verify signature rejection, valid delivery persistence and duplicate-delivery handling |
-| Failure-log analysis end-to-end | NOT TESTED | Trigger a controlled failing workflow and verify evidence, diagnosis and unknown-case handling |
-| Scheduler | BLOCKED | Add repository variable `SUPABASE_FUNCTIONS_URL` and matching repository/Supabase secret `ALERT_SCHEDULER_SECRET`; run workflow_dispatch |
-| Workspace creation and invitations | CODE + MIGRATION PRESENT; LIVE ACCEPTANCE PENDING | The owner SELECT migration is applied and PostgreSQL CI passes; live logs showed a 403 on workspace INSERT before that migration, and no post-migration creation test is recorded. Create a test workspace, then verify invite, email matching and one-time acceptance |
-| Email alerts | NOT CONFIGURED / NOT TESTED | Configure Resend and verified sender only if this channel is selected |
-| Telegram alerts | NOT CONFIGURED / NOT TESTED | Configure Telegram bot token only if this channel is selected |
-| Supabase Auth Site URL / redirect allow-list | NOT VERIFIED | Confirm production origin and `/auth/callback` redirect |
-| RBAC / workspace isolation in live environment | CI VERIFIED; LIVE ACCEPTANCE PENDING | The hosted project currently has zero teams/members; test owner/admin/member and cross-workspace denial with controlled accounts |
-| End-to-end production acceptance | NOT COMPLETE | Complete the acceptance checklist in `docs/PRODUCTION-CONFIGURATION.md` |
+The live webhook table currently contains 5,100 records:
 
-## Required configuration (do not commit values)
+| Status | Last error | Records |
+|---|---|---:|
+| failed | `INSTALLATION_NOT_MAPPED` | 4,501 |
+| unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
+| processed | none | 1 |
 
-See [Production Configuration and Acceptance](./PRODUCTION-CONFIGURATION.md) for exact secret names, GitHub App setup, scheduler configuration and safe test steps.
+There are currently zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. GitHub App installation, signed webhook ingestion, deduplication, retry recovery, and real failure-log analysis have not passed live acceptance. Do not replay or delete the backlog without a separately reviewed recovery plan.
 
-Supabase injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS` for Edge Functions. Do not add secret/service-role keys to any `VITE_` variable or browser bundle.
+### Supabase Advisor findings
 
-## Latest live audit (2026-12-04)
+- Security WARN: leaked-password protection is disabled. The current Supabase Free plan limitation is documented; do not upgrade or enable paid billing to clear this warning.
+- Security INFO: `private.api_rate_limits` has RLS enabled without policies. No client table grants were found, so this is deny-by-default.
+- Performance INFO: eight foreign-key relationships are reported without covering indexes. PR #45 proposes seven indexes and documents why the composite `incident_messages` FK should be covered by an existing index; verify that exact claim in disposable PostgreSQL before treating all eight warnings as resolved.
+- Performance INFO: 28 indexes are reported unused. Do not drop them without representative production query traffic.
+- Performance WARN: `teams` has two permissive authenticated SELECT policies (`teams_select_member`, `teams_select_owner`). The owner policy supports reading the row returned by workspace creation; any consolidation must preserve that behavior and pass regression tests.
 
-- Read-only inventory: 10 hosted migrations; 11/11 Edge Functions ACTIVE; Vercel main production deployment READY.
-- Current hosted counts are zero for teams, team members, GitHub installations, repositories, workflow runs, failure analyses, alert channels and alert deliveries. No live end-to-end workflow has been accepted yet.
-- Supabase Security Advisor: leaked-password protection is disabled (Free-plan limitation). Performance Advisor reports two permissive `teams` SELECT policies and unindexed `incident_messages` foreign keys (`sender_id` and `(github_run_id, team_id)`). The 37 unused-index notices are not actionable before real workload exists; do not drop indexes based on an empty database.
-- `private.api_rate_limits` has RLS enabled and no policies; read-only grants inspection confirmed no `anon` or `authenticated` table grants. The server-side `service_role` retains access, so this is intentional and not a client exposure.
-- The latest UI PR #26 has Frontend, Edge Functions and Database Security checks passing. Its Vercel status check reports a deployment rate limit; do not treat the PR head as production-deployed. Main remains READY.
+## Verified findings and severity
 
-## Security and zero-cost policy
+| ID | Severity | Finding | Current disposition |
+|---|---|---|---|
+| AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates on main use check-then-upsert/global-ID conflict patterns. Concurrent or cross-workspace events can reassign ownership. | PR #43 and PR #44 contain proposed fixes and tests; both remain open and unmerged. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,099 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
+| AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
+| AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
+| AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
+| AUD-06 | MEDIUM | Root `src/` duplicates `frontend/src/`; 17 of 30 paired source files differ. | Root package scripts and CI build `frontend/`; Vercel's configured root directory was not exposed by the read-only deployment metadata. Do not delete the duplicate until project root configuration is confirmed. |
+| AUD-07 | MEDIUM | Optional Cloudflare Workers AI provider can be invoked when all three server-side provider settings exist. | Secret values were not read. Confirm the provider remains unconfigured unless its usage is explicitly accepted within the zero-cost policy. Default diagnostics are deterministic rules, not an LLM. |
+| AUD-08 | LOW | Documentation still reports ten migrations and outdated zero-row/backlog figures in several files. | Updating the readiness register and configuration/operations docs on the audit branch. |
+| AUD-09 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
 
-- Keep the project on existing Free/Hobby plans. Do not create paid Supabase branches, upgrade plans, enable paid compute or configure paid AI fallbacks.
-- Keep GitHub App private key, webhook secret, scheduler secret, Supabase secret key, Resend key and Telegram token out of source control, browser variables and chat.
-- Provider credentials are optional until the corresponding channel is selected. If a provider requires a card or paid plan, leave that channel disabled; do not enable billing or autopay.
-- The analyzer uses local deterministic rules with bounded, redacted logs and evidence excerpts. It must not be described as generative AI.
-- The current Supabase Free plan does not include leaked-password protection (HaveIBeenPwned check); retain this as a known plan limitation, not a fixed finding.
-- The original SQL source for the pre-existing workspace foundation migration was unavailable; the repository copy is a reconstruction. Do not use it to overwrite an existing database or provision a new database without recovering and reviewing the original source.
-- Do not blindly retry alerts in `delivery_unknown`; check provider delivery logs first, especially for Telegram.
+No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers remain.
+
+## Test and deployment evidence
+
+### Main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`
+
+- [Frontend CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/47648827495): passed. Workflow includes npm audit, Vite security floor, unit scripts, ESLint, TypeScript, production build and Playwright browser regression.
+- [Edge Functions CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/47648827410): passed. Workflow includes frozen Deno dependencies, type checks, lint, format and unit tests.
+- [Database Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/47648827433): passed. Workflow applies the checked-in migration set to disposable PostgreSQL and runs SQL security tests. This is not a production migration or hosted acceptance test.
+- [Vercel production deployment](https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm): READY for the exact main commit.
+- [PR #45](https://github.com/Aish-369/DevOps-Insight-AI/pull/45): six GitHub Actions checks passed on its feature head; Vercel preview remains blocked by a provider build-rate-limit failure.
+
+## Explicitly not verified
+
+- Live signup/email verification/password reset/session expiry/logout against production.
+- Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
+- GitHub App callback/installation on a controlled test repository.
+- Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
+- Recovery of the 5,099 failed/unmatched deliveries.
+- End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
+- Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
+- Browser-level Team Chat multi-user behavior against production.
+- Representative production performance/load tests, retention policy and backup-restore drill.
+- Vercel project's configured root directory and environment-variable inventory. Secret values must not be read or copied into source.
+
+## Safety boundary
+
+This baseline used GitHub read APIs, Vercel deployment metadata, Supabase project/migration/function inventories, advisor results, and read-only SQL SELECT queries. No production DDL/DML, migration, Auth setting, secret, Edge deployment, webhook replay, alert dispatch, resource deletion, merge, or production deployment was performed.
 
 ## Release decision
 
-**NOT PRODUCTION READY YET.** Code and deployment gates are materially advanced, including all 11 Edge Functions deployed. Production readiness requires secure provider configuration, GitHub App installation, verified Auth redirects, real webhook ingestion, a controlled failed-workflow analysis, alert delivery and live RBAC/workspace-isolation acceptance.
+**NOT PRODUCTION READY.** Main builds and deploys, but multi-workspace ownership fixes are unmerged, GitHub ingestion is not accepted, migration history is not reconciled, and live auth/RBAC/provider acceptance is incomplete. Keep PR #45 open and unmerged.
