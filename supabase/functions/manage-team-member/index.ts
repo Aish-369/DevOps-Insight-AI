@@ -1,4 +1,4 @@
-import { requireAuth, writeAudit } from "../_shared/auth.ts";
+import { requireAuth } from "../_shared/auth.ts";
 import {
   assertAllowedOrigin,
   handleError,
@@ -33,8 +33,11 @@ function memberManagementError(code: string): HttpError {
       "You cannot change or remove your own membership here.",
     TEAM_MEMBER_NOT_FOUND: "The team member was not found.",
     INVALID_MEMBER: "A valid team, member and action are required.",
+    RATE_LIMIT_EXCEEDED: "Too many requests. Please wait one minute and try again.",
   };
-  const status = code === "TEAM_MEMBER_NOT_FOUND"
+  const status = code === "RATE_LIMIT_EXCEEDED"
+    ? 429
+    : code === "TEAM_MEMBER_NOT_FOUND"
     ? 404
     : code === "TEAM_ADMIN_REQUIRED" ||
         code === "OWNER_MEMBERSHIP_PROTECTED" ||
@@ -118,17 +121,6 @@ Deno.serve(async (request: Request) => {
           "The membership update could not be verified.",
         );
       }
-      await writeAudit(
-        context.admin,
-        teamId,
-        context.user.id,
-        "team.member.role_changed",
-        {
-          subject_user_id: userId,
-          previous_role: result.previous_role,
-          new_role: result.role,
-        },
-      );
       return jsonResponse(request, {
         ok: true,
         user_id: userId,
@@ -136,16 +128,6 @@ Deno.serve(async (request: Request) => {
       });
     }
 
-    await writeAudit(
-      context.admin,
-      teamId,
-      context.user.id,
-      "team.member.removed",
-      {
-        subject_user_id: userId,
-        previous_role: result.previous_role,
-      },
-    );
     return jsonResponse(request, { ok: true, removed_user_id: userId });
   } catch (error) {
     return handleError(request, error);
