@@ -112,6 +112,18 @@ test("an auth callback provider denial displays a safe error and does not redire
   await expect(page).toHaveURL(new RegExp("auth/callback"));
 });
 
+test("GitHub App callback parameters survive the required sign-in step", async ({ page }) => {
+  const state = "a".repeat(64);
+  const callback = "/integrations/github/callback?installation_id=12345&setup_action=install&state=" + state;
+
+  await page.goto(callback);
+  await expect(page.getByRole("heading", { name: "Sign in to finish connecting" })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in and continue" }).click();
+
+  await expect(page).toHaveURL(/\\/login\\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(callback);
+});
+
 test("an expired password recovery link cannot open the password update form", async ({ page }) => {
   await page.goto("/reset-password");
   await expect(page.getByRole("heading", { name: "Reset link unavailable" })).toBeVisible();
