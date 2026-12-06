@@ -857,7 +857,7 @@ export async function handleGithubWebhook(
         if (action === "deleted" || action === "suspend") {
           const { error: repositoryError } = await admin
             .from("team_repositories")
-            .update({ active: false, last_synced_at: changedAt })
+            .update({ active: false })
             .eq("installation_id", installationId)
             .eq("active", true);
           if (repositoryError) {
