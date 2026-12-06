@@ -72,7 +72,7 @@ Deno.serve(async (request: Request) => {
           "Too many requests. Please wait one minute and try again.",
         );
       }
-      if (code === "TEAM_ACCESS_DENIED") {
+      if (code === "TEAM_ACCESS_DENIED" || code === "ROLE_ESCALATION_DENIED") {
         throw new HttpError(
           403,
           code,
