@@ -1,0 +1,246 @@
+import {
+  assertAllowedOrigin,
+  handleError,
+  HttpError,
+  jsonResponse,
+  preflight,
+  readJsonObject,
+} from "../_shared/http.ts";
+import { requireAuth, requireTeamRole } from "../_shared/auth.ts";
+import {
+  findGithubAppWebhookDeliveryId,
+  redeliverGithubAppWebhookDelivery,
+} from "../_shared/github.ts";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_DELIVERY_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+
+function replayErrorStatus(code: string): number {
+  switch (code) {
+    case "INVALID_REQUEST":
+      return 400;
+    case "FORBIDDEN":
+    case "WORKSPACE_MISMATCH":
+      return 403;
+    case "DELIVERY_NOT_FOUND":
+      return 404;
+    case "DELIVERY_EXPIRED":
+      return 410;
+    case "MAX_ATTEMPTS_REACHED":
+      return 429;
+    case "INSTALLATION_NOT_MAPPED":
+    case "DELIVERY_ALREADY_PROCESSED":
+    case "DELIVERY_DEAD_LETTERED":
+    case "DELIVERY_NOT_RETRYABLE":
+    case "IDEMPOTENCY_KEY_REUSED":
+    case "REPLAY_ALREADY_REQUESTED":
+      return 409;
+    default:
+      return 500;
+  }
+}
+
+Deno.serve(async (request: Request) => {
+  const options = preflight(request);
+  if (options) return options;
+
+  try {
+    assertAllowedOrigin(request);
+    if (request.method !== "POST") {
+      throw new HttpError(
+        405,
+        "METHOD_NOT_ALLOWED",
+        "Use POST for this operation.",
+      );
+    }
+
+    const context = await requireAuth(request);
+    const body = await readJsonObject(request);
+    const teamId = typeof body.team_id === "string" ? body.team_id : "";
+    const deliveryId = typeof body.delivery_id === "string"
+      ? body.delivery_id
+      : "";
+    const idempotencyKey = typeof body.idempotency_key === "string"
+      ? body.idempotency_key
+      : "";
+
+    if (!UUID_PATTERN.test(teamId)) {
+      throw new HttpError(400, "INVALID_TEAM_ID", "A valid workspace ID is required.");
+    }
+    if (!UUID_PATTERN.test(deliveryId)) {
+      throw new HttpError(400, "INVALID_DELIVERY_ID", "A valid GitHub delivery ID is required.");
+    }
+    if (!UUID_PATTERN.test(idempotencyKey)) {
+      throw new HttpError(400, "INVALID_IDEMPOTENCY_KEY", "A UUID idempotency key is required.");
+    }
+
+    await requireTeamRole(context, teamId);
+
+    const { data: event, error: eventError } = await context.admin
+      .from("webhook_events")
+      .select("delivery_id,event_type,installation_id,status,attempts,last_error,received_at,dead")
+      .eq("delivery_id", deliveryId)
+      .maybeSingle();
+
+    if (eventError) {
+      throw new HttpError(500, "WEBHOOK_LOOKUP_FAILED", "Webhook delivery status could not be loaded.");
+    }
+    if (!event) {
+      throw new HttpError(404, "DELIVERY_NOT_FOUND", "The webhook delivery was not found.");
+    }
+    if (event.status === "processed") {
+      throw new HttpError(409, "DELIVERY_ALREADY_PROCESSED", "This webhook delivery has already been processed.");
+    }
+    if (event.dead) {
+      throw new HttpError(409, "DELIVERY_DEAD_LETTERED", "This webhook delivery is dead-lettered and cannot be replayed.");
+    }
+    if (
+      event.status !== "failed" &&
+      !(event.status === "unmatched" && event.last_error === "INSTALLATION_NOT_MAPPED")
+    ) {
+      throw new HttpError(409, "DELIVERY_NOT_RETRYABLE", "This webhook delivery is not eligible for replay.");
+    }
+
+    const receivedAt = Date.parse(event.received_at);
+    if (!Number.isFinite(receivedAt) || Date.now() - receivedAt > MAX_DELIVERY_AGE_MS) {
+      throw new HttpError(410, "DELIVERY_EXPIRED", "GitHub's webhook redelivery window has expired.");
+    }
+    if (Number(event.attempts ?? 0) >= 8) {
+      throw new HttpError(429, "MAX_ATTEMPTS_REACHED", "This webhook delivery has reached its retry limit.");
+    }
+    if (event.installation_id === null) {
+      throw new HttpError(409, "INSTALLATION_NOT_MAPPED", "Connect the GitHub installation before replaying this delivery.");
+    }
+
+    const { data: installation, error: installationError } = await context.admin
+      .from("github_installations")
+      .select("team_id")
+      .eq("installation_id", event.installation_id)
+      .maybeSingle();
+
+    if (installationError) {
+      throw new HttpError(500, "INSTALLATION_LOOKUP_FAILED", "GitHub installation ownership could not be verified.");
+    }
+    if (!installation) {
+      throw new HttpError(409, "INSTALLATION_NOT_MAPPED", "Connect the GitHub installation before replaying this delivery.");
+    }
+    if (installation.team_id !== teamId) {
+      throw new HttpError(403, "WORKSPACE_MISMATCH", "This delivery belongs to a different workspace.");
+    }
+
+    // Resolve GitHub's numeric delivery ID before claiming the replay request.
+    // This keeps failed lookups from consuming an idempotency claim.
+    const githubDeliveryId = await findGithubAppWebhookDeliveryId(
+      deliveryId,
+      event.received_at,
+    );
+
+    const { data: claimData, error: claimError } = await context.admin.rpc(
+      "claim_webhook_replay",
+      {
+        p_delivery_id: deliveryId,
+        p_team_id: teamId,
+        p_requested_by: context.user.id,
+        p_idempotency_key: idempotencyKey,
+      },
+    );
+
+    if (claimError) {
+      console.error("Webhook replay claim failed", { code: claimError.code });
+      throw new HttpError(500, "REPLAY_CLAIM_FAILED", "The replay request could not be recorded.");
+    }
+
+    const claim = typeof claimData === "object" && claimData !== null
+      ? claimData as Record<string, unknown>
+      : {};
+    if (claim.ok !== true) {
+      const code = typeof claim.code === "string" ? claim.code : "REPLAY_CLAIM_FAILED";
+      throw new HttpError(
+        replayErrorStatus(code),
+        code,
+        "The webhook delivery is not eligible for replay.",
+      );
+    }
+
+    const requestId = typeof claim.request_id === "string" ? claim.request_id : "";
+    const attemptNumber = Number(claim.attempt_number ?? 0);
+    if (!requestId) {
+      throw new HttpError(500, "REPLAY_REQUEST_ID_MISSING", "The replay request could not be identified.");
+    }
+
+    if (claim.idempotent === true) {
+      return jsonResponse(request, {
+        ok: true,
+        idempotent: true,
+        request_id: requestId,
+        delivery_id: deliveryId,
+        attempt_number: attemptNumber,
+        status: claim.status ?? "requested",
+      }, 202);
+    }
+
+    try {
+      await redeliverGithubAppWebhookDelivery(githubDeliveryId);
+    } catch (redeliveryError) {
+      const code = redeliveryError instanceof HttpError
+        ? redeliveryError.code
+        : "GITHUB_REDELIVERY_REQUEST_FAILED";
+      const { error: statusError } = await context.admin
+        .from("webhook_replay_requests")
+        .update({
+          status: "failed",
+          last_error: code,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", requestId);
+      if (statusError) {
+        console.error("Webhook replay failure status could not be persisted", {
+          requestId,
+          code: statusError.code,
+        });
+      }
+      throw redeliveryError instanceof HttpError
+        ? redeliveryError
+        : new HttpError(502, code, "GitHub did not accept the webhook redelivery request.");
+    }
+
+    const { error: acceptedStatusError } = await context.admin
+      .from("webhook_replay_requests")
+      .update({
+        status: "accepted",
+        github_delivery_id: githubDeliveryId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", requestId);
+
+    if (acceptedStatusError) {
+      // GitHub accepted the redelivery and the request row is already durable
+      // in "requested" state; do not falsely claim the status update succeeded.
+      console.error("Webhook replay accepted but status update failed", {
+        requestId,
+        code: acceptedStatusError.code,
+      });
+      return jsonResponse(request, {
+        ok: true,
+        request_id: requestId,
+        delivery_id: deliveryId,
+        attempt_number: attemptNumber,
+        status: "requested",
+        status_persisted: false,
+      }, 202);
+    }
+
+    return jsonResponse(request, {
+      ok: true,
+      request_id: requestId,
+      delivery_id: deliveryId,
+      event_type: event.event_type,
+      attempt_number: attemptNumber,
+      status: "accepted",
+      status_persisted: true,
+    }, 202);
+  } catch (error) {
+    return handleError(request, error);
+  }
+});
