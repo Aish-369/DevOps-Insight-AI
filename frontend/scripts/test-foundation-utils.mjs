@@ -43,6 +43,8 @@ assert.equal(getSafeInternalPath("//evil.example/path", "https://app.example"), 
 assert.equal(getSafeInternalPath("https://evil.example/path", "https://app.example"), "/dashboard");
 assert.equal(getSafeInternalPath("/unknown-route", "https://app.example"), "/dashboard");
 assert.equal(getSafeInternalPath("/teams", "https://app.example", "/login"), "/teams");
+const githubInstallCallback = "/integrations/github/callback?installation_id=12345&setup_action=install&state=" + "a".repeat(64);
+assert.equal(getSafeInternalPath(githubInstallCallback, "https://app.example"), githubInstallCallback);
 assert.equal(isPatchedViteVersion("8.3.7"), true);
 assert.equal(isPatchedViteVersion("8.3.8"), true);
 assert.equal(isPatchedViteVersion("8.3.8+build.1"), true);
@@ -50,4 +52,4 @@ assert.equal(isPatchedViteVersion("8.3.6"), false);
 assert.equal(isPatchedViteVersion("8.3.7-beta.1"), false);
 assert.equal(isPatchedViteVersion("8.3.8-rc.0"), false);
 assert.equal(isPatchedViteVersion("not-a-version"), false);
-console.log("Foundation utility tests passed (28 assertions).");
+console.log("Foundation utility tests passed (29 assertions).");
