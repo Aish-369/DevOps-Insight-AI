@@ -66,13 +66,25 @@ Deno.serve(async (request: Request) => {
       : "";
 
     if (!UUID_PATTERN.test(teamId)) {
-      throw new HttpError(400, "INVALID_TEAM_ID", "A valid workspace ID is required.");
+      throw new HttpError(
+        400,
+        "INVALID_TEAM_ID",
+        "A valid workspace ID is required.",
+      );
     }
     if (!UUID_PATTERN.test(deliveryId)) {
-      throw new HttpError(400, "INVALID_DELIVERY_ID", "A valid GitHub delivery ID is required.");
+      throw new HttpError(
+        400,
+        "INVALID_DELIVERY_ID",
+        "A valid GitHub delivery ID is required.",
+      );
     }
     if (!UUID_PATTERN.test(idempotencyKey)) {
-      throw new HttpError(400, "INVALID_IDEMPOTENCY_KEY", "A UUID idempotency key is required.");
+      throw new HttpError(
+        400,
+        "INVALID_IDEMPOTENCY_KEY",
+        "A UUID idempotency key is required.",
+      );
     }
 
     await requireTeamRole(context, teamId);
@@ -83,7 +95,11 @@ Deno.serve(async (request: Request) => {
       .eq("idempotency_key", idempotencyKey)
       .maybeSingle();
     if (priorRequestError) {
-      throw new HttpError(500, "REPLAY_IDEMPOTENCY_LOOKUP_FAILED", "The replay request could not be verified.");
+      throw new HttpError(
+        500,
+        "REPLAY_IDEMPOTENCY_LOOKUP_FAILED",
+        "The replay request could not be verified.",
+      );
     }
     if (priorRequest) {
       if (
@@ -91,7 +107,11 @@ Deno.serve(async (request: Request) => {
         priorRequest.team_id !== teamId ||
         priorRequest.requested_by !== context.user.id
       ) {
-        throw new HttpError(409, "IDEMPOTENCY_KEY_REUSED", "This idempotency key belongs to a different replay request.");
+        throw new HttpError(
+          409,
+          "IDEMPOTENCY_KEY_REUSED",
+          "This idempotency key belongs to a different replay request.",
+        );
       }
       return jsonResponse(request, {
         ok: true,
@@ -105,30 +125,46 @@ Deno.serve(async (request: Request) => {
 
     const { data: event, error: eventError } = await context.admin
       .from("webhook_events")
-      .select("delivery_id,event_type,installation_id,status,attempts,last_error,received_at,dead")
+      .select(
+        "delivery_id,event_type,installation_id,status,attempts,last_error,received_at,dead",
+      )
       .eq("delivery_id", deliveryId)
       .maybeSingle();
 
     if (eventError) {
-      throw new HttpError(500, "WEBHOOK_LOOKUP_FAILED", "Webhook delivery status could not be loaded.");
+      throw new HttpError(
+        500,
+        "WEBHOOK_LOOKUP_FAILED",
+        "Webhook delivery status could not be loaded.",
+      );
     }
     if (!event) {
-      throw new HttpError(404, "DELIVERY_NOT_FOUND", "The webhook delivery was not found.");
+      throw new HttpError(
+        404,
+        "DELIVERY_NOT_FOUND",
+        "The webhook delivery was not found.",
+      );
     }
     const eligibility = getWebhookReplayEligibility(event, Date.now());
     if (!eligibility.ok) {
       const messages: Record<string, string> = {
-        DELIVERY_ALREADY_PROCESSED: "This webhook delivery has already been processed.",
-        DELIVERY_DEAD_LETTERED: "This webhook delivery is dead-lettered and cannot be replayed.",
-        DELIVERY_NOT_RETRYABLE: "This webhook delivery is not eligible for replay.",
+        DELIVERY_ALREADY_PROCESSED:
+          "This webhook delivery has already been processed.",
+        DELIVERY_DEAD_LETTERED:
+          "This webhook delivery is dead-lettered and cannot be replayed.",
+        DELIVERY_NOT_RETRYABLE:
+          "This webhook delivery is not eligible for replay.",
         DELIVERY_EXPIRED: "GitHub's webhook redelivery window has expired.",
-        MAX_ATTEMPTS_REACHED: "This webhook delivery has reached its retry limit.",
-        INSTALLATION_NOT_MAPPED: "Connect the GitHub installation before replaying this delivery.",
+        MAX_ATTEMPTS_REACHED:
+          "This webhook delivery has reached its retry limit.",
+        INSTALLATION_NOT_MAPPED:
+          "Connect the GitHub installation before replaying this delivery.",
       };
       throw new HttpError(
         replayErrorStatus(eligibility.code),
         eligibility.code,
-        messages[eligibility.code] ?? "The webhook delivery is not eligible for replay.",
+        messages[eligibility.code] ??
+          "The webhook delivery is not eligible for replay.",
       );
     }
 
@@ -139,13 +175,25 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
 
     if (installationError) {
-      throw new HttpError(500, "INSTALLATION_LOOKUP_FAILED", "GitHub installation ownership could not be verified.");
+      throw new HttpError(
+        500,
+        "INSTALLATION_LOOKUP_FAILED",
+        "GitHub installation ownership could not be verified.",
+      );
     }
     if (!installation) {
-      throw new HttpError(409, "INSTALLATION_NOT_MAPPED", "Connect the GitHub installation before replaying this delivery.");
+      throw new HttpError(
+        409,
+        "INSTALLATION_NOT_MAPPED",
+        "Connect the GitHub installation before replaying this delivery.",
+      );
     }
     if (installation.team_id !== teamId) {
-      throw new HttpError(403, "WORKSPACE_MISMATCH", "This delivery belongs to a different workspace.");
+      throw new HttpError(
+        403,
+        "WORKSPACE_MISMATCH",
+        "This delivery belongs to a different workspace.",
+      );
     }
 
     // Resolve GitHub's numeric delivery ID before claiming the replay request.
@@ -167,14 +215,20 @@ Deno.serve(async (request: Request) => {
 
     if (claimError) {
       console.error("Webhook replay claim failed", { code: claimError.code });
-      throw new HttpError(500, "REPLAY_CLAIM_FAILED", "The replay request could not be recorded.");
+      throw new HttpError(
+        500,
+        "REPLAY_CLAIM_FAILED",
+        "The replay request could not be recorded.",
+      );
     }
 
     const claim = typeof claimData === "object" && claimData !== null
       ? claimData as Record<string, unknown>
       : {};
     if (claim.ok !== true) {
-      const code = typeof claim.code === "string" ? claim.code : "REPLAY_CLAIM_FAILED";
+      const code = typeof claim.code === "string"
+        ? claim.code
+        : "REPLAY_CLAIM_FAILED";
       throw new HttpError(
         replayErrorStatus(code),
         code,
@@ -182,10 +236,16 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const requestId = typeof claim.request_id === "string" ? claim.request_id : "";
+    const requestId = typeof claim.request_id === "string"
+      ? claim.request_id
+      : "";
     const attemptNumber = Number(claim.attempt_number ?? 0);
     if (!requestId) {
-      throw new HttpError(500, "REPLAY_REQUEST_ID_MISSING", "The replay request could not be identified.");
+      throw new HttpError(
+        500,
+        "REPLAY_REQUEST_ID_MISSING",
+        "The replay request could not be identified.",
+      );
     }
 
     if (claim.idempotent === true) {
@@ -221,7 +281,11 @@ Deno.serve(async (request: Request) => {
       }
       throw redeliveryError instanceof HttpError
         ? redeliveryError
-        : new HttpError(502, code, "GitHub did not accept the webhook redelivery request.");
+        : new HttpError(
+          502,
+          code,
+          "GitHub did not accept the webhook redelivery request.",
+        );
     }
 
     const { error: acceptedStatusError } = await context.admin
