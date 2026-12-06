@@ -141,8 +141,8 @@ test "$(jq -r '.team_id' <<<"$ACCEPT_RESPONSE")" = "$TEAM_ID"
 echo "Edge invitation acceptance succeeded."
 
 # Verify the DB state and same-transaction audit records, not just HTTP success.
-STATE="$(psql "$DATABASE_URL" -Atq -v team_id="$TEAM_ID" -v invitee_id="$INVITEE_ID" -c \
-  "SELECT (EXISTS (SELECT 1 FROM public.team_invitations WHERE team_id=:'team_id'::uuid AND email='$INVITEE_EMAIL' AND status='accepted') AND EXISTS (SELECT 1 FROM public.team_members WHERE team_id=:'team_id'::uuid AND user_id=:'invitee_id'::uuid AND role='member'))::text;")"
+STATE="$(psql "$DATABASE_URL" -Atq -c \
+  "SELECT (EXISTS (SELECT 1 FROM public.team_invitations WHERE team_id='$TEAM_ID'::uuid AND email='$INVITEE_EMAIL' AND status='accepted') AND EXISTS (SELECT 1 FROM public.team_members WHERE team_id='$TEAM_ID'::uuid AND user_id='$INVITEE_ID'::uuid AND role='member'))::text;")"
 test "$STATE" = "true"
 
 INVITER_STATE="$(psql "$DATABASE_URL" -Atq -c "SELECT invited_by='$OWNER_ID'::uuid FROM public.team_invitations WHERE id='$INVITATION_ID';")"
@@ -175,8 +175,8 @@ test "$REVOKED_STATE" = "revoked"
 echo "Edge invitation revocation succeeded."
 
 # A valid Auth session whose email is no longer verified must not accept.
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v user_id="$UNVERIFIED_ID" -c \
-  "UPDATE auth.users SET email_confirmed_at=NULL WHERE id=:'user_id'::uuid;"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+  "UPDATE auth.users SET email_confirmed_at=NULL WHERE id='$UNVERIFIED_ID'::uuid;"
 UNVERIFIED_CREATE="$(edge_post create-team-invitation "$OWNER_TOKEN" \
   "$(jq -nc --arg team "$TEAM_ID" --arg email "$UNVERIFIED_EMAIL" '{team_id:$team,email:$email,role:"member"}')")"
 UNVERIFIED_INVITE_URL="$(jq -r '.invitation_url' <<<"$UNVERIFIED_CREATE")"
