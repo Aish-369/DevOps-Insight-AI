@@ -57,8 +57,14 @@ jobs:
           echo $! > "$RUNNER_TEMP/functions-serve.pid"
           ready=false
           for _ in $(seq 1 120); do
-            status="$(curl -sS -o /dev/null -w '%{http_code}' -X OPTIONS "$FUNCTIONS_URL/accept-team-invitation" -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' || true)"
-            if [ "$status" = "200" ]; then
+            status="$(curl -sS -o "$RUNNER_TEMP/edge-readiness.json" -w '%{http_code}' \
+              -X POST "$FUNCTIONS_URL/accept-team-invitation" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H 'Origin: https://untrusted.example' \
+              -H 'Content-Type: application/json' \
+              -d '{"token":"readiness-probe"}' || true)"
+            if [ "$status" = "403" ] && jq -e '.error == "ORIGIN_NOT_ALLOWED"' "$RUNNER_TEMP/edge-readiness.json" >/dev/null 2>&1; then
               ready=true
               break
             fi
