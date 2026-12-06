@@ -26,7 +26,7 @@ No CRITICAL vulnerability was confirmed in this baseline. HIGH findings below ar
 - Main CI: Frontend, Edge Functions and Database Security workflows all passed (3/3).
 - Vercel production deployment for this exact main SHA: READY, project plan Hobby, alias https://dev-ops-insight-ai.vercel.app.
 - PR #45 is still open/draft/unmerged. Six GitHub Actions checks passed on its feature head; its Vercel preview failed due to a provider build-rate-limit/upgrade message. No paid upgrade was made.
-- PRs #39–#45 remain open; fixes in those PRs are not part of main until reviewed and merged.
+- PRs #39–#46 remain open; fixes in those PRs are not part of main until reviewed and merged.
 
 ### Hosted database and Supabase
 
@@ -167,11 +167,19 @@ The current Team Chat uses a public Realtime channel for presence and typing; `r
 
 The hosted `team_messages_update_own` RLS policy verifies that the sender is the authenticated user and remains a workspace member, but it does not freeze `team_id`, `reply_to_message_id`, or pin attribution fields. A user who belongs to multiple workspaces can move their own message between those workspaces or create a cross-workspace reply reference; pin metadata can also be spoofed through direct PostgREST updates. The deployed Team Chat schema has no metadata-guard trigger. PR #45 adds a database trigger and stricter column-level grants/constraints, with local database tests; it is not deployed.
 
+### AUD-16 — MEDIUM: Team Chat loads the oldest 100 messages and grows without a bounded window
+
+Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, so a workspace with more than 100 messages initially sees the oldest 100 rather than the most recent history. Realtime inserts are merged without a cap, and initial reaction/read-receipt queries are not scoped to the visible message window. PR #41 changes the query to newest-first, retains a bounded 100-message window, scopes reactions to visible messages, caps read receipts and debounces typing broadcasts; its unit tests and CI passed. The fix is not merged.
+
+### AUD-17 — LOW: GitHub integration actions were shown to members despite server-side denial
+
+Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. The backend remains secure, but members receive avoidable authorization errors. PR #46 adds role-aware action visibility and a tested permission helper; frontend, Edge and database CI passed on the current PR head. Its Vercel preview is blocked by the provider build-rate limit. The fix is not merged.
+
 ## 3. Test coverage and gaps
 
 | Area | Evidence | Assessment |
 |---|---|---|
-| Frontend | npm audit, Vite security check, unit scripts, lint, typecheck, production build, Playwright browser regression all passed on main | VERIFIED for CI only |
+| Frontend | npm audit, Vite security check, foundation/role/workspace tests, lint, typecheck, production build and 13 Playwright auth smoke tests passed on main; PR #46 adds owner/admin/member role assertions | VERIFIED for CI only |
 | Edge Functions | Deno dependency install, typecheck, lint, format and unit tests passed on main | VERIFIED for CI only |
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
