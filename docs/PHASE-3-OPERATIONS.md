@@ -160,6 +160,10 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 
 The private-channel policy in PR #47 limits channel access to workspace members, but presence keys and typing `user_id` values remain client-supplied. A malicious member can spoof another member's online/typing indicator inside that workspace. This is low-severity UI metadata spoofing, not message-body or cross-workspace data exposure.
 
+### Direct chat write rate limiting
+
+Team Chat and Incident Chat currently insert messages directly through PostgREST. RLS and body-size constraints are present, but these writes bypass the Edge Function per-user rate limiter and no database-side message-rate trigger exists on main. A workspace member can flood chat within their authorized workspace. Treat this as an abuse/availability gap; route writes through a rate-limited endpoint or implement a transaction-safe database write budget before broad production use.
+
 ## 11. Frontend, CI/CD and deployment
 
 - A static source scan of 18 page files found no `href="#"` placeholder links, TODO/FIXME markers or explicit mock/fake-data labels. This does not replace browser-level click testing.
