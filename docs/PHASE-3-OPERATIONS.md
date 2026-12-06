@@ -55,7 +55,7 @@ Read-only catalog and SQL checks found:
 - Nine inspected application `SECURITY DEFINER` functions have an empty `search_path`.
 - No public/private application views were found.
 - The `teams` table has separate permissive member and owner SELECT policies. The owner policy is retained for owner workspace creation/INSERT RETURNING behavior; any consolidation needs regression-tested replacement behavior.
-- Eight unindexed foreign-key advisor findings and 28 unused-index notices remain. Do not add or drop indexes on production from advisor output alone.
+- Eight unindexed foreign-key advisor findings and 27 unused-index notices remain. Do not add or drop indexes on production from advisor output alone.
 - Leaked-password protection is disabled; Supabase Advisor reports this as a warning on the current Free plan. No paid upgrade is authorized.
 
 Current aggregate application data:
