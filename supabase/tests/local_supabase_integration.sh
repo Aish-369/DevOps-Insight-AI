@@ -124,6 +124,15 @@ STATE="$(psql "$DATABASE_URL" -Atq -v team_id="$TEAM_ID" -v invitee_id="$INVITEE
   "SELECT (EXISTS (SELECT 1 FROM public.team_invitations WHERE team_id=:'team_id'::uuid AND email='$INVITEE_EMAIL' AND status='accepted') AND EXISTS (SELECT 1 FROM public.team_members WHERE team_id=:'team_id'::uuid AND user_id=:'invitee_id'::uuid AND role='member'))::text;")"
 test "$STATE" = "true"
 
+INVITER_STATE="$(psql "$DATABASE_URL" -Atq -c "SELECT invited_by='$OWNER_ID'::uuid FROM public.team_invitations WHERE id='$INVITATION_ID';")"
+test "$INVITER_STATE" = "t"
+TOKEN_HASH="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
+AUDIT_STATE="$(psql "$DATABASE_URL" -Atq -c "SELECT count(*) >= 2 FROM public.team_audit_events WHERE team_id='$TEAM_ID' AND event_type IN ('team.invitation.created','team.invitation.accepted');")"
+test "$AUDIT_STATE" = "t"
+TOKEN_HASH_LEAKS="$(psql "$DATABASE_URL" -Atq -c "SELECT count(*) FROM public.team_audit_events WHERE details::text LIKE '%$TOKEN_HASH%';")"
+test "$TOKEN_HASH_LEAKS" = "0"
+echo "Database state, auth.uid inviter derivation and token-free atomic audit records verified."
+
 # Membership mutation uses the JWT-scoped RPC and is audited by the database.
 MANAGE_RESPONSE="$(edge_post manage-team-member "$OWNER_TOKEN" \
   "$(jq -nc --arg team "$TEAM_ID" --arg user "$INVITEE_ID" '{team_id:$team,user_id:$user,action:"set_role",role:"admin"}')")"
