@@ -16,7 +16,7 @@ This register separates source-code/CI verification, hosted deployment, and real
 - Commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is a normal revert of the accidental workflow-only commit `9186c2094337fc4b580849005aafb3a1edae93ba`. The revert removes `.github/workflows/supabase-local-stack-security-ci.yml` from main without rewriting history.
 - Current main GitHub Actions checks passed: Frontend quality gates, Deno Edge Function checks, and PostgreSQL RLS/privilege integration tests (3/3).
 - Vercel Hobby production deployment for the exact main commit above is `READY`; production alias: https://dev-ops-insight-ai.vercel.app. Deployment record: https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm.
-- PR #45 remains open, draft, and unmerged. Its six GitHub Actions checks passed on head `be4d8a53790b5f0939637f6364b643c8aafa7d98`; its Vercel preview check failed with a provider build-rate-limit/upgrade message. No paid upgrade was made.
+- PR #45 remains open, draft, and unmerged. Its six workflow files passed on head `e63c60fe0af39398bb0f670097a22f1e98e8b2d7`; its Vercel preview check failed with a provider build-rate-limit/upgrade message. GitHub compare reports 155 commits ahead and 2 behind current main; branch history requires review before integration. No paid upgrade was made.
 - Open work relevant to production readiness: PRs #39 through #48. None is treated as merged merely because its checks passed.
 
 ### Hosted Supabase inventory — read-only
@@ -117,7 +117,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - [Edge Functions CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/47648827410): passed. Workflow includes frozen Deno dependencies, type checks, lint, format and unit tests.
 - [Database Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/47648827433): passed. Workflow applies the checked-in migration set to disposable PostgreSQL and runs SQL security tests. This is not a production migration or hosted acceptance test.
 - [Vercel production deployment](https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm): READY for the exact main commit.
-- [PR #45](https://github.com/Aish-369/DevOps-Insight-AI/pull/45): six GitHub Actions checks passed on its feature head; Vercel preview remains blocked by a provider build-rate-limit failure.
+- [PR #45](https://github.com/Aish-369/DevOps-Insight-AI/pull/45): six workflow files passed on head `e63c60fe0af39398bb0f670097a22f1e98e8b2d7`; Vercel preview remains blocked by a provider build-rate-limit failure. The branch is 155 commits ahead and 2 behind main and must not be merged/rebased blindly.
 
 ## Explicitly not verified
 
