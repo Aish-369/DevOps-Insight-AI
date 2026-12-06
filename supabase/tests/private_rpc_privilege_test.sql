@@ -200,12 +200,18 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM = 'Injected audit failure did not occur' THEN RAISE; END IF;
   END;
+END
+$audit_rollback$;
+RESET ROLE;
+
+DO $audit_rollback_check$
+BEGIN
   IF EXISTS (SELECT 1 FROM public.team_invitations WHERE token_hash=repeat('b',64)) THEN
     RAISE EXCEPTION 'Invitation survived failed audit write';
   END IF;
 END
-$audit_rollback$;
-RESET ROLE;
+$audit_rollback_check$;
+
 DROP TRIGGER test_reject_invitation_audit ON public.team_audit_events;
 DROP FUNCTION public.test_reject_invitation_audit();
 
