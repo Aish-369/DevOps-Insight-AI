@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   generate-migration:
-    if: github.repository == 'Aish-369/DevOps-Insight-AI'
+    # workflow_dispatch can select any branch; keep every write confined to PR #45.
+    if: github.repository == 'Aish-369/DevOps-Insight-AI' && github.ref == 'refs/heads/review/database-hardening-and-index-coverage'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,6 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/database-hardening-and-index-coverage"
           supabase --version
           generated=()
 
