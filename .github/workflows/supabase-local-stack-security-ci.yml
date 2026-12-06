@@ -1,6 +1,9 @@
 name: Supabase Local Stack Security CI
 
 on:
+  push:
+    branches:
+      - review/database-hardening-and-index-coverage
   pull_request:
     branches:
       - main
