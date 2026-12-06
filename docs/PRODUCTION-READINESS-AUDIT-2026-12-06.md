@@ -36,8 +36,8 @@ No CRITICAL vulnerability was confirmed in this baseline. HIGH findings below ar
 - `private.api_rate_limits` has RLS enabled and no policies, but no anon/authenticated table grants; this is deny-by-default.
 - Nine inspected application SECURITY DEFINER functions have empty `search_path`. No public/private application views were found.
 - Auth trigger `on_auth_user_created` exists.
-- Counts: 4 Auth users, 4 profiles, 1 team, 1 team member, 1 invitation, 0 GitHub installations, 0 repositories, 0 workflow runs.
-- Storage buckets and objects: 0. Storage system tables have RLS enabled; no application Storage policies or active Storage workflow were found.
+- Counts: 4 Auth users, 4 profiles, 1 team, 1 team member, 1 invitation, 0 GitHub installation mappings, 0 repositories, 0 workflow runs. One installation ID appears in webhook events; 10 callback-state rows are expired, none consumed and none active.
+- Storage buckets and objects: 0. Storage system tables have RLS enabled; no application Storage policies or active Storage workflow were found. Alert channels: 0; alert rules: 0; alerts sent: 0; failure analyses: 0; activity events: 0; pending workflow jobs: 0; incident messages: 0. There is one Team Chat message and one team audit event.
 - All 11 Edge Functions report ACTIVE. Gateway JWT verification is disabled for all; application-level bearer authentication and role checks must remain in each user-facing handler. Webhook HMAC and scheduler-secret validation must remain in their respective handlers.
 
 ### Webhook backlog
@@ -143,9 +143,13 @@ Hosted `analyze-failed-run` v6 was updated 2026-12-04 and still uses `ci-rules-v
 
 Several docs still described ten migrations and old zero-row/backlog counts. This audit branch refreshes the register and configuration/operations snapshots; production state remains unchanged.
 
-### AUD-10 — LOW / ACCEPTED: leaked-password protection is disabled\n\n### AUD-11 — MEDIUM: Team Chat Realtime presence/typing is not authorized\n\nThe current Team Chat uses a public Realtime channel for presence and typing; `realtime.messages` has RLS enabled but no policies. The project-level Allow public access setting is not available through the connector; Supabase defaults it to enabled. This is a conditional exposure of presence/typing metadata and spoofing, not evidence of message-body leakage. Add team-membership policies, use private channels and disable public access before production acceptance. Do not modify the Realtime schema itself.
+### AUD-10 — LOW / ACCEPTED: leaked-password protection is disabled
 
 Supabase Advisor reports this warning. Current Free-plan constraints are documented; no paid upgrade is authorized or required for this audit.
+
+### AUD-11 — MEDIUM: Team Chat Realtime presence/typing is not authorized
+
+The current Team Chat uses a public Realtime channel for presence and typing; `realtime.messages` has RLS enabled but no policies. The project-level Allow public access setting is not available through the connector; Supabase defaults it to enabled. This is a conditional exposure of presence/typing metadata and spoofing, not evidence of message-body leakage. Add team-membership policies, use private channels and disable public access before production acceptance. Do not modify the Realtime schema itself.
 
 ## 3. Test coverage and gaps
 
@@ -156,9 +160,9 @@ Supabase Advisor reports this warning. Current Free-plan constraints are documen
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
 | RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 remains | PARTIALLY VERIFIED |
-| GitHub App / webhooks | HMAC implementation and unit tests exist; hosted installation count is zero and backlog remains | BLOCKED |
+| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states and 5,152 failed/unmatched deliveries | BLOCKED |
 | AI diagnostics | Deterministic rules, bounded log handling, redaction and optional provider code exist; no live failing workflow tested | PARTIALLY VERIFIED |
-| Alerts / scheduler | Delivery code and workflow exist; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
+| Alerts / scheduler | Zero channels/rules/sent alerts; no scheduled run found for the audited main SHA; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
 | Vercel | Exact main SHA deployment READY; PR #45 preview rate-limited | VERIFIED for main deployment only |
 | Performance / recovery | Advisor warnings exist; no representative load test or backup-restore drill | NOT VERIFIED |
 
