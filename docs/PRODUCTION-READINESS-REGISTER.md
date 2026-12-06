@@ -55,7 +55,7 @@ The live webhook table contained 8,862 records at 2026-12-06 14:49 UTC:
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 7,776 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 8,862 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #39 now contains an explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
+There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 8,263 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 8,862 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #44 now integrates PR #39's explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged/undeployed and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
 
 ### Deployed Edge Function source parity
 
