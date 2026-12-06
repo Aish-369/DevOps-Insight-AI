@@ -108,6 +108,38 @@ jobs:
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_chat_fk_indexes.sql
             psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_invitation_atomic_lifecycle.sql
           fi
+      - name: Apply CLI-generated private RPC privilege and audit hardening migration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          set -euo pipefail
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_privilege_audit_hardening.sql' -print -quit)"
+          test -n "$migration_file"
+          echo "Applying forward-only private RPC hardening migration: $migration_file"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+      - name: Verify PostgREST exposes only public schemas
+        run: |
+          grep -Eq '^schemas = \["public", "graphql_public"\]        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database_fk_index_proposal_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workspace_permission_regression_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
+      - name: Verify invitation accept/revoke concurrency invariants
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: bash supabase/tests/invitation_concurrency_test.sh
+      - name: Verify least privilege, RLS isolation and owner trigger
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_security_test.sql
+ supabase/config.toml
+          ! grep -Eq '^schemas = .*"private"' supabase/config.toml
       - name: Verify FK index definitions and workspace permission isolation
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
