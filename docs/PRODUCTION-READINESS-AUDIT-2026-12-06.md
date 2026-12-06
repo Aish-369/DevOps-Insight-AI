@@ -50,7 +50,7 @@ Read-only grouped counts from `public.webhook_events`:
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 8,862 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 8,862 (snapshot observed at 2026-12-06 14:49 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Realtime authorization
 
@@ -58,7 +58,7 @@ Total: 8,862 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation map
 - `TeamChatPage.tsx` joins `team-chat-<team UUID>` as a public channel (no `config.private: true`) and uses Broadcast for typing plus Presence for online-user metadata. `IncidentChatPage.tsx` also uses a public channel, but only for Postgres Changes.
 - Supabase's current Realtime documentation says public channels skip RLS authorization when the project's "Allow public access" setting is enabled (the default); anyone holding the publishable/anon key can subscribe and broadcast on a public topic. The current project's Realtime setting was not exposed by the connector and is **NOT VERIFIED**.
 - Postgres Changes on `team_messages` and `incident_messages` still apply the tables' RLS policies, so this finding does **not** establish that message bodies are publicly readable. The confirmed concern is public presence/typing metadata and the ability to inject fake presence/typing if a topic is known.
-- PR #47 proposes membership-scoped policies on `realtime.messages` and `private: true` channels. Its initial SQL suite passed; an added anon-role test exposed a missing schema-USAGE grant in the disposable fixture, which was corrected; the latest PR #47 head passed Frontend, Edge Functions and Database Security CI 3/3. The SQL policy fixture is not a full Realtime WebSocket handshake test. PR #47 is not merged/deployed and does not change the hosted "Allow public access" setting; that setting requires separate approval. Realtime schema is locked down; do not ALTER the table or create objects in the `realtime` schema. RLS policies on `realtime.messages` remain supported.
+- PR #47 integrates PR #41's bounded history/performance changes with membership-scoped policies on `realtime.messages` and `private: true` channels. Its latest head passed Frontend, Edge Functions and Database Security CI 3/3 (89 Deno tests, 11 Playwright tests and disposable PostgreSQL policy tests). The SQL policy fixture is not a full Realtime WebSocket handshake test. PR #47 is not merged/deployed and does not change the hosted "Allow public access" setting; that setting requires separate approval. Realtime schema is locked down; do not ALTER the table or create objects in the `realtime` schema. RLS policies on `realtime.messages` remain supported.
 
 ### Advisor findings
 
@@ -80,7 +80,7 @@ Read-only `get_edge_function` source retrieval was compared with the checked-in 
 
 ### Webhook event breakdown
 
-At the 2026-12-06 13:43:20 UTC snapshot, failed/unmatched events were:
+At the 2026-12-06 14:49 UTC snapshot, failed/unmatched events were:
 - `workflow_run`: 3,759 failed + 253 unmatched
 - `workflow_job`: 3,567 failed + 252 unmatched
 - `push`: 463 failed + 54 unmatched
@@ -88,7 +88,7 @@ At the 2026-12-06 13:43:20 UTC snapshot, failed/unmatched events were:
 - `installation_repositories`: 2 unmatched
 - `installation`: 1 processed
 
-All 8,862 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 13:42 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates. PR #39 changes only `INSTALLATION_NOT_MAPPED` unmatched deliveries to retryable and adds an explicit owner/admin replay endpoint; it is not deployed. GitHub does not automatically retry failed webhook deliveries, so an operator must request redelivery after installation ownership is repaired. No production replay was triggered.
+All 8,862 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 14:49 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates. PR #44 integrates PR #39's `INSTALLATION_NOT_MAPPED` retry classification and owner/admin replay endpoint; its integrated CI passed, but it is not deployed. GitHub does not automatically retry failed webhook deliveries, so an operator must request redelivery after installation ownership is repaired. No production replay was triggered.
 
 ## 2. Findings
 
@@ -101,11 +101,11 @@ All 8,862 records have one recorded attempt; all are `dead = false`; all webhook
 
 A preflight SELECT followed by an upsert is not atomic. Concurrent requests from different workspaces can pass the preflight check and later overwrite the existing row's `team_id`. This is a multi-tenant isolation risk. Source-file comparison confirmed the deployed `complete-github-installation`, `sync-github-installation` and `github-webhook` functions contain the same patterns as main.
 
-**Existing proposed remediation:** PR #43 now uses ownership-preserving installation insertion, releases callback state on persistence failures, and checks audit insert errors directly. PR #44 adds workspace-safe repository/run/job conflict handling, checked webhook status transitions, complete-inventory reconciliation, and fail-closed pagination when GitHub omits `total_count`. Both remain open and unmerged; latest Frontend, Edge Functions and Database Security CI passed 3/3 on each updated head. Live GitHub acceptance remains unverified; main is not fixed until reviewed and merged.
+**Existing proposed remediation:** PR #44 consolidates PR #43's ownership-preserving installation insertion/state recovery with workspace-safe repository/run/job conflict handling, checked webhook status transitions, complete-inventory reconciliation, fail-closed pagination, PR #39 replay/retry, PR #42 callback tests and PR #48 rate-limit handling. The integrated head passed Frontend, Edge Functions and Database Security CI 3/3 (124 Deno tests, 12 Playwright tests and disposable PostgreSQL replay assertions). PR #44 remains open and unmerged. Live GitHub acceptance remains unverified; main is not fixed until reviewed and merged.
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 8,861 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 adds retry classification and an owner/admin-only, single-delivery replay API with idempotency, audit logging, a three-day age limit, an eight-attempt cap and a two-minute active-request cooldown. It remains unmerged and cannot run until a valid installation mapping exists. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 8,861 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #44 integrates retry classification and an owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day age limit, an eight-attempt cap and a two-minute active-request cooldown. It remains unmerged/undeployed and cannot run until a valid installation mapping exists. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
@@ -121,7 +121,7 @@ Do not rename/edit applied historical migrations, fabricate migration records, r
 
 ### AUD-04 — MEDIUM: foreign-key indexes and advisor performance warnings remain
 
-The hosted advisor reports eight unindexed foreign keys and 28 unused indexes. PR #45 proposes seven indexes and explains that the composite `incident_messages` FK is covered by an existing index. Validate that exact claim in disposable PostgreSQL. Do not apply PR #45 migrations to production or drop unused indexes based on a low-traffic database.
+The hosted advisor reports eight unindexed foreign keys and 27 unused indexes. PR #45 proposes seven indexes and explains that the composite `incident_messages` FK is covered by an existing index. Validate that exact claim in disposable PostgreSQL. Do not apply PR #45 migrations to production or drop unused indexes based on a low-traffic database.
 
 ### AUD-05 — MEDIUM: Edge Functions rely on application-level auth
 
@@ -157,11 +157,11 @@ The current Team Chat uses a public Realtime channel for presence and typing; `r
 
 ### AUD-13 — MEDIUM: GitHub installation callback can consume state before persistence
 
-`complete-github-installation/index.ts` claims/marks the one-time state as consumed before the installation mapping upsert completes. If the later database write fails, the callback cannot be retried with the same state. The deployed function matches main. PR #43 adds state-claim release on persistence failures, ownership-safe insertion and explicit audit-write error handling. Its three GitHub Actions workflows pass; the failure path has not been exercised against a hosted non-production project.
+`complete-github-installation/index.ts` claims/marks the one-time state as consumed before the installation mapping upsert completes. If the later database write fails, the callback cannot be retried with the same state. The deployed function matches main. PR #44 integrates PR #43's state-claim release, ownership-safe insertion and explicit audit-write handling. The consolidated Edge/Frontend/Database CI passes; the failure path has not been exercised against a hosted non-production project.
 
 ### AUD-14 — MEDIUM: webhook processing can acknowledge success after status-write failure
 
-`github-webhook/handler.ts` ignores PostgREST errors from several webhook-event status updates. A handler can return HTTP 200 even when the status transition to processed/failed was not persisted, leaving a stale processing row and preventing GitHub from retrying the delivery. The deployed handler matches main apart from package-relative import paths. PR #44 introduces checked status updates and fail-closed repository pagination; its three GitHub Actions workflows pass. This fix is not deployed.
+`github-webhook/handler.ts` ignores PostgREST errors from several webhook-event status updates. A handler can return HTTP 200 even when the status transition to processed/failed was not persisted, leaving a stale processing row and preventing GitHub from retrying the delivery. The deployed handler matches main apart from package-relative import paths. PR #44 introduces checked status updates (including zero-row update detection), retry classification, controlled replay and fail-closed repository pagination; the integrated 124-test Deno suite and PostgreSQL replay security suite pass. This fix is not deployed.
 
 ### AUD-15 — MEDIUM: Team Chat message metadata is not immutable
 
@@ -169,7 +169,7 @@ The hosted `team_messages_update_own` RLS policy verifies that the sender is the
 
 ### AUD-16 — MEDIUM: Team Chat loads the oldest 100 messages and grows without a bounded window
 
-Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, so a workspace with more than 100 messages initially sees the oldest 100 rather than the most recent history. Realtime inserts are merged without a cap, and initial reaction/read-receipt queries are not scoped to the visible message window. PR #41 changes the query to newest-first, retains a bounded 100-message window, scopes reactions to visible messages, caps read receipts and debounces typing broadcasts; its unit tests and CI passed. The fix is not merged.
+Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, so a workspace with more than 100 messages initially sees the oldest 100 rather than the most recent history. Realtime inserts are merged without a cap, and initial reaction/read-receipt queries are not scoped to the visible message window. PR #47 integrates PR #41's newest-first query, bounded 100-message window, scoped reactions/read receipts and debounced typing broadcasts with private Realtime channels. Its latest CI passed 3/3; the fix is not merged.
 
 ### AUD-17 — LOW: GitHub integration actions were shown to members despite server-side denial
 
@@ -181,7 +181,7 @@ The frontend writes `team_messages` and `incident_messages` directly through Sup
 
 ### AUD-20 — MEDIUM: GitHub primary API rate-limit reset is not honored
 
-Main `fetchWithRetry` respects `Retry-After` for secondary limits but does not use `X-RateLimit-Reset` when GitHub returns `403` with `X-RateLimit-Remaining: 0`. It can spend its short retry budget before the primary reset window and then map the response to a generic `502`, without telling the caller when to retry. PR #48 adds reset-window parsing, an actionable `503 GITHUB_RATE_LIMITED` response and tests for primary/secondary limits. PR #48 is draft and CI is pending; the fix is not merged.
+Main `fetchWithRetry` respects `Retry-After` for secondary limits but does not use `X-RateLimit-Reset` when GitHub returns `403` with `X-RateLimit-Remaining: 0`. It can spend its short retry budget before the primary reset window and then map the response to a generic `502`, without telling the caller when to retry. PR #44 integrates PR #48's reset-window parsing, actionable `503 GITHUB_RATE_LIMITED` responses and primary/secondary limit tests. The consolidated CI passed; the fix is not merged.
 
 ### AUD-19 — HIGH: Vercel public production access is not established
 
@@ -201,8 +201,8 @@ The private-channel proposal restricts access to workspace members, but the curr
 | Edge Functions | Deno dependency install, typecheck, lint, format and unit tests passed on main | VERIFIED for CI only |
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
-| RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 and AUD-12 remain | PARTIALLY VERIFIED |
-| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 8,861 failed/unmatched deliveries | BLOCKED |
+| RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 is fixed in unmerged PR #44 and AUD-12 is fixed in unmerged PR #45 | PARTIALLY VERIFIED |
+| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13/AUD-14 fixes are in unmerged PR #44, and 8,861 failed/unmatched deliveries | BLOCKED |
 | AI diagnostics | Deterministic rules, bounded log handling, redaction and optional provider code exist; no live failing workflow tested | PARTIALLY VERIFIED |
 | Alerts / scheduler | Zero channels/rules/sent alerts; no scheduled run found for the audited main SHA; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
 | Vercel | Exact main SHA deployment READY; PR #45 preview rate-limited | VERIFIED for main deployment only |
@@ -210,7 +210,7 @@ The private-channel proposal restricts access to workspace members, but the curr
 
 ## 4. Required next phases
 
-1. Review and validate PR #43 and PR #44 ownership protections; preserve them as separate reviewable changes unless a deliberate consolidation is approved.
+1. Review the consolidated PR #44 installation ownership, webhook replay/retry, repository/run/job isolation, callback and GitHub rate-limit protections; do not merge its source PRs independently.
 2. Reconcile the two Team Chat migration filename/version discrepancies without touching production history.
 3. Complete PR #45 review, including function grants, invitation concurrency, message metadata constraints and all eight FK index findings.
 4. Audit every Edge Function's method, origin, bearer/JWT, role, body-size, rate-limit and error-handling path.
