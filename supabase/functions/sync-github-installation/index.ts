@@ -11,6 +11,10 @@ import {
   createInstallationToken,
   githubInstallationRequest,
 } from "../_shared/github.ts";
+import {
+  getForeignRepositoryIds,
+  getStaleRepositoryIds,
+} from "../_shared/repository-sync.ts";
 
 type GithubRepository = {
   id: number;
@@ -119,17 +123,91 @@ Deno.serve(async (request: Request) => {
       active: true,
       last_synced_at: syncedAt,
     }));
+    const repositoryIds = rows.map((row) => row.github_repo_id);
+
+    if (repositoryIds.length > 0) {
+      const { data: existingOwnership, error: ownershipError } = await context
+        .admin
+        .from("team_repositories")
+        .select("github_repo_id,team_id")
+        .in("github_repo_id", repositoryIds);
+      if (ownershipError) {
+        throw new HttpError(
+          500,
+          "REPOSITORY_OWNERSHIP_LOOKUP_FAILED",
+          "Existing repository workspace ownership could not be checked.",
+        );
+      }
+
+      const foreignRepositoryIds = getForeignRepositoryIds(
+        existingOwnership ?? [],
+        teamId,
+      );
+      if (foreignRepositoryIds.length > 0) {
+        throw new HttpError(
+          409,
+          "REPOSITORY_ALREADY_LINKED",
+          "One or more repositories are already connected to another workspace.",
+        );
+      }
+    }
 
     if (rows.length > 0) {
       const { error: saveError } = await context.admin
         .from("team_repositories")
-        .upsert(rows, { onConflict: "github_repo_id" });
+        .upsert(rows, { onConflict: "github_repo_id,team_id" });
       if (saveError) {
+        if (saveError.code === "23505") {
+          throw new HttpError(
+            409,
+            "REPOSITORY_ALREADY_LINKED",
+            "A repository was connected to another workspace while synchronization was running.",
+          );
+        }
         throw new HttpError(
           500,
           "REPOSITORY_SYNC_FAILED",
           "Repository data could not be saved.",
         );
+      }
+    }
+
+    // Do not deactivate anything when GitHub returned a partial inventory.
+    // A complete inventory is authoritative for this installation.
+    if (repositories.length >= expectedTotal) {
+      const { data: currentMappings, error: currentMappingsError } =
+        await context.admin
+          .from("team_repositories")
+          .select("github_repo_id,team_id,active")
+          .eq("team_id", teamId)
+          .eq("installation_id", installationId)
+          .eq("active", true);
+      if (currentMappingsError) {
+        throw new HttpError(
+          500,
+          "REPOSITORY_RECONCILIATION_LOOKUP_FAILED",
+          "Previously synced repositories could not be reconciled.",
+        );
+      }
+
+      const staleRepositoryIds = getStaleRepositoryIds(
+        currentMappings ?? [],
+        repositoryIds,
+      );
+      if (staleRepositoryIds.length > 0) {
+        const { error: deactivateError } = await context.admin
+          .from("team_repositories")
+          .update({ active: false, last_synced_at: syncedAt })
+          .eq("team_id", teamId)
+          .eq("installation_id", installationId)
+          .in("github_repo_id", staleRepositoryIds);
+        if (deactivateError) {
+          throw new HttpError(
+            500,
+            "REPOSITORY_RECONCILIATION_FAILED",
+            "Repositories removed from the GitHub installation could not be deactivated.",
+          );
+        }
       }
     }
 
