@@ -206,7 +206,8 @@ Deno.serve(async (request: Request) => {
     }
 
     // Refresh metadata only when the persisted owner is still this workspace.
-    const { data: updatedInstallation, error: updateError } = await context.admin
+    const { data: updatedInstallation, error: updateError } = await context
+      .admin
       .from("github_installations")
       .update({
         account_login: installation.account.login,
