@@ -666,7 +666,7 @@ export async function handleGithubWebhook(
   if (deliveryError?.code === "23505") {
     const { data: existingDelivery, error: lookupError } = await admin
       .from("webhook_events")
-      .select("status,attempts,processing_started_at,dead")
+      .select("status,attempts,processing_started_at,dead,last_error")
       .eq("delivery_id", deliveryId)
       .maybeSingle();
     if (lookupError || !existingDelivery) {
