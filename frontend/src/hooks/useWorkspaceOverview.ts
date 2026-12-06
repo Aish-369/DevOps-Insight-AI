@@ -98,6 +98,7 @@ export function useWorkspaceOverview() {
   const [error, setError] = useState("");
   const [runLimit, setRunLimit] = useState(100);
   const requestSequence = useRef(0);
+  const loadedTeamId = useRef<string | null>(null);
 
   const loadData = useCallback(async () => {
     const requestId = ++requestSequence.current;
@@ -108,6 +109,9 @@ export function useWorkspaceOverview() {
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData.user) {
+        setTeams([]);
+        setData(EMPTY_DATA);
+        loadedTeamId.current = null;
         throw new Error("Your sign-in session has expired. Please sign in again.");
       }
       if (!isCurrent()) return;
@@ -141,6 +145,10 @@ export function useWorkspaceOverview() {
       ) ?? "";
       if (selectedTeamId !== teamId) setTeamId(selectedTeamId);
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
+      if (loadedTeamId.current !== selectedTeamId) {
+        loadedTeamId.current = selectedTeamId || null;
+        setData(EMPTY_DATA);
+      }
 
       if (!selectedTeamId) {
         setData(EMPTY_DATA);
