@@ -1,9 +1,11 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
   fetchWithRetry,
   fetchWithTimeout,
+  handleError,
   HttpError,
   isAllowedOrigin,
+  jsonResponse,
   readJsonObject,
   readResponseBytes,
 } from "../_shared/http.ts";
@@ -218,3 +220,71 @@ Deno.test("configured application origin is allowed without allowing arbitrary o
     else Deno.env.set("APP_BASE_URL", previous);
   }
 });
+
+Deno.test("json responses include a stable, browser-readable request ID", () => {
+  const request = new Request("https://example.test", {
+    headers: { "x-request-id": "trace-123" },
+  });
+  const first = jsonResponse(request, { ok: true });
+  const second = jsonResponse(request, { ok: true });
+
+  assertEquals(first.headers.get("x-request-id"), "trace-123");
+  assertEquals(second.headers.get("x-request-id"), "trace-123");
+  assertEquals(
+    first.headers.get("access-control-expose-headers"),
+    "x-request-id",
+  );
+});
+
+Deno.test("unsafe or oversized inbound request IDs are replaced", () => {
+  const request = new Request("https://example.test", {
+    headers: { "x-request-id": "x".repeat(100) },
+  });
+  const response = jsonResponse(request, { ok: true });
+  const requestId = response.headers.get("x-request-id") ?? "";
+
+  assertEquals(requestId.length, 36);
+  assert(/^[0-9a-f-]{36}$/i.test(requestId));
+});
+
+Deno.test("handleError correlates structured logs and exposes Retry-After safely", async () => {
+  const request = new Request("https://example.test", {
+    method: "POST",
+    headers: { "x-request-id": "trace-456" },
+  });
+  const previousWarn = console.warn;
+  let loggedRecord = "";
+  console.warn = (...values: unknown[]) => {
+    loggedRecord = String(values[0] ?? "");
+  };
+
+  let response: Response;
+  try {
+    response = handleError(
+      request,
+      new HttpError(429, "RATE_LIMITED", "Sensitive internal detail", 12),
+    );
+  } finally {
+    console.warn = previousWarn;
+  }
+
+  assertEquals(response.headers.get("x-request-id"), "trace-456");
+  assertEquals(response.headers.get("retry-after"), "12");
+  assertEquals(
+    response.headers.get("access-control-expose-headers"),
+    "x-request-id, retry-after",
+  );
+  assertEquals(await response.json(), {
+    error: "RATE_LIMITED",
+    message: "Sensitive internal detail",
+    retry_after_seconds: 12,
+  });
+
+  const log = JSON.parse(loggedRecord);
+  assertEquals(log.event, "edge_request_failed");
+  assertEquals(log.request_id, "trace-456");
+  assertEquals(log.status, 429);
+  assertEquals(log.code, "RATE_LIMITED");
+  assert(!loggedRecord.includes("Sensitive internal detail"));
+});
+
