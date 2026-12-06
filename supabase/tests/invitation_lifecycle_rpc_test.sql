@@ -154,6 +154,16 @@ BEGIN
 END
 $invalid_token$;
 
+DO $unknown_token$
+DECLARE result jsonb;
+BEGIN
+  result := public.accept_team_invitation(repeat('f',64));
+  IF result->>'code' <> 'INVITATION_NOT_FOUND' THEN
+    RAISE EXCEPTION 'Unknown well-formed token was not rejected: %', result;
+  END IF;
+END
+$unknown_token$;
+
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000007', true);
 DO $email_mismatch$
 DECLARE result jsonb;
