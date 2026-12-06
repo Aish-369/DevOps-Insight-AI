@@ -834,10 +834,11 @@ export async function handleGithubWebhook(
         installationId &&
         (action === "deleted" || action === "suspend" || action === "unsuspend")
       ) {
+        const changedAt = new Date().toISOString();
         const changes = action === "deleted"
-          ? { deleted_at: new Date().toISOString() }
+          ? { deleted_at: changedAt }
           : action === "suspend"
-          ? { suspended_at: new Date().toISOString() }
+          ? { suspended_at: changedAt }
           : { suspended_at: null };
         const { error } = await admin.from("github_installations").update(
           changes,
@@ -848,6 +849,24 @@ export async function handleGithubWebhook(
             "INSTALLATION_STATE_UPDATE_FAILED",
             "Installation status could not be updated.",
           );
+        }
+
+        // A suspended or deleted installation no longer authorizes repository
+        // ingestion. Keep historical runs, but deactivate its live mappings.
+        // Unsuspending requires a complete repository sync before reactivation.
+        if (action === "deleted" || action === "suspend") {
+          const { error: repositoryError } = await admin
+            .from("team_repositories")
+            .update({ active: false, last_synced_at: changedAt })
+            .eq("installation_id", installationId)
+            .eq("active", true);
+          if (repositoryError) {
+            throw new HttpError(
+              500,
+              "INSTALLATION_REPOSITORY_DEACTIVATION_FAILED",
+              "Repositories for the inactive GitHub installation could not be deactivated.",
+            );
+          }
         }
       }
       await updateWebhookEvent(
@@ -871,7 +890,7 @@ export async function handleGithubWebhook(
 
     const { data: installation, error: installationError } = await admin
       .from("github_installations")
-      .select("installation_id,team_id")
+      .select("installation_id,team_id,suspended_at")
       .eq("installation_id", installationId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -902,6 +921,24 @@ export async function handleGithubWebhook(
       return jsonResponse(
         request,
         { error: "INSTALLATION_NOT_MAPPED_RETRY" },
+        503,
+      );
+    }
+
+    if (installation.suspended_at) {
+      await updateWebhookEvent(
+        admin,
+        deliveryId,
+        {
+          status: "failed",
+          attempts: deliveryAttempt,
+          last_error: "INSTALLATION_SUSPENDED",
+        },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      );
+      return jsonResponse(
+        request,
+        { error: "INSTALLATION_SUSPENDED_RETRY" },
         503,
       );
     }
