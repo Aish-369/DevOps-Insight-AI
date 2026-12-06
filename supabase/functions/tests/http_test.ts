@@ -4,8 +4,8 @@ import {
   fetchWithTimeout,
   handleError,
   HttpError,
-  jsonResponse,
   isAllowedOrigin,
+  jsonResponse,
   readJsonObject,
   readResponseBytes,
 } from "../_shared/http.ts";
