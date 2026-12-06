@@ -691,3 +691,24 @@ Deno.test("workflow events from suspended installations remain retryable and are
     "INSTALLATION_SUSPENDED",
   );
 });
+
+Deno.test("installation creation preserves existing repository mappings", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+  });
+  const req = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "created" }),
+    "installation",
+    "delivery-installation-created",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(mock.config.active, true);
+});
