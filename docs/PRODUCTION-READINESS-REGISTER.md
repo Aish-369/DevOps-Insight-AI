@@ -47,11 +47,11 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table contained 5,732 records at 2026-12-06 13:03:16 UTC:
+The live webhook table contained 5,774 records at 2026-12-06 13:04:15 UTC:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 5,133 |
+| failed | `INSTALLATION_NOT_MAPPED` | 5,175 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
@@ -86,17 +86,16 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
 | AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #43 and PR #44 contain ownership-safe fixes and regression tests; both remain open and unmerged. Latest Frontend, Edge Functions and Database Security CI passed 3/3 on each updated head; Vercel previews are blocked by the provider build-rate limit. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,731 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,773 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
 | AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
 | AUD-06 | MEDIUM | Root `src/` duplicates `frontend/src/`; 17 of 30 paired source files differ. | Root package scripts and CI build `frontend/`; Vercel's configured root directory was not exposed by the read-only deployment metadata. Do not delete the duplicate until project root configuration is confirmed. |
 | AUD-07 | MEDIUM | Optional Cloudflare Workers AI provider can be invoked when all three server-side provider settings exist. | Secret values were not read. Confirm the provider remains unconfigured unless its usage is explicitly accepted within the zero-cost policy. Default diagnostics are deterministic rules, not an LLM. |
-| AUD-09 | LOW | Documentation still reports old migration and webhook counts in several files. | Updated on the documentation branch. |
 | AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |
 | AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the documentation branch. |
 | AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
-| AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | PR #47 adds membership-scoped policies and private channels; Frontend, Edge Functions and Database Security CI passed 3/3, but no Realtime WebSocket acceptance or production setting change has occurred. |
+| AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | PR #47 adds membership-scoped policies and private channels; its initial SQL suite passed, then an added anon-role test exposed a missing schema-USAGE grant in the disposable fixture. The fixture was corrected; latest CI rerun is pending. No Realtime WebSocket acceptance or production setting change has occurred. |
 | AUD-12 | HIGH | Invitation acceptance and revocation are separate non-transactional operations; a concurrent revoke can race with membership insertion. | PR #45 adds row-locked transactional RPCs and concurrency tests; not deployed. |
 | AUD-13 | MEDIUM | GitHub installation callback consumes one-time state before mapping persistence; a database failure can make the callback non-retryable. | PR #43 releases the claimed state on persistence failure and checks audit insert errors directly; CI passed 3/3, not deployed. |
 | AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions, ownership-safe reconciliation and fail-closed pagination; CI passed 3/3, not deployed. |
@@ -122,7 +121,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 5,731 failed/unmatched deliveries.
+- Recovery of the 5,773 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior and private Realtime authorization against production; PR #47's SQL fixture is not a full Realtime WebSocket test.
