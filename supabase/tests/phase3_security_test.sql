@@ -290,16 +290,16 @@ VALUES (7001,'10000000-0000-0000-0000-000000000001',8001,'CI',10,'completed','fa
 -- Controlled webhook replay is owner/admin-only, bounded, idempotent and audited.
 INSERT INTO public.webhook_events(
   delivery_id, event_type, installation_id, payload_sha256,
-  status, attempts, last_error, received_at
+  status, attempts, last_error, received_at, dead
 ) VALUES
   ('00000000-0000-4000-8000-000000000101', 'workflow_run', 9001, repeat('a', 64),
-   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '1 day'),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '1 day', false),
   ('00000000-0000-4000-8000-000000000102', 'workflow_run', 9001, repeat('b', 64),
-   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '4 days'),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '4 days', false),
   ('00000000-0000-4000-8000-000000000103', 'workflow_run', 9001, repeat('c', 64),
-   'failed', 8, 'DATABASE_WRITE_FAILED', now() - interval '1 day'),
+   'failed', 8, 'DATABASE_WRITE_FAILED', now() - interval '1 day', false),
   ('00000000-0000-4000-8000-000000000104', 'workflow_run', 9001, repeat('d', 64),
-   'unmatched', 1, 'INVALID_SIGNATURE', now() - interval '1 day'),
+   'unmatched', 1, 'INVALID_SIGNATURE', now() - interval '1 day', false),
   ('00000000-0000-4000-8000-000000000105', 'workflow_run', 9001, repeat('e', 64),
    'failed', 1, 'DATABASE_WRITE_FAILED', now() - interval '1 day', true);
 
