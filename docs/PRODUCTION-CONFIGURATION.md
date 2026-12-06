@@ -77,7 +77,7 @@ Use a non-production test repository and controlled accounts. Do not use custome
 ## 7. Zero-cost and safety constraints
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
-- Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
+- Default failure analysis uses deterministic local rules, not an LLM. An optional Cloudflare Workers AI fallback exists only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are configured. Keep those settings unset unless the provider's current cost, quota and payment requirements are confirmed to satisfy the strict zero-cost policy.
 - Resend and Telegram are optional provider integrations; check current free quotas/terms before enabling either. If a provider requires a card, paid plan or billable usage, leave that channel disabled.
 - Never place server-only secrets in browser variables, GitHub source files, screenshots or chat.
 - Gateway JWT verification is disabled for these functions by the checked-in Supabase config because the code performs its own authorization: user endpoints validate Supabase bearer tokens and team roles, the GitHub webhook verifies HMAC, and the scheduler validates its independent secret. Do not remove or weaken these in-function checks.
