@@ -31,6 +31,8 @@ Run this from an authorized workstation. Do not paste database passwords, Supaba
 ### 2.1 Prerequisites
 
 - Install and pin a reviewed Supabase CLI version.
+- Run Docker Desktop; the Supabase CLI executes `db dump` through a container.
+- Install PostgreSQL client tools (`psql`) for the restore drill.
 - Authenticate with `supabase login`.
 - Obtain the project reference and database password from the Supabase Dashboard.
 - Confirm the target project reference before linking.
