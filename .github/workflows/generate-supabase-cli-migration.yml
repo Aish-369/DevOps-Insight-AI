@@ -10,7 +10,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: cli-migration-${{ github.ref }}
+  group: pr45-migration-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
