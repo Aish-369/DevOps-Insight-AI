@@ -15,7 +15,9 @@ Deno.test("failed delivery with a mapped installation is replayable", () => {
   assertEquals(getWebhookReplayEligibility(eligible, now), { ok: true });
 });
 
-Deno.test("unmatched installation delivery becomes replayable after mapping exists", () => {
+Deno.test(
+  "unmatched installation delivery becomes replayable after mapping exists",
+  () => {
   assertEquals(
     getWebhookReplayEligibility({
       ...eligible,
@@ -48,7 +50,9 @@ Deno.test("processed and dead-lettered deliveries cannot be replayed", () => {
   );
 });
 
-Deno.test("delivery outside GitHub's three-day redelivery window is rejected", () => {
+Deno.test(
+  "delivery outside GitHub's three-day redelivery window is rejected",
+  () => {
   assertEquals(
     getWebhookReplayEligibility({
       ...eligible,
@@ -74,7 +78,10 @@ Deno.test("missing installation mapping is rejected", () => {
 
 Deno.test("invalid or future delivery timestamps are rejected", () => {
   assertEquals(
-    getWebhookReplayEligibility({ ...eligible, received_at: "not-a-date" }, now),
+    getWebhookReplayEligibility(
+      { ...eligible, received_at: "not-a-date" },
+      now,
+    ),
     { ok: false, code: "DELIVERY_EXPIRED" },
   );
   assertEquals(
