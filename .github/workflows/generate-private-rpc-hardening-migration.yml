@@ -1,0 +1,64 @@
+name: Generate private RPC hardening migration
+
+on:
+  push:
+    branches:
+      - review/database-hardening-and-index-coverage
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: private-rpc-migration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-migration:
+    if: github.repository == 'Aish-369/DevOps-Insight-AI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the existing feature branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.122.1
+
+      - name: Generate timestamp using Supabase CLI and commit proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          migration_name="private_rpc_privilege_audit_hardening"
+          proposal="supabase/proposals/private_rpc_privilege_audit_hardening.sql"
+          test -f "$proposal"
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+
+          if [ -z "$migration_file" ]; then
+            supabase --version
+            supabase migration new "$migration_name"
+            migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+            test -n "$migration_file"
+            cp "$proposal" "$migration_file"
+            git diff --check
+            git add "$migration_file"
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "db: restrict private RPC execution and enforce audit limits"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "CLI-generated migration already exists: $migration_file"
+          fi
+
+          # GITHUB_TOKEN pushes do not trigger normal push workflows. Dispatch
+          # all required CI checks explicitly against this feature branch.
+          gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
