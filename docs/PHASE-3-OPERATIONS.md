@@ -199,7 +199,7 @@ The open branches contain overlapping files and must not be merged independently
 - PR #43, #46 and #48 have no changed-file overlap with the above PRs in the current diffs.
 - Keep PR #40 documentation last so its audit snapshot reflects the final integrated branches.
 
-Do not merge PR #45 until the historical migration discrepancy and hosted migration/deployment plan are resolved. Do not deploy Edge Functions or apply migrations without separate approval.
+Do not merge PR #45 until its 155-ahead/2-behind history divergence, historical migration discrepancy and hosted migration/deployment plan are resolved. Do not deploy Edge Functions or apply migrations without separate approval.
 
 ## 14. Required release gates
 
