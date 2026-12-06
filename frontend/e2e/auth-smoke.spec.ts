@@ -120,7 +120,7 @@ test("GitHub App callback parameters survive the required sign-in step", async (
   await expect(page.getByRole("heading", { name: "Sign in to finish connecting" })).toBeVisible();
   await page.getByRole("link", { name: "Sign in and continue" }).click();
 
-  await expect(page).toHaveURL(/\\/login\\?next=/);
+  await expect(page).toHaveURL(/\/login\?next=/);
   expect(new URL(page.url()).searchParams.get("next")).toBe(callback);
 });
 
