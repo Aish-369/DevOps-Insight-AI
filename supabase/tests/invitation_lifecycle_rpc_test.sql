@@ -23,7 +23,7 @@ INSERT INTO public.team_invitations
 VALUES
   ('32000000-0000-0000-0000-000000000001', '31000000-0000-0000-0000-000000000001', 'valid-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('1',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000002', '31000000-0000-0000-0000-000000000001', 'expired-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() - interval '1 minute', repeat('2',64), NULL, NULL),
-  ('320000000-0000-0000-0000-000000000003', '31000000-0000-0000-0000-000000000001', 'revoked-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'revoked', now() + interval '1 day', repeat('3',64), NULL, now()),
+  ('32000000-0000-0000-0000-000000000003', '31000000-0000-0000-0000-000000000001', 'revoked-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'revoked', now() + interval '1 day', repeat('3',64), NULL, now()),
   ('32000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'accepted-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'accepted', now() + interval '1 day', repeat('4',64), now(), NULL),
   ('32000000-0000-0000-0000-000000000005', '31000000-0000-0000-0000-000000000001', 'wrong-email@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('5',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000006', '31000000-0000-0000-0000-000000000001', 'unverified-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('6',64), NULL, NULL),
