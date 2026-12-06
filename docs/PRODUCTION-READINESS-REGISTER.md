@@ -17,7 +17,7 @@ This register separates source-code/CI verification, hosted deployment, and real
 - Current main GitHub Actions checks passed: Frontend quality gates, Deno Edge Function checks, and PostgreSQL RLS/privilege integration tests (3/3).
 - Vercel Hobby production deployment for the exact main commit above is `READY`; production alias: https://dev-ops-insight-ai.vercel.app. Deployment record: https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm.
 - PR #45 remains open, draft, and unmerged. Its six GitHub Actions checks passed on head `be4d8a53790b5f0939637f6364b643c8aafa7d98`; its Vercel preview check failed with a provider build-rate-limit/upgrade message. No paid upgrade was made.
-- Open work relevant to production readiness: PRs #39 through #47. None is treated as merged merely because its checks passed.
+- Open work relevant to production readiness: PRs #39 through #48. None is treated as merged merely because its checks passed.
 
 ### Hosted Supabase inventory — read-only
 
