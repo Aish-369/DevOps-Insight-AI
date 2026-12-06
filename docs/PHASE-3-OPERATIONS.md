@@ -16,7 +16,9 @@ The target project's migration history is:
 - `20261125134241_index_workflow_run_attempts_fk`
 - `20261204122241_enable_rls_private_api_rate_limits`
 - `20261204134008_create_realtime_incident_chat`
-- `20261204140926_allow_owner_to_select_new_workspace`\n- `20261205090540_create_workspace_team_chat` (repository filename currently uses `20261204153000_...`)\n- `20261205101946_team_chat_collaboration_features` (repository filename currently uses `20261205120000_...`)
+- `20261204140926_allow_owner_to_select_new_workspace`
+- `20261205090540_create_workspace_team_chat` (repository filename currently uses `20261204153000_...`)
+- `20261205101946_team_chat_collaboration_features` (repository filename currently uses `20261205120000_...`)
 
 Do not re-run these migrations. The hosted Team Chat version identifiers differ from the checked-in filenames. The hosted SQL bodies were not available for byte-for-byte comparison; preserve the existing history and do not use `supabase db push` until a reviewed reconciliation is prepared. The original incremental migrations were applied after a successful transaction/rollback validation. Workspace row counts for teams, members, invitations and projects were zero before and after. No database backup was created during this session; the migration set was additive/security-focused, and the existing workspace tables contained no rows at the time of application.
 
