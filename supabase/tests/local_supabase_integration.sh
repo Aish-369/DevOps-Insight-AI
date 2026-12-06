@@ -59,7 +59,7 @@ INVITEE_SESSION="$(sign_in "$INVITEE_EMAIL")"
 UNVERIFIED_SESSION="$(sign_in "$UNVERIFIED_EMAIL")"
 OWNER_TOKEN="$(jq -r '.access_token' <<<"$OWNER_SESSION")"
 INVITEE_TOKEN="$(jq -r '.access_token' <<<"$INVITEE_SESSION")"
-UNVERIFIED_TOKEN="$(jq -r '.access_token' <<<"$UNVERIFIED_SESSION")"
+UNVERIFIED_ACCESS_TOKEN="$(jq -r '.access_token' <<<"$UNVERIFIED_SESSION")"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v owner_id="$OWNER_ID" <<SQL
 INSERT INTO public.teams (id,name,owner_id)
@@ -68,13 +68,13 @@ SQL
 
 # CORS preflight is evaluated before authentication and must allow only the
 # configured local app origin.
-PREFLIGHT_STATUS="$(curl -sS -o "$RUNNER_TEMP/pr45-preflight.txt" -w '%{http_code}' \
+PREFLIGHT_STATUS="$(curl -sS -D "$RUNNER_TEMP/pr45-preflight.headers" -o "$RUNNER_TEMP/pr45-preflight.txt" -w '%{http_code}' \
   -X OPTIONS "$FUNCTIONS_URL/create-team-invitation" \
   -H "Origin: $ORIGIN" \
   -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: authorization,apikey,content-type')"
 test "$PREFLIGHT_STATUS" = "204"
-grep -qi "access-control-allow-origin: $ORIGIN" "$RUNNER_TEMP/pr45-preflight.txt" || true
+grep -qi "access-control-allow-origin: $ORIGIN" "$RUNNER_TEMP/pr45-preflight.headers"
 
 # Exercise PostgREST with the real Auth JWT: auth.uid() must be populated and
 # the public wrapper must return the database's unknown-token error.
@@ -103,7 +103,7 @@ CREATE_RESPONSE="$(edge_post create-team-invitation "$OWNER_TOKEN" \
 test "$(jq -r '.ok' <<<"$CREATE_RESPONSE")" = "true"
 INVITATION_ID="$(jq -r '.invitation_id' <<<"$CREATE_RESPONSE")"
 INVITATION_URL="$(jq -r '.invitation_url' <<<"$CREATE_RESPONSE")"
-TOKEN="$(jq -r '.token' <<<"$(jq -nc --arg url "$INVITATION_URL" '{token:($url|capture("token=(?<token>[^&]+)").token)}')")"
+TOKEN="$(jq -nr --arg url "$INVITATION_URL" '$url | capture("token=(?<token>[^&]+)").token')"
 test -n "$INVITATION_ID" && test -n "$TOKEN"
 
 ACCEPT_RESPONSE="$(edge_post accept-team-invitation "$INVITEE_TOKEN" \
@@ -140,16 +140,16 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v user_id="$UNVERIFIED_ID" -c \
 UNVERIFIED_CREATE="$(edge_post create-team-invitation "$OWNER_TOKEN" \
   "$(jq -nc --arg team "$TEAM_ID" --arg email "$UNVERIFIED_EMAIL" '{team_id:$team,email:$email,role:"member"}')")"
 UNVERIFIED_INVITE_URL="$(jq -r '.invitation_url' <<<"$UNVERIFIED_CREATE")"
-UNVERIFIED_TOKEN="$(jq -r '.token' <<<"$(jq -nc --arg url "$UNVERIFIED_INVITE_URL" '{token:($url|capture("token=(?<token>[^&]+)").token)}')")"
-UNVERIFIED_RESPONSE="$(edge_post accept-team-invitation "$UNVERIFIED_TOKEN" \
-  "$(jq -nc --arg token "$UNVERIFIED_TOKEN" '{token:$token}')")"
+UNVERIFIED_INVITE_TOKEN="$(jq -nr --arg url "$UNVERIFIED_INVITE_URL" '$url | capture("token=(?<token>[^&]+)").token')"
+UNVERIFIED_RESPONSE="$(edge_post accept-team-invitation "$UNVERIFIED_ACCESS_TOKEN" \
+  "$(jq -nc --arg token "$UNVERIFIED_INVITE_TOKEN" '{token:$token}')")"
 test "$(jq -r '.error' <<<"$UNVERIFIED_RESPONSE")" = "VERIFIED_EMAIL_REQUIRED"
 
 # A different verified user cannot accept an invitation addressed to another email.
 MISMATCH_CREATE="$(edge_post create-team-invitation "$OWNER_TOKEN" \
   "$(jq -nc --arg team "$TEAM_ID" '{team_id:$team,email:"different-address@example.test",role:"member"}')")"
 MISMATCH_URL="$(jq -r '.invitation_url' <<<"$MISMATCH_CREATE")"
-MISMATCH_TOKEN="$(jq -r '.token' <<<"$(jq -nc --arg url "$MISMATCH_URL" '{token:($url|capture("token=(?<token>[^&]+)").token)}')")"
+MISMATCH_TOKEN="$(jq -nr --arg url "$MISMATCH_URL" '$url | capture("token=(?<token>[^&]+)").token')"
 MISMATCH_RESPONSE="$(edge_post accept-team-invitation "$INVITEE_TOKEN" \
   "$(jq -nc --arg token "$MISMATCH_TOKEN" '{token:$token}')")"
 test "$(jq -r '.error' <<<"$MISMATCH_RESPONSE")" = "INVITATION_EMAIL_MISMATCH"
