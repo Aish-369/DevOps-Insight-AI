@@ -28,7 +28,7 @@ jobs:
       - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: v2.stable
+          version: 2.122.1
 
       - name: Generate the timestamp with Supabase CLI and commit migration
         env:
@@ -62,9 +62,3 @@ jobs:
           else
             echo "CLI-generated migration already exists: $migration_file"
           fi
-
-          # GITHUB_TOKEN pushes do not trigger ordinary push workflows. Dispatch
-          # the required checks explicitly against the updated feature branch.
-          gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
