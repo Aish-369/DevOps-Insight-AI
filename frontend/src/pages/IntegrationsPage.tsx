@@ -101,7 +101,13 @@ export default function IntegrationsPage() {
     // lose the preview auth session when GitHub returns to production.
     const productionOrigin = "https://dev-ops-insight-ai.vercel.app";
     if (window.location.origin !== productionOrigin) {
-      window.location.assign(productionOrigin + "/integrations");
+      // Supabase browser sessions are origin-scoped. Never send an authenticated
+      // user directly to /integrations on another origin: ProtectedRoute cannot
+      // see the session there and sends them back to login. Establish the session
+      // on the canonical production origin first, then return to Integrations.
+      window.location.assign(
+        productionOrigin + "/login?next=" + encodeURIComponent("/integrations"),
+      );
       return;
     }
     setConnecting(true);
