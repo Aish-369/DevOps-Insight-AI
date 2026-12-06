@@ -36,7 +36,7 @@ This register separates source-code/CI verification, hosted deployment, and real
   - `20261205090540_create_workspace_team_chat`
   - `20261205101946_team_chat_collaboration_features`
 - **Migration history alignment is BLOCKED:** the two hosted Team Chat versions above do not match the checked-in filenames `20261204153000_create_workspace_team_chat.sql` and `20261205120000_team_chat_collaboration_features.sql`. The hosted SQL bodies were not available for byte-for-byte comparison. Do not run `supabase db push`, reset production, edit applied migrations, or fabricate migration-history rows.
-- All 25 application tables in `public` and `private` have RLS enabled. No `anon` table grants were found on those application tables. Authenticated grants exist only on selected tables/operations; `service_role` has server-side access.
+- All 26 application tables (25 in `public`, one in `private`) have RLS enabled. No `anon` table grants were found on those application tables. Authenticated grants exist only on selected tables/operations; `service_role` has server-side access.
 - `private.api_rate_limits` has RLS enabled and no policies; read-only grants inspection found no `anon` or `authenticated` table grants. This is currently deny-by-default, not evidence of client exposure.
 - Nine inspected application `SECURITY DEFINER` functions have an empty `search_path`. Private membership predicates are executable by authenticated users; internal helpers are not directly executable by client roles; the AI quota and API rate-limit RPCs are restricted to `service_role`.
 - No application views were found in `public` or `private`.
@@ -100,6 +100,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-12 | HIGH | Invitation acceptance and revocation are separate non-transactional operations; a concurrent revoke can race with membership insertion. | PR #45 adds row-locked transactional RPCs and concurrency tests; not deployed. |
 | AUD-13 | MEDIUM | GitHub installation callback consumes one-time state before mapping persistence; a database failure can make the callback non-retryable. | PR #43 releases the claimed state on persistence failure; not deployed. |
 | AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions; not deployed. |
+| AUD-15 | MEDIUM | Team Chat message updates do not make workspace/reply/pin metadata immutable; direct PostgREST updates can move own messages across workspaces or spoof pin attribution. | PR #45 adds a metadata-guard trigger and stricter grants; not deployed. |
 
 No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers plus the MEDIUM callback, webhook-persistence and Realtime gaps remain.
 
