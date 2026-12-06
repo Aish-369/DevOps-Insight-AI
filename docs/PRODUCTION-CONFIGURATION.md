@@ -75,7 +75,7 @@ Read-only source comparison found 10 of 11 deployed entrypoints byte-identical t
 
 - All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.
 - Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID appears in webhook events; ten callback states are expired and unconsumed), zero repositories and zero workflow runs.
-- Webhook backlog: 5,084 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.
+- Webhook backlog: 5,175 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.
 - The current production Vercel deployment for main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY. This does not establish browser-level or provider acceptance.
 - Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.
 - The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.
