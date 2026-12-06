@@ -47,11 +47,11 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table contained 6,182 records at 2026-12-06 13:11:22 UTC:
+The live webhook table contained 7,724 records at 2026-12-06 13:32:15 UTC:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 5,583 |
+| failed | `INSTALLATION_NOT_MAPPED` | 7,125 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
@@ -86,7 +86,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
 | AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #43 and PR #44 contain ownership-safe fixes and regression tests; both remain open and unmerged. PR #43 latest CI passed 3/3. PR #44's latest head is awaiting CI after a Deno formatting-only failure was corrected; Vercel preview is blocked by provider build-rate limit. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 6,181 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 7,723 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
 | AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
@@ -125,7 +125,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 6,181 failed/unmatched deliveries.
+- Recovery of the 7,723 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior and private Realtime authorization against production; PR #47's SQL fixture is not a full Realtime WebSocket test.
