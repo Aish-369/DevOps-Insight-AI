@@ -1,495 +1,242 @@
-﻿import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-    ArrowLeft,
-    ArrowUpRight,
-    CheckCircle2,
-    XCircle,
-    Clock3,
-    RefreshCw,
-    GitBranch,
-    Workflow,
-} from "lucide-react";
+import { CheckCircle2, RefreshCw, Search, Workflow, XCircle } from "lucide-react";
+import { useWorkspaceOverview } from "../hooks/useWorkspaceOverview";
+import "./PlatformPages.css";
 
-import { useGitHubRepositories } from "../hooks/useGitHubRepositories";
-import { useGitHubUsername } from "../hooks/useGitHubUsername";
+function runStatus(run: { status: string | null; conclusion: string | null }) {
+  if (run.status !== "completed") {
+    return { label: (run.status ?? "running").replaceAll("_", " "), className: "platform-status-running" };
+  }
+  if (run.conclusion === "success") return { label: "Success", className: "platform-status-success" };
+  if (run.conclusion === "failure") return { label: "Failed", className: "platform-status-failure" };
+  return { label: (run.conclusion ?? "Unknown").replaceAll("_", " "), className: "platform-status-neutral" };
+}
 
-import {
-    fetchPipelineRuns,
-    type PipelineRun,
-} from "../lib/pipelines";
-
-import "../styles/PipelinesPage.css";
-
-// Store workflow results with their request key.
-type PipelineResult = {
-    requestKey: string;
-    runs: PipelineRun[];
-    error: string;
-};
-
-// Return the correct label and style for a workflow run.
-function getRunStatus(run: PipelineRun) {
-    // Show a running style for workflows that are not completed.
-    if (run.status !== "completed") {
-        return {
-            label: run.status.replaceAll("_", " "),
-            className: "running",
-        };
-    }
-
-    // Show success when the workflow completed successfully.
-    if (run.conclusion === "success") {
-        return { label: "Success", className: "success" };
-    }
-
-    // Show failure when the workflow failed.
-    if (run.conclusion === "failure") {
-        return { label: "Failed", className: "failed" };
-    }
-
-    // Handle cancelled, skipped, or unknown conclusions.
-    return {
-        label: run.conclusion?.replaceAll("_", " ") || "Unknown",
-        className: "neutral",
-    };
+function formatDate(value: string | null): string {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
 }
 
 export default function PipelinesPage() {
-    // Load the GitHub username belonging to the signed-in user.
-    const {
-        username,
-        loading: usernameLoading,
-        error: usernameError,
-    } = useGitHubUsername();
+  const {
+    teams,
+    teamId,
+    selectWorkspace,
+    repositories,
+    runs,
+    totalRuns,
+    successfulRuns,
+    failedRuns,
+    successRate,
+    loading,
+    error,
+    refresh,
+    loadMoreRuns,
+    hasMoreRuns,
+  } = useWorkspaceOverview();
+  const [repositoryFilter, setRepositoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
 
-    // Load repositories using the saved username from Supabase.
-    const {
-        repositories,
-        loading: reposLoading,
-        error: reposError,
-    } = useGitHubRepositories(
-        usernameLoading || usernameError ? "" : username
-    );
+  const repositoryNames = useMemo(
+    () => new Map(repositories.map((repository) => [
+      repository.github_repo_id,
+      repository.full_name,
+    ])),
+    [repositories],
+  );
 
-    // Store the user's repository selection.
-    const [selectedRepo, setSelectedRepo] = useState("");
+  const filteredRuns = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return runs.filter((run) => {
+      const repositoryName = repositoryNames.get(run.github_repo_id) ?? "repository " + run.github_repo_id;
+      const matchesRepository = repositoryFilter === "all" ||
+        String(run.github_repo_id) === repositoryFilter;
+      const matchesSearch = !query ||
+        run.workflow_name.toLowerCase().includes(query) ||
+        repositoryName.toLowerCase().includes(query) ||
+        (run.head_branch ?? "").toLowerCase().includes(query);
+      const status = runStatus(run);
+      const matchesStatus = statusFilter === "all" ||
+        (statusFilter === "success" && status.className === "platform-status-success") ||
+        (statusFilter === "failure" && status.className === "platform-status-failure") ||
+        (statusFilter === "running" && status.className === "platform-status-running") ||
+        (statusFilter === "other" && status.className === "platform-status-neutral");
+      return matchesRepository && matchesSearch && matchesStatus;
+    });
+  }, [runs, repositoryNames, repositoryFilter, statusFilter, search]);
 
-    // Changing this value triggers a workflow refresh.
-    const [refreshKey, setRefreshKey] = useState(0);
+  const latestRunning = runs.filter((run) => run.status !== "completed").length;
 
-    // Store the latest workflow request result.
-    const [pipelineResult, setPipelineResult] =
-        useState<PipelineResult | null>(null);
+  return (
+    <main className="platform-page platform-wide">
+      <header className="platform-header">
+        <div>
+          <p className="platform-eyebrow">DEVOPS INSIGHT AI / CI-CD MONITORING</p>
+          <h1>Pipelines</h1>
+          <p>Workspace-scoped GitHub Actions runs synchronized by your GitHub App installation. Public username lookups are not used as workflow data.</p>
+        </div>
+        <Link to="/dashboard">Back to dashboard</Link>
+      </header>
 
-    // Keep the selected repository if it still exists.
-    const selectedRepositoryExists = repositories.some(
-        (repo) => repo.full_name === selectedRepo
-    );
+      <section className="platform-card">
+        <label htmlFor="pipelines-team">Workspace</label>
+        <select
+          id="pipelines-team"
+          value={teamId}
+          onChange={(event) => {
+            selectWorkspace(event.target.value);
+            setRepositoryFilter("all");
+            setStatusFilter("all");
+            setSearch("");
+          }}
+          disabled={loading || teams.length === 0}
+        >
+          {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+        </select>
+        <div className="platform-actions">
+          <button type="button" className="platform-secondary" onClick={refresh} disabled={loading}>
+            <RefreshCw size={16} /> Refresh
+          </button>
+          <Link to="/workflow-runs">Open workflow details and diagnostics</Link>
+        </div>
+        {error && <p className="platform-error" role="alert">{error}</p>}
+      </section>
 
-    // Automatically use the first repository when needed.
-    const activeSelectedRepo = selectedRepositoryExists
-        ? selectedRepo
-        : repositories[0]?.full_name ?? "";
+      {teams.length === 0 && !loading ? (
+        <section className="platform-card">
+          <h2>No workspace available</h2>
+          <p className="platform-muted">Create or join a workspace to monitor its GitHub Actions pipelines.</p>
+          <Link to="/teams">Open workspaces</Link>
+        </section>
+      ) : (
+        <>
+          <section className="platform-metric-grid" aria-label="Pipeline metrics">
+            <article className="platform-metric-card">
+              <Workflow size={20} />
+              <span>Total workflow runs</span>
+              <strong>{loading ? "…" : totalRuns}</strong>
+            </article>
+            <article className="platform-metric-card">
+              <CheckCircle2 size={20} />
+              <span>Successful runs</span>
+              <strong>{loading ? "…" : successfulRuns}</strong>
+            </article>
+            <article className="platform-metric-card">
+              <XCircle size={20} />
+              <span>Failed runs</span>
+              <strong>{loading ? "…" : failedRuns}</strong>
+            </article>
+            <article className="platform-metric-card">
+              <RefreshCw size={20} />
+              <span>Success rate</span>
+              <strong>{loading ? "…" : successRate === null ? "—" : successRate.toFixed(1) + "%"}</strong>
+            </article>
+          </section>
 
-    // Identify the current workflow request.
-    const requestKey = JSON.stringify([
-        activeSelectedRepo,
-        refreshKey,
-    ]);
-
-    // Only use results belonging to the current request.
-    const currentPipelineResult =
-        pipelineResult?.requestKey === requestKey
-            ? pipelineResult
-            : null;
-
-    // Derive workflow runs and errors from the current result.
-    const runs = currentPipelineResult?.runs ?? [];
-    const error = currentPipelineResult?.error ?? "";
-
-    // Combine profile and repository loading states.
-    const profileLoading = usernameLoading || reposLoading;
-
-    // Combine profile and repository errors for display.
-    const profileError = usernameError || reposError;
-
-    // Determine whether workflow data is currently loading.
-    const loading =
-        !profileLoading &&
-        !profileError &&
-        Boolean(username) &&
-        Boolean(activeSelectedRepo) &&
-        !currentPipelineResult;
-
-    // Fetch workflows when the selected repository changes.
-    useEffect(() => {
-        // Wait until the username and repositories have loaded.
-        if (usernameLoading || reposLoading) {
-            return;
-        }
-
-        // Do not fetch when the profile has an error.
-        if (usernameError || reposError || !username) {
-            return;
-        }
-
-        // Stop when no repository is available.
-        if (!activeSelectedRepo) {
-            return;
-        }
-
-        // Split "owner/repository" into separate values.
-        const [owner, repo] = activeSelectedRepo.split("/");
-
-        if (!owner || !repo) {
-            return;
-        }
-
-        // Create a controller to cancel outdated requests.
-        const controller = new AbortController();
-
-        async function loadRuns() {
-            try {
-                // Ask GitHub for the repository's workflow runs.
-                const result = await fetchPipelineRuns(
-                    owner,
-                    repo,
-                    controller.signal
-                );
-
-                // Ignore results from a cancelled request.
-                if (!controller.signal.aborted) {
-                    setPipelineResult({
-                        requestKey,
-                        runs: result,
-                        error: "",
-                    });
-                }
-            } catch (err) {
-                // Ignore errors from requests that were cancelled.
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setPipelineResult({
-                    requestKey,
-                    runs: [],
-                    error:
-                        err instanceof Error
-                            ? err.message
-                            : "Unable to load pipeline runs.",
-                });
-            }
-        }
-
-        // Start loading workflow runs.
-        void loadRuns();
-
-        // Cancel the request if the selection changes or the page unmounts.
-        return () => controller.abort();
-    }, [
-        activeSelectedRepo,
-        requestKey,
-        username,
-        usernameLoading,
-        usernameError,
-        reposLoading,
-        reposError,
-    ]);
-
-    // Count successful workflow runs.
-    const successful = runs.filter(
-        (run) => run.conclusion === "success"
-    ).length;
-
-    // Count failed workflow runs.
-    const failed = runs.filter(
-        (run) => run.conclusion === "failure"
-    ).length;
-
-    // Count workflows that are still running or queued.
-    const running = runs.filter(
-        (run) => run.status !== "completed"
-    ).length;
-
-    // Count cancelled workflow runs.
-    const cancelled = runs.filter(
-        (run) => run.conclusion === "cancelled"
-    ).length;
-
-    return (
-        <main className="pipelines-page">
-            <div className="pipelines-container">
-                <Link to="/dashboard" className="pipelines-back">
-                    <ArrowLeft size={18} />
-                    Back to dashboard
-                </Link>
-
-                <header className="pipelines-header">
-                    <div>
-                        <span className="pipelines-eyebrow">
-                            DEVOPS INSIGHT AI
-                        </span>
-
-                        <h1>CI/CD Pipeline Monitoring</h1>
-
-                        <p>
-                            Monitor real GitHub Actions workflow runs
-                            across your public repositories.
-                        </p>
-                    </div>
-
-                    <div className="pipelines-header-icon">
-                        <Workflow size={28} />
-                    </div>
-                </header>
-
-                <section className="pipelines-panel">
-                    <div className="pipelines-toolbar">
-                        <div>
-                            <h2>Select repository</h2>
-                            <p>
-                                Choose a project to view its workflow runs.
-                            </p>
-                        </div>
-
-                        <div className="pipelines-controls">
-                            <select
-                                aria-label="Select repository"
-                                value={activeSelectedRepo}
-                                disabled={
-                                    profileLoading ||
-                                    repositories.length === 0
-                                }
-                                onChange={(event) =>
-                                    setSelectedRepo(event.target.value)
-                                }
-                            >
-                                {repositories.length === 0 && (
-                                    <option value="">
-                                        No repositories loaded
-                                    </option>
-                                )}
-
-                                {repositories.map((repo) => (
-                                    <option
-                                        key={repo.id}
-                                        value={repo.full_name}
-                                    >
-                                        {repo.name}
-                                    </option>
-                                ))}
-                            </select>
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setRefreshKey((value) => value + 1)
-                                }
-                                disabled={
-                                    !activeSelectedRepo ||
-                                    loading ||
-                                    profileLoading
-                                }
-                            >
-                                <RefreshCw size={17} />
-                                Refresh
-                            </button>
-                        </div>
-                    </div>
-                </section>
-
-                {profileLoading && (
-                    <section className="pipelines-empty" role="status">
-                        <RefreshCw
-                            size={25}
-                            className="pipelines-spin"
-                        />
-                        <p>Loading your GitHub profile and repositories...</p>
-                    </section>
-                )}
-
-                {!profileLoading && !username && !profileError && (
-                    <section className="pipelines-empty">
-                        <GitBranch size={30} />
-                        <h3>Connect GitHub first</h3>
-                        <p>
-                            Save your GitHub username on the repositories page.
-                        </p>
-                        <Link to="/repositories">
-                            Go to repositories
-                        </Link>
-                    </section>
-                )}
-
-                {!profileLoading && profileError && (
-                    <section className="pipelines-error" role="alert">
-                        {profileError}
-                    </section>
-                )}
-
-                {!profileLoading && username && !profileError && (
-                    <>
-                        <section className="pipelines-stats">
-                            <article className="pipelines-stat">
-                                <Workflow size={23} />
-                                <span>Total runs</span>
-                                <strong>{runs.length}</strong>
-                            </article>
-
-                            <article className="pipelines-stat">
-                                <XCircle size={23} />
-                                <span>Cancelled</span>
-                                <strong>{cancelled}</strong>
-                            </article>
-
-                            <article className="pipelines-stat">
-                                <CheckCircle2 size={23} />
-                                <span>Successful</span>
-                                <strong>{successful}</strong>
-                            </article>
-
-                            <article className="pipelines-stat">
-                                <XCircle size={23} />
-                                <span>Failed</span>
-                                <strong>{failed}</strong>
-                            </article>
-
-                            <article className="pipelines-stat">
-                                <Clock3 size={23} />
-                                <span>In progress / queued</span>
-                                <strong>{running}</strong>
-                            </article>
-                        </section>
-
-                        <section className="pipelines-panel">
-                            <h2>Recent workflow runs</h2>
-
-                            <p className="pipelines-subtitle">
-                                Latest 30 runs returned by GitHub Actions.
-                            </p>
-
-                            {loading && (
-                                <div
-                                    className="pipelines-empty"
-                                    role="status"
-                                >
-                                    <RefreshCw
-                                        size={25}
-                                        className="pipelines-spin"
-                                    />
-                                    <p>Loading pipeline data...</p>
-                                </div>
-                            )}
-
-                            {!loading && error && (
-                                <div
-                                    className="pipelines-error"
-                                    role="alert"
-                                >
-                                    {error}
-                                </div>
-                            )}
-
-                            {!loading &&
-                                !error &&
-                                !activeSelectedRepo &&
-                                repositories.length === 0 && (
-                                    <div className="pipelines-empty">
-                                        <GitBranch size={30} />
-                                        <h3>No repositories found</h3>
-                                        <p>
-                                            Add a valid GitHub username on the
-                                            repositories page to load repositories.
-                                        </p>
-                                        <Link to="/repositories">
-                                            Go to repositories
-                                        </Link>
-                                    </div>
-                                )}
-
-                            {!loading &&
-                                !error &&
-                                activeSelectedRepo &&
-                                runs.length === 0 && (
-                                    <div className="pipelines-empty">
-                                        <Workflow size={30} />
-                                        <h3>No workflow runs found</h3>
-                                        <p>
-                                            This repository has no accessible
-                                            GitHub Actions runs yet.
-                                        </p>
-                                    </div>
-                                )}
-
-                            {!loading &&
-                                !error &&
-                                runs.length > 0 && (
-                                    <div className="pipelines-run-list">
-                                        {runs.map((run) => {
-                                            const status = getRunStatus(run);
-
-                                            return (
-                                                <article
-                                                    key={run.id}
-                                                    className="pipelines-run"
-                                                >
-                                                    <div className="pipelines-run-main">
-                                                        <div className="pipelines-run-icon">
-                                                            <Workflow size={20} />
-                                                        </div>
-
-                                                        <div>
-                                                            <h3>
-                                                                {run.name ||
-                                                                    run.display_title}
-                                                            </h3>
-
-                                                            <p>
-                                                                #{run.run_number}
-                                                                {" · "}
-                                                                {run.head_branch ||
-                                                                    "Unknown branch"}
-                                                                {" · "}
-                                                                {run.event}
-                                                            </p>
-
-                                                            <small>
-                                                                {new Date(
-                                                                    run.created_at
-                                                                ).toLocaleString()}
-                                                            </small>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="pipelines-run-actions">
-                                                        <span
-                                                            className={`pipelines-status ${status.className}`}
-                                                        >
-                                                            {status.label}
-                                                        </span>
-
-                                                        <a
-                                                            href={run.html_url}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            aria-label="Open workflow run on GitHub"
-                                                        >
-                                                            <ArrowUpRight
-                                                                size={19}
-                                                            />
-                                                        </a>
-                                                    </div>
-                                                </article>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                        </section>
-                    </>
-                )}
+          <section className="platform-card">
+            <div className="platform-run-heading">
+              <div>
+                <h2>Workflow history</h2>
+                <p className="platform-muted">
+                  Showing {runs.length} of {totalRuns} stored runs. {latestRunning} of the loaded runs are not completed.
+                </p>
+              </div>
             </div>
-        </main>
-    );
+            <div className="platform-filter-grid">
+              <label>
+                Search workflows
+                <span className="platform-search">
+                  <Search size={16} />
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Workflow, repository or branch" />
+                </span>
+              </label>
+              <label>
+                Repository
+                <select value={repositoryFilter} onChange={(event) => setRepositoryFilter(event.target.value)}>
+                  <option value="all">All repositories</option>
+                  {repositories.map((repository) => (
+                    <option key={repository.github_repo_id} value={String(repository.github_repo_id)}>{repository.full_name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                  <option value="all">All statuses</option>
+                  <option value="success">Successful</option>
+                  <option value="failure">Failed</option>
+                  <option value="running">In progress</option>
+                  <option value="other">Other / cancelled</option>
+                </select>
+              </label>
+            </div>
+
+            {loading ? (
+              <p className="platform-muted" role="status">Loading workspace workflow runs…</p>
+            ) : filteredRuns.length === 0 ? (
+              <div className="platform-empty-state">
+                <Workflow size={24} />
+                <h3>{runs.length === 0 ? "No workflow runs received" : "No matching workflow runs"}</h3>
+                <p className="platform-muted">
+                  {runs.length === 0
+                    ? "Connect a GitHub App installation and verify its webhook configuration. Runs will appear after GitHub sends workflow events."
+                    : "Change the search or filters to see other runs."}
+                </p>
+                {runs.length === 0 && <Link to="/integrations">Check GitHub integration</Link>}
+              </div>
+            ) : (
+              <div className="platform-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Workflow</th>
+                      <th>Repository</th>
+                      <th>Branch</th>
+                      <th>Run</th>
+                      <th>Status</th>
+                      <th>Updated</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRuns.map((run) => {
+                      const status = runStatus(run);
+                      return (
+                        <tr key={run.github_run_id}>
+                          <td><strong>{run.workflow_name}</strong></td>
+                          <td>{repositoryNames.get(run.github_repo_id) ?? "Repository " + run.github_repo_id}</td>
+                          <td>{run.head_branch ?? "—"}</td>
+                          <td>#{run.run_number} · attempt {run.run_attempt}</td>
+                          <td><span className={"platform-status " + status.className}>{status.label}</span></td>
+                          <td>{formatDate(run.completed_at ?? run.run_started_at)}</td>
+                          <td>
+                            {run.html_url
+                              ? <a href={run.html_url} target="_blank" rel="noreferrer">Open ↗</a>
+                              : <Link to="/workflow-runs">Details</Link>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {hasMoreRuns && (
+              <div className="platform-actions">
+                <button type="button" className="platform-secondary" onClick={loadMoreRuns} disabled={loading}>
+                  Load 100 more runs
+                </button>
+              </div>
+            )}
+            {!hasMoreRuns && totalRuns > runs.length && (
+              <p className="platform-muted">The display limit of 1,000 runs has been reached. Use repository and status filters to narrow the loaded history.</p>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
 }
