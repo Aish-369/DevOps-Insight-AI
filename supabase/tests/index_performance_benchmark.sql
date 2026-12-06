@@ -17,6 +17,8 @@ SELECT
   now()
 FROM generate_series(1, 100) AS g;
 
+SELECT set_config('request.jwt.claim.sub', '70000000-0000-0000-0000-000000000050', false);
+
 INSERT INTO public.teams (id, name, owner_id)
 SELECT
   md5('pr45-performance-team-' || g)::uuid,
@@ -165,7 +167,7 @@ WHERE pinned_by = '70000000-0000-0000-0000-000000000050';
 \echo 'Reply target lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT id, team_id
 FROM public.team_messages
-WHERE reply_to_message_id = md5('pr45-performance-message-50000')::uuid;
+WHERE reply_to_message_id = md5('pr45-performance-message-50002')::uuid;
 
 \echo 'Team-message sender lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT id, team_id, created_at
