@@ -73,6 +73,24 @@ BEGIN
     RAISE EXCEPTION 'Default privileges grant direct execution on future private functions';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole = 'postgres'::regrole
+      AND d.defaclobjtype = 'f'
+      AND d.defaclnamespace = 0
+      AND a.grantee = 0
+      AND a.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Postgres global default privileges still grant EXECUTE to PUBLIC';
+  END IF;
+
+  IF has_schema_privilege('anon', 'private', 'USAGE')
+     OR has_schema_privilege('service_role', 'private', 'USAGE')
+     OR NOT has_schema_privilege('authenticated', 'private', 'USAGE') THEN
+    RAISE EXCEPTION 'Private schema USAGE is not limited to authenticated RLS helper callers';
+  END IF;
   IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
      OR has_schema_privilege('anon', 'private', 'USAGE') THEN
     RAISE EXCEPTION 'Private schema usage must be limited to authenticated RLS helper callers and trusted roles';
