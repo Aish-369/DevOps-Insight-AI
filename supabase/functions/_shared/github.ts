@@ -222,9 +222,9 @@ export async function githubInstallationRequest<T>(
 type GithubAppWebhookDelivery = {
   id: number;
   guid: string;
-  delivered_at: string;
+  delivered_at: string | null;
   status: string;
-  status_code: number;
+  status_code: number | null;
 };
 
 function nextGithubPageUrl(linkHeader: string): string | null {
@@ -299,16 +299,9 @@ export async function findGithubAppWebhookDeliveryId(
     }
 
     const oldestDelivery = deliveries[deliveries.length - 1];
-    if (oldestDelivery) {
+    if (oldestDelivery?.delivered_at) {
       const oldestTimestamp = Date.parse(oldestDelivery.delivered_at);
-      if (!Number.isFinite(oldestTimestamp)) {
-        throw new HttpError(
-          502,
-          "GITHUB_DELIVERY_TIMESTAMP_INVALID",
-          "GitHub returned an invalid webhook delivery timestamp.",
-        );
-      }
-      if (oldestTimestamp < cutoff) {
+      if (Number.isFinite(oldestTimestamp) && oldestTimestamp < cutoff) {
         reachedTimeBoundary = true;
         break;
       }
@@ -348,9 +341,11 @@ export async function findGithubAppWebhookDeliveryId(
     );
   }
 
-  matches.sort((left, right) =>
-    Date.parse(right.delivered_at) - Date.parse(left.delivered_at)
-  );
+  matches.sort((left, right) => {
+    const leftTimestamp = left.delivered_at ? Date.parse(left.delivered_at) : 0;
+    const rightTimestamp = right.delivered_at ? Date.parse(right.delivered_at) : 0;
+    return rightTimestamp - leftTimestamp;
+  });
   const latestMatch = matches[0];
   if (!latestMatch) {
     throw new HttpError(
