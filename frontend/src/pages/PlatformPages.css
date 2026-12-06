@@ -150,7 +150,8 @@
   margin: 12px 0 18px;
 }
 
-.platform-search {
+.platform-search,
+.platform-page label.platform-search {
   display: flex;
   align-items: center;
   gap: 8px;
