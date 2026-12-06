@@ -64,7 +64,7 @@ async function repositoryBelongsToTeam(
   );
 }
 
-async function updateWebhookEvent(
+export async function updateWebhookEvent(
   admin: AdminClient,
   deliveryId: string,
   values: Record<string, unknown>,
