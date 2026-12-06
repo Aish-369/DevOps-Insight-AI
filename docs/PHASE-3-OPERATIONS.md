@@ -167,6 +167,12 @@ The private-channel policy in PR #47 limits channel access to workspace members,
 - GitHub branch protection settings could not be read (API returned 403); required-review/required-check enforcement is **NOT VERIFIED**.
 - The Vercel project's configured root directory was not exposed by the available metadata; do not delete root `src/` duplicates until this is confirmed.
 
+### Vercel public production access gate
+
+Vercel project metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. Only Vercel-managed `.vercel.app` domains are configured; no custom domain exists. The latest production deployment for main SHA `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY, but anonymous access to the production URL has not been established and may be gated by Vercel Authentication.
+
+If this is intended to be a public SaaS, verify the production URL in a clean unauthenticated browser. Vercel's Standard Protection scope protects previews while leaving the production domain public; changing to it requires separate approval. This setting can be changed on Hobby without a paid upgrade. No protection setting was changed.
+
 ## 11. Observability, backup and recovery
 
 - Edge Functions use bounded error responses and avoid returning stack traces/database/provider response bodies to browsers.
