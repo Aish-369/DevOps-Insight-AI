@@ -59,7 +59,7 @@ BEGIN
   -- Service-role and trusted database maintenance writes are not end-user traffic.
   -- Anonymous clients remain blocked by the table grants and RLS policies.
   IF v_user_id IS NULL THEN
-    IF auth.role() = 'service_role'
+    IF current_setting('request.jwt.claim.role', true) = 'service_role'
        OR session_user IN ('postgres', 'supabase_admin') THEN
       RETURN NEW;
     END IF;
