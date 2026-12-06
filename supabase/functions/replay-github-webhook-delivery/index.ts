@@ -47,15 +47,47 @@ Deno.serve(async (request: Request) => {
 
   try {
     assertAllowedOrigin(request);
+    const context = await requireAuth(request);
+
+    if (request.method === "GET") {
+      const url = new URL(request.url);
+      const teamId = url.searchParams.get("team_id") ?? "";
+      const requestId = url.searchParams.get("request_id") ?? "";
+      if (!UUID_PATTERN.test(teamId) || !UUID_PATTERN.test(requestId)) {
+        throw new HttpError(
+          400,
+          "INVALID_STATUS_QUERY",
+          "Valid workspace and replay request IDs are required.",
+        );
+      }
+      await requireTeamRole(context, teamId);
+      const { data: replayRequest, error: replayStatusError } = await context.admin
+        .from("webhook_replay_requests")
+        .select("id,delivery_id,attempt_number,status,github_delivery_id,last_error,created_at,updated_at")
+        .eq("id", requestId)
+        .eq("team_id", teamId)
+        .maybeSingle();
+      if (replayStatusError) {
+        throw new HttpError(
+          500,
+          "REPLAY_STATUS_LOOKUP_FAILED",
+          "The webhook replay status could not be loaded.",
+        );
+      }
+      if (!replayRequest) {
+        throw new HttpError(404, "REPLAY_REQUEST_NOT_FOUND", "The replay request was not found.");
+      }
+      return jsonResponse(request, { ok: true, replay_request: replayRequest }, 200);
+    }
+
     if (request.method !== "POST") {
       throw new HttpError(
         405,
         "METHOD_NOT_ALLOWED",
-        "Use POST for this operation.",
+        "Use GET to inspect status or POST to request a replay.",
       );
     }
 
-    const context = await requireAuth(request);
     const body = await readJsonObject(request);
     const teamId = typeof body.team_id === "string" ? body.team_id : "";
     const deliveryId = typeof body.delivery_id === "string"
