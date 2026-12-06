@@ -712,3 +712,5 @@ Deno.test("installation creation preserves existing repository mappings", async 
   assertEquals(response.status, 200);
   assertEquals(mock.config.active, true);
 });
+
+// End of webhook handler test suite.
