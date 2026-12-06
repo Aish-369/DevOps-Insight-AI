@@ -71,22 +71,22 @@ These are aggregate counts only; no user email, token, secret or message body wa
 
 ## 4. GitHub App and webhook operations
 
-Current read-only webhook snapshot at 2026-12-06 13:01:40 UTC:
+Current read-only webhook snapshot at 2026-12-06 13:04:15 UTC:
 
 | Event status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 5,084 |
+| failed | `INSTALLATION_NOT_MAPPED` | 5,175 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
-| **Total** | | **5,683** |
+| **Total** | | **5,774** |
 
-The 5,683 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
+The 5,774 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
 
 Event breakdown:
-- `workflow_run`: 2,141 failed + 253 unmatched.
-- `workflow_job`: 2,001 failed + 252 unmatched.
-- `push`: 221 failed + 54 unmatched.
-- `pull_request`: 191 failed + 37 unmatched.
+- `workflow_run`: 2,394 failed + 253 unmatched.
+- `workflow_job`: 2,253 failed + 252 unmatched.
+- `push`: 275 failed + 54 unmatched.
+- `pull_request`: 253 failed + 37 unmatched.
 - `installation_repositories`: 2 unmatched.
 - `installation`: 1 processed.
 
@@ -150,7 +150,7 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 - `TeamChatPage` currently joins a public channel and uses Broadcast typing plus Presence. `IncidentChatPage` uses a public channel for Postgres Changes.
 - Supabase documents that public channels skip RLS authorization when project-level "Allow public access" is enabled (the default). The current project's setting was not exposed by the connector and is **NOT VERIFIED**.
 - Postgres Changes on `team_messages` and `incident_messages` still apply the source tables' RLS policies; the current finding is public presence/typing metadata and spoofing, not proven message-body exposure.
-- PR #47 proposes membership-scoped RLS policies on `realtime.messages` and `private: true` channels; SQL policy tests pass in CI, but a full Realtime WebSocket join remains unverified. Before production, verify that handshake in a local Supabase stack and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
+- PR #47 proposes membership-scoped RLS policies on `realtime.messages` and `private: true` channels. Its initial SQL tests passed; an added anon-role test exposed a missing schema-USAGE grant in the disposable fixture, which has been corrected and is awaiting rerun. A full Realtime WebSocket join remains unverified. Before production, verify that handshake in a local Supabase stack and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
 - Main Team Chat loads the oldest 100 messages and merges realtime inserts without a bounded window. PR #41 fixes the latest-100 window and scopes extras; it is open and unmerged.
 - PR #45 adds immutable Team Chat metadata checks and stricter grants; it is open and unmerged.
 
