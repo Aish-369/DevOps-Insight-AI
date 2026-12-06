@@ -180,6 +180,9 @@ BEGIN
   IF NOT FOUND OR v_actor_role NOT IN ('owner', 'admin') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'TEAM_ACCESS_DENIED');
   END IF;
+  IF v_actor_role = 'admin' AND v_invitation.role <> 'member' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'ROLE_ESCALATION_DENIED');
+  END IF;
 
   IF v_invitation.status = 'revoked' THEN
     RETURN jsonb_build_object('ok', true, 'already_revoked', true);
