@@ -151,6 +151,18 @@ Supabase Advisor reports this warning. Current Free-plan constraints are documen
 
 The current Team Chat uses a public Realtime channel for presence and typing; `realtime.messages` has RLS enabled but no policies. The project-level Allow public access setting is not available through the connector; Supabase defaults it to enabled. This is a conditional exposure of presence/typing metadata and spoofing, not evidence of message-body leakage. Add team-membership policies, use private channels and disable public access before production acceptance. Do not modify the Realtime schema itself.
 
+### AUD-12 — HIGH: invitation acceptance can race with revocation
+
+`accept-team-invitation/index.ts` reads a pending invitation, validates it, inserts the team membership, and only then updates the invitation status. `revoke-team-invitation/index.ts` updates the invitation separately. There is no shared row lock or transaction spanning these steps. A concurrent revoke can win after the accept handler has read the pending row but before it inserts membership, allowing membership to be created from a now-revoked invitation. A membership insert can also succeed while the later invitation-status update fails. The deployed accept/revoke entrypoints match main. PR #45 replaces these operations with transactional RPCs that lock the invitation row and write audit events in the same transaction; its concurrency tests passed on the PR branch. The fix is not deployed.
+
+### AUD-13 — MEDIUM: GitHub installation callback can consume state before persistence
+
+`complete-github-installation/index.ts` claims/marks the one-time state as consumed before the installation mapping upsert completes. If the later database write fails, the callback cannot be retried with the same state. The deployed function matches main. PR #43 adds state-claim release on persistence failures alongside ownership-safe insertion. This failure path has not been exercised against the hosted project.
+
+### AUD-14 — MEDIUM: webhook processing can acknowledge success after status-write failure
+
+`github-webhook/handler.ts` ignores PostgREST errors from several webhook-event status updates. A handler can return HTTP 200 even when the status transition to processed/failed was not persisted, leaving a stale processing row and preventing GitHub from retrying the delivery. The deployed handler matches main apart from package-relative import paths. PR #44 introduces checked status updates that fail the request when persistence fails. This fix is not deployed.
+
 ## 3. Test coverage and gaps
 
 | Area | Evidence | Assessment |
@@ -159,8 +171,8 @@ The current Team Chat uses a public Realtime channel for presence and typing; `r
 | Edge Functions | Deno dependency install, typecheck, lint, format and unit tests passed on main | VERIFIED for CI only |
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
-| RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 remains | PARTIALLY VERIFIED |
-| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states and 5,152 failed/unmatched deliveries | BLOCKED |
+| RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 and AUD-12 remain | PARTIALLY VERIFIED |
+| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 5,152 failed/unmatched deliveries | BLOCKED |
 | AI diagnostics | Deterministic rules, bounded log handling, redaction and optional provider code exist; no live failing workflow tested | PARTIALLY VERIFIED |
 | Alerts / scheduler | Zero channels/rules/sent alerts; no scheduled run found for the audited main SHA; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
 | Vercel | Exact main SHA deployment READY; PR #45 preview rate-limited | VERIFIED for main deployment only |
