@@ -327,8 +327,8 @@ export async function findGithubAppWebhookDeliveryId(
   }
 
   if (matches.some((delivery) =>
-    delivery.status.toLowerCase() === "ok" ||
-    (delivery.status_code >= 200 && delivery.status_code < 300)
+    String(delivery.status ?? "").toLowerCase() === "ok" ||
+    (Number(delivery.status_code) >= 200 && Number(delivery.status_code) < 300)
   )) {
     throw new HttpError(
       409,
@@ -340,7 +340,15 @@ export async function findGithubAppWebhookDeliveryId(
   matches.sort((left, right) =>
     Date.parse(right.delivered_at) - Date.parse(left.delivered_at)
   );
-  return matches[0].id;
+  const latestMatch = matches[0];
+  if (!latestMatch) {
+    throw new HttpError(
+      404,
+      "GITHUB_DELIVERY_NOT_FOUND",
+      "The delivery was not found in GitHub's recent delivery history.",
+    );
+  }
+  return latestMatch.id;
 }
 
 /**
