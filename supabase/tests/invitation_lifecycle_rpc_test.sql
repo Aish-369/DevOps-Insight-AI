@@ -1,5 +1,18 @@
 BEGIN;
 
+DO $rpc_grants$
+BEGIN
+  IF NOT has_function_privilege('authenticated', 'public.accept_team_invitation(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.accept_team_invitation(text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('PUBLIC', 'public.accept_team_invitation(text)', 'EXECUTE')
+     OR has_function_privilege('PUBLIC', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Invitation RPC execution grants are not least-privilege';
+  END IF;
+END
+$rpc_grants$;
+
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
   ('30000000-0000-0000-0000-000000000001', 'owner-invite-test@example.test', now()),
   ('30000000-0000-0000-0000-000000000002', 'admin-invite-test@example.test', now()),
@@ -33,7 +46,6 @@ VALUES
 INSERT INTO public.team_members(team_id, user_id, role)
 VALUES ('31000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000006', 'member');
 
-SET LOCAL ROLE authenticated;
 
 -- Valid acceptance creates exactly one membership and consumes the invitation.
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000003', true);
@@ -134,7 +146,6 @@ END
 $role_escalation$;
 
 -- Force membership insertion failure and prove the invitation remains pending.
-RESET ROLE;
 CREATE OR REPLACE FUNCTION public.test_reject_invitation_member_insert()
 RETURNS trigger LANGUAGE plpgsql SET search_path = ''
 AS $function$
@@ -149,7 +160,6 @@ CREATE TRIGGER test_reject_invitation_member_insert
 BEFORE INSERT ON public.team_members
 FOR EACH ROW EXECUTE FUNCTION public.test_reject_invitation_member_insert();
 
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000010', true);
 DO $membership_rollback$
 DECLARE result jsonb;
