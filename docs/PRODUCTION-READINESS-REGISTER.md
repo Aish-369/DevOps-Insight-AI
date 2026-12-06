@@ -47,15 +47,15 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table contained 8,862 records at 2026-12-06 14:49 UTC:
+The live webhook table contained 9,250 records at 2026-12-06 15:02 UTC:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 8,263 |
+| failed | `INSTALLATION_NOT_MAPPED` | 8,650 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 8,263 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 8,862 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #44 now integrates PR #39's explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged/undeployed and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
+There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 8,650 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 9,250 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #44 now integrates PR #39's explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged/undeployed and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
 
 ### Deployed Edge Function source parity
 
@@ -86,7 +86,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
 | AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #44 consolidates PR #43 ownership-safe installation handling with webhook/repository/run/job fixes and PR #39/42/48 work. Its integrated Frontend, Deno Edge Function and PostgreSQL security CI passed 3/3 (124 Deno tests, 12 Playwright tests). Original PRs #39, #42, #43 and #48 remain open and unmerged; do not merge them independently. PR #44's earlier Deno formatting-only failure was corrected; Vercel preview is blocked by provider build-rate limit. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 8,861 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #44 integrates PR #39's explicit replay controls but cannot create the missing installation mapping; the endpoint is not deployed. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 9,248 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #44 integrates PR #39's explicit replay controls but cannot create the missing installation mapping; the endpoint is not deployed. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
 | AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 27 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
@@ -128,7 +128,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 8,861 failed/unmatched deliveries.
+- Recovery of the 9,248 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior and private Realtime authorization against production; PR #47's SQL fixture is not a full Realtime WebSocket test.
@@ -144,10 +144,11 @@ This baseline used GitHub read APIs, Vercel deployment metadata, Supabase projec
 **NOT PRODUCTION READY.** Main builds and deploys, but multi-workspace ownership fixes are unmerged, GitHub ingestion is not accepted, migration history is not reconciled, and live auth/RBAC/provider acceptance is incomplete. Keep PR #45 open and unmerged.
 
 
-### Updated operational snapshot — 2026-12-06 14:49 UTC
+### Updated operational snapshot — 2026-12-06 15:02 UTC
 
-- `webhook_events`: 8,263 failed + 598 unmatched + 1 processed = 8,862 total. All failed/unmatched events have one attempt, `dead=false`, and one distinct installation ID.
-- Event breakdown: workflow_run 3,759 failed/253 unmatched; workflow_job 3,567/252; push 463/54; pull_request 474/37; installation_repositories 0/2; installation 1 processed.
+- `webhook_events`: 8,650 failed + 598 unmatched + 1 processed + 1 processing = 9,250 total. All 9,248 failed/unmatched events have one attempt, `dead=false`, and one distinct installation ID.
+- Event breakdown: workflow_run 3,919 failed/253 unmatched/1 processing; workflow_job 3,734/252; push 491/54; pull_request 506/37; installation_repositories 0/2; installation 1 processed.
 - Hosted installation mappings, repositories and workflow runs remain 0; callback states remain 10 expired and 0 active.
-- The live analyzer is Edge Function v6 with rules v2; main is rules v3. The main analyzer uses deterministic rules and an optional Cloudflare Workers AI provider path; no OpenAI/Anthropic call was found. The deployed analyzer omits the optional provider path. No live workflow data exists to validate it.
-- PR #44 now consolidates GitHub fixes from PRs #39/#42/#43/#48 and passes 3/3 CI (124 Deno tests, DB replay security tests, 12 Playwright tests). PR #47 consolidates PR #41 Team Chat performance with private Realtime and passes 3/3 CI (89 Deno tests, 11 Playwright tests, DB Realtime policy test). Both remain unmerged.
+- Oldest unmatched event: `2026-12-04 16:10:50 UTC`; three-day replay cutoff: `2026-12-07 16:10:50 UTC` (about 25h08m after snapshot). Replay code is not deployed.
+- Deployed analyzer is Edge Function v6/rules v2; main is rules v3. Main uses deterministic rules with an optional Cloudflare Workers AI provider path; no OpenAI/Anthropic call was found. The deployed analyzer omits the optional provider path. No live workflow data exists to validate diagnosis.
+- PR #44 consolidates GitHub fixes from PRs #39/#42/#43/#48 and passes 3/3 CI (124 Deno tests, DB replay security tests, 12 Playwright tests). PR #47 consolidates PR #41 Team Chat performance with private Realtime and database write limits and passes 3/3 CI (89 Deno tests, 11 Playwright tests, DB Realtime/rate-limit tests). Both remain unmerged.
