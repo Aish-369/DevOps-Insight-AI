@@ -144,7 +144,7 @@ WHERE team_id = md5('pr45-performance-team-17')::uuid
 ORDER BY created_at, id
 LIMIT 100;
 
-\\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
+\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY)
 SELECT 1
 FROM ONLY public.incident_messages
@@ -230,7 +230,7 @@ WHERE team_id = md5('pr45-performance-team-17')::uuid
 ORDER BY created_at, id
 LIMIT 100;
 
-\\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
+\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY)
 SELECT 1
 FROM ONLY public.incident_messages
