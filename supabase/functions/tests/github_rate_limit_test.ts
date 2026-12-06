@@ -13,7 +13,7 @@ Deno.test("primary GitHub rate limit uses x-ratelimit-reset", () => {
   });
 
   const retryAfter = getGithubRateLimitRetryAfterSeconds(response);
-  assert(retryAfter !== null && retryAfter >= 59 && retryAfter <= 60);
+  assert(retryAfter !== null && retryAfter >= 60 && retryAfter <= 61);
 });
 
 Deno.test("secondary GitHub rate limit honors Retry-After seconds", () => {
