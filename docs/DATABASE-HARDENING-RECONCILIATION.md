@@ -49,7 +49,7 @@ Safe decision: preserve all historical files and hosted history. Do not rename/d
 
 ## 3. CLI-generated forward migrations
 
-All three timestamped files were created by the pinned Supabase CLI workflow using `supabase migration new`. The timestamp is CLI-generated; SQL content is copied from the reviewed, version-controlled proposal. The CLI was not linked to a hosted project.
+All four timestamped files were created by the pinned Supabase CLI workflow using `supabase migration new`. The timestamp is CLI-generated; SQL content is copied from the reviewed, version-controlled proposal. The CLI was not linked to a hosted project.
 
 | Migration | CLI generation evidence | Content |
 |---|---|---|
