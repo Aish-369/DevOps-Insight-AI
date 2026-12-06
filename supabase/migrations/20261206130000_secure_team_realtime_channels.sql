@@ -59,7 +59,13 @@ BEGIN
   -- Service-role and trusted database maintenance writes are not end-user traffic.
   -- Anonymous clients remain blocked by the table grants and RLS policies.
   IF v_user_id IS NULL THEN
-    RETURN NEW;
+    IF auth.role() = 'service_role'
+       OR session_user IN ('postgres', 'supabase_admin') THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION USING
+      ERRCODE = '42501',
+      MESSAGE = 'CHAT_AUTH_REQUIRED';
   END IF;
 
   CASE TG_TABLE_NAME
