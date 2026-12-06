@@ -134,17 +134,23 @@ RESET ROLE;
 -- must create the owner membership without granting direct membership INSERT.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000006', true);
-INSERT INTO public.teams (id, name, owner_id)
-VALUES ('21000000-0000-0000-0000-000000000003', 'Created Through Returning',
-        '20000000-0000-0000-0000-000000000006')
-RETURNING id;
+DO $create_workspace_returning$
+DECLARE created_team_id uuid;
+BEGIN
+  INSERT INTO public.teams (name, owner_id)
+  VALUES ('Created Through Returning', '20000000-0000-0000-0000-000000000006')
+  RETURNING id INTO created_team_id;
+  PERFORM set_config('test.created_team_id', created_team_id::text, true);
+END
+$create_workspace_returning$;
 RESET ROLE;
 
 DO $owner_membership_creation$
+DECLARE created_team_id uuid := current_setting('test.created_team_id')::uuid;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.team_members
-    WHERE team_id = '21000000-0000-0000-0000-000000000003'
+    WHERE team_id = created_team_id
       AND user_id = '20000000-0000-0000-0000-000000000006'
       AND role = 'owner'
   ) THEN
