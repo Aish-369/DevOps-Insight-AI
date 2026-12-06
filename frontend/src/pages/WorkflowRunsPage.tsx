@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -66,6 +66,7 @@ export default function WorkflowRunsPage() {
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const lastLoadedTeamId = useRef<string | null>(null);
   const repositoryNames = useMemo(
     () => new Map(repositories.map((repository) => [repository.github_repo_id, repository.full_name])),
     [repositories],
@@ -76,7 +77,16 @@ export default function WorkflowRunsPage() {
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
+      if (authError || !authData.user) {
+        setTeams([]);
+        setRuns([]);
+        setTotalRuns(0);
+        setRepositories([]);
+        setJobs([]);
+        setAnalyses([]);
+        lastLoadedTeamId.current = null;
+        throw new Error("Your sign-in session has expired.");
+      }
       setCurrentUserId(authData.user.id);
 
       const [{ data: teamRows, error: teamsError }, { data: membershipRows, error: membershipError }] = await Promise.all([
@@ -95,6 +105,14 @@ export default function WorkflowRunsPage() {
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
       setTeamId(selectedTeamId);
+      if (lastLoadedTeamId.current !== selectedTeamId) {
+        lastLoadedTeamId.current = selectedTeamId || null;
+        setRuns([]);
+        setTotalRuns(0);
+        setRepositories([]);
+        setJobs([]);
+        setAnalyses([]);
+      }
 
       if (!selectedTeamId) {
         setRuns([]);
