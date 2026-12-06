@@ -50,7 +50,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+        run: npm audit --audit-level=low
       - name: Check Vite security floor
         run: npm run security:check
       - name: Run foundation tests
