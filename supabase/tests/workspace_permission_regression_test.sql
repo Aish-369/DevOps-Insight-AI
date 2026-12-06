@@ -28,7 +28,7 @@ VALUES
 
 INSERT INTO public.team_messages (id, team_id, sender_id, body) VALUES
   ('22000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000001',
-   '20000000-0000-0000-0000-000000000004', 'Team One member message'),
+   '20000000-0000-0000-0000-000000000001', 'Team One owner message'),
   ('22000000-0000-0000-0000-000000000002', '21000000-0000-0000-0000-000000000002',
    '20000000-0000-0000-0000-000000000002', 'Team Two owner message');
 
@@ -62,7 +62,7 @@ BEGIN
   IF (SELECT count(*) FROM public.teams) <> 1 THEN
     RAISE EXCEPTION 'Admin workspace SELECT isolation failed';
   END IF;
-  IF (SELECT count(*) FROM public.team_invitations) <> 1 THEN
+  IF (SELECT count(email) FROM public.team_invitations) <> 1 THEN
     RAISE EXCEPTION 'Admin cannot read own-team invitations or can read another team invitation';
   END IF;
   UPDATE public.teams SET name = 'Permission Team One Updated'
