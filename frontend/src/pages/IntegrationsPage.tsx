@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { canManageWorkspace } from "../lib/teamPermissions.js";
+import { getGithubSyncOutcome } from "../lib/githubSyncOutcome.js";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import "./PlatformPages.css";
 
@@ -178,8 +179,15 @@ export default function IntegrationsPage() {
         body: { team_id: teamId, installation_id: installationId },
       });
       if (requestError) throw requestError;
-      if (!data?.ok) throw new Error("The repository sync did not complete.");
-      setNotice("Synced " + String(data.repository_count ?? 0) + " repositories from GitHub.");
+      const outcome = getGithubSyncOutcome(data);
+      if (!outcome.complete) {
+        throw new Error(
+          outcome.reason === "partial"
+            ? "GitHub returned an incomplete repository inventory. Some records may have synced; retry before relying on the repository list."
+            : "The repository sync did not complete or returned an invalid result.",
+        );
+      }
+      setNotice("Synced " + String(outcome.repositoryCount) + " repositories from GitHub.");
       await loadData();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to sync repositories.");
