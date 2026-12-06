@@ -14,6 +14,7 @@ import {
 import {
   getExpectedRepositoryCount,
   getForeignRepositoryIds,
+  getRepositoryPageDecision,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
 
@@ -80,10 +81,12 @@ Deno.serve(async (request: Request) => {
 
     const token = await createInstallationToken(installationId);
     const repositories: GithubRepository[] = [];
-    let page = 1;
     let expectedTotal = Number.MAX_SAFE_INTEGER;
+    let inventoryComplete = false;
 
-    while (repositories.length < expectedTotal && page <= 50) {
+    // Follow GitHub's pagination links until it explicitly reports no next
+    // page. total_count is a consistency check, not a reason to stop early.
+    for (let page = 1; page <= 50; page += 1) {
       const result = await githubInstallationRequest<GithubRepositoryPage>(
         token,
         "/installation/repositories?per_page=100&page=" + page,
@@ -96,22 +99,45 @@ Deno.serve(async (request: Request) => {
           "GitHub returned an invalid repository list.",
         );
       }
+      const hasNextPage = Boolean(result.nextPage);
       expectedTotal = getExpectedRepositoryCount(
         result.data.total_count,
         repositories.length,
         pageRepositories.length,
-        Boolean(result.nextPage),
+        hasNextPage,
       );
       repositories.push(...pageRepositories);
-      if (!result.nextPage || pageRepositories.length === 0) break;
-      page += 1;
+
+      const pageDecision = getRepositoryPageDecision(
+        page,
+        pageRepositories.length,
+        hasNextPage,
+      );
+      if (pageDecision === "empty_with_next_page") {
+        throw new HttpError(
+          502,
+          "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE",
+          "GitHub advertised another repository page but returned an empty page.",
+        );
+      }
+      if (pageDecision === "page_limit") {
+        throw new HttpError(
+          502,
+          "GITHUB_REPOSITORY_LIMIT",
+          "The installation has too many repositories for one sync operation.",
+        );
+      }
+      if (pageDecision === "complete") {
+        inventoryComplete = true;
+        break;
+      }
     }
 
-    if (repositories.length < expectedTotal && page > 50) {
+    if (!inventoryComplete || repositories.length < expectedTotal) {
       throw new HttpError(
         502,
-        "GITHUB_REPOSITORY_LIMIT",
-        "The installation has too many repositories for one sync operation.",
+        "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE",
+        "GitHub repository pagination did not produce a complete inventory.",
       );
     }
 
