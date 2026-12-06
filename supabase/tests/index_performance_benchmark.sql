@@ -144,6 +144,14 @@ WHERE team_id = md5('pr45-performance-team-17')::uuid
 ORDER BY created_at, id
 LIMIT 100;
 
+\\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
+EXPLAIN (ANALYZE, BUFFERS, SUMMARY)
+SELECT 1
+FROM ONLY public.incident_messages
+WHERE github_run_id = 8300000000017
+  AND team_id = md5('pr45-performance-team-17')::uuid
+FOR KEY SHARE;
+
 \echo 'Reaction team lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT message_id, user_id, emoji
 FROM public.team_message_reactions
@@ -221,6 +229,14 @@ WHERE team_id = md5('pr45-performance-team-17')::uuid
   AND github_run_id = 8300000000017
 ORDER BY created_at, id
 LIMIT 100;
+
+\\echo 'Exact composite foreign-key probe (parent DELETE key-share lookup)'
+EXPLAIN (ANALYZE, BUFFERS, SUMMARY)
+SELECT 1
+FROM ONLY public.incident_messages
+WHERE github_run_id = 8300000000017
+  AND team_id = md5('pr45-performance-team-17')::uuid
+FOR KEY SHARE;
 
 \echo 'Reaction team lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT message_id, user_id, emoji
