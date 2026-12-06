@@ -175,6 +175,12 @@ Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, s
 
 Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. The backend remains secure, but members receive avoidable authorization errors. PR #46 adds role-aware action visibility and a tested permission helper; frontend, Edge and database CI passed on the current PR head. Its Vercel preview is blocked by the provider build-rate limit. The fix is not merged.
 
+### AUD-19 — HIGH: Vercel public production access is not established
+
+Read-only Vercel project metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. The configured domains are only Vercel-managed `.vercel.app` hostnames; no custom domain is configured. The current production deployment `dpl_Bau6hsKHA6W8GyBAH8F8D2aMjyXm` is READY for main SHA `59cd017e81887bfef2aa022f0b1d11a02a07e75e`, but the project protection setting means anonymous access to the Vercel-managed production URL is not established and may be gated by Vercel Authentication. The web reader could not verify anonymous access.
+
+Vercel documents Standard Protection as protecting preview/deployment URLs while leaving the production domain public; All Deployments protection also protects production. The current `all_except_custom_domains` scope is not the Standard Protection setting. Before launch, verify access in a clean unauthenticated browser and, if public SaaS access is intended, request approval to change the project scope to Standard Protection (`prod_deployment_urls_and_all_previews`). This is a Vercel project setting change; no change was made. Standard Protection is available on Hobby, so no paid upgrade is required.
+
 ### AUD-18 — LOW: Team Chat presence and typing sender identity is client-controlled
 
 The private-channel proposal restricts access to workspace members, but the current Team Chat client uses the client-supplied `presence.key = auth.user.id` and trusts `payload.user_id` in typing Broadcast events. A malicious workspace member can choose another user's presence key or send a typing payload with another user's ID, spoofing online/typing indicators for that workspace. This does not expose message bodies or cross-workspace data. Treat presence/typing attribution as untrusted UI metadata; a server-verifiable sender identity would require a different event design.
