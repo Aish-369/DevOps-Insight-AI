@@ -18,6 +18,6 @@ AS $$
 $$;
 
 ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
-GRANT USAGE ON SCHEMA realtime TO authenticated;
+GRANT USAGE ON SCHEMA realtime TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION realtime.topic() TO anon, authenticated;
 GRANT SELECT, INSERT ON TABLE realtime.messages TO anon, authenticated;
