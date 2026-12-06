@@ -66,6 +66,19 @@ BEGIN
     CROSS JOIN LATERAL aclexplode(d.defaclacl) a
     WHERE d.defaclrole = 'postgres'::regrole
       AND d.defaclobjtype = 'f'
+      AND d.defaclnamespace = 'public'::regnamespace
+      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+      AND a.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Public-schema default privileges grant future function execution to client/service roles';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole = 'postgres'::regrole
+      AND d.defaclobjtype = 'f'
       AND d.defaclnamespace = 'private'::regnamespace
       AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
       AND a.privilege_type = 'EXECUTE'
@@ -91,6 +104,11 @@ BEGIN
      OR NOT has_schema_privilege('authenticated', 'private', 'USAGE') THEN
     RAISE EXCEPTION 'Private schema USAGE is not limited to authenticated RLS helper callers';
   END IF;
+  IF NOT has_function_privilege('service_role', 'public.consume_api_rate_limit(text,integer,integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.consume_api_rate_limit(text,integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Service-role-only rate limiter execution grants changed unexpectedly';
+  END IF;
+
   IF NOT has_function_privilege('authenticated', 'private.is_team_member(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'private.is_team_admin(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated role lost required RLS helper execution';
