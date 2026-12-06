@@ -34,6 +34,7 @@ Repository migration inventory:
 - `20261206104149_team_invitation_and_fk_index_hardening.sql`
 - `20261206110658_private_rpc_privilege_audit_hardening.sql`
 - `20261206113053_team_chat_message_metadata_hardening.sql`
+- `20261206113442_private_function_default_privileges.sql`
 
 Read-only hosted migration inventory:
 
@@ -55,6 +56,7 @@ All three timestamped files were created by the pinned Supabase CLI workflow usi
 | `20261206104149_team_invitation_and_fk_index_hardening.sql` | Actions run `47639806423` | Seven FK indexes and invitation/member transactional RPCs |
 | `20261206110658_private_rpc_privilege_audit_hardening.sql` | Actions run `47642031819`; CLI generation succeeded, but that workflow run later failed on an unsupported follow-up dispatch command which has since been removed | Private RPC privilege boundary, DB rate limiting and atomic audit |
 | `20261206113053_team_chat_message_metadata_hardening.sql` | Actions run `47644184362` | Team Chat column grants and metadata validation trigger |
+| `20261206113442_private_function_default_privileges.sql` | Actions run `47644526812` | Default-deny function EXECUTE for future postgres functions; revoke private schema USAGE from anon/service_role |
 
 Supabase CLI version: **2.122.1**. Setup action pinned to `supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13`.
 
@@ -80,7 +82,7 @@ The first RPC design granted authenticated direct EXECUTE on private implementat
 - Public PostgREST wrappers are postgres-owned **SECURITY DEFINER** functions with `search_path = ''`.
 - Wrappers are executable by authenticated only; anon, PUBLIC and service_role cannot execute them.
 - Private implementation functions and the private rate-limit helper are not executable by anon, authenticated or service_role.
-- Authenticated retains `USAGE` on `private` only because RLS policy helpers such as `private.is_team_member` and `private.is_team_admin` are called from policies. The `private` schema is not listed in `supabase/config.toml [api].schemas`.
+- Authenticated alone retains `USAGE` on `private` because RLS policy helpers such as `private.is_team_member` and `private.is_team_admin` are called from policies. anon and service_role have no private schema USAGE. The `private` schema is not listed in `supabase/config.toml [api].schemas`.
 - Every wrapper delegates to a private implementation that derives the actor from `auth.uid()`; no request JSON identity, role or invitation state is trusted.
 - Fixed search paths and explicit schema qualification protect against caller search-path manipulation.
 
@@ -96,10 +98,10 @@ A direct PostgREST RPC call could previously bypass Edge Function rate limiting 
 |---|---|---|---|
 | anon | Denied | Denied | Denied |
 | authenticated | Allowed | Denied | Allowed only for RLS helper resolution |
-| service_role | Denied | Denied | Allowed; role has BYPASSRLS for trusted server work |
+| service_role | Denied | Denied | Denied; its SECURITY DEFINER service-only functions access private tables as postgres |
 | postgres/owner | Owner execution | Owner execution | Allowed |
 
-The SQL regression test checks EXECUTE privileges, function ownership, SECURITY DEFINER flags, fixed search_path, private-schema access, default privileges, actual role impersonation, direct private invocation denial, public wrapper success, anon/service-role denial and a hostile search_path.
+The SQL regression test checks EXECUTE privileges, function ownership, SECURITY DEFINER flags, fixed search_path, private-schema access, global and schema-specific default privileges, actual role impersonation, direct private invocation denial, public wrapper success, anon/service-role denial and a hostile search_path. A separate forward migration revokes default PUBLIC function execution for functions created by postgres and removes private-schema USAGE from anon/service_role; only authenticated retains the narrow schema usage needed by RLS helpers.
 
 ## 5. Team Chat message metadata hardening
 
