@@ -76,15 +76,12 @@ export function jsonResponse(
   status = 200,
 ): Response {
   const requestId = requestIdFor(request);
-  const responseBody = status >= 400
-    ? { ...body, request_id: requestId }
-    : body;
   const headers = corsHeaders(request);
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("cache-control", "no-store");
   headers.set("x-request-id", requestId);
   headers.set("access-control-expose-headers", "x-request-id");
-  return new Response(JSON.stringify(responseBody), {
+  return new Response(JSON.stringify(body), {
     status,
     headers,
   });
