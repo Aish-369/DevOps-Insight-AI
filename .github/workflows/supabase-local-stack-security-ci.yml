@@ -58,7 +58,7 @@ jobs:
           ready=false
           for _ in $(seq 1 120); do
             status="$(curl -sS -o "$RUNNER_TEMP/edge-readiness.json" -w '%{http_code}' \
-              -X POST "$FUNCTIONS_URL/accept-team-invitation" \
+              -X POST "$FUNCTIONS_URL/create-team-invitation" \
               -H "apikey: $SUPABASE_ANON_KEY" \
               -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
               -H 'Origin: https://untrusted.example' \
