@@ -151,6 +151,7 @@ interface RepositoryMockConfig {
   teamId: string;
   active: boolean;
   duplicateStatus?: string;
+  pendingJobTeamId?: string;
 }
 
 class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
@@ -159,7 +160,10 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
   constructor(
     private readonly table: string,
     private readonly config: RepositoryMockConfig,
-    private readonly writes: { pendingJobs: unknown[] },
+    private readonly writes: {
+      pendingJobs: unknown[];
+      pendingUpdates: unknown[];
+    },
   ) {}
 
   select(_columns: string): this {
@@ -185,6 +189,9 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
       values.active === false
     ) {
       this.config.active = false;
+    }
+    if (this.table === "pending_workflow_jobs") {
+      this.writes.pendingUpdates.push(values);
     }
     return this;
   }
@@ -231,6 +238,16 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
           processing_started_at: null,
           dead: false,
         },
+        error: null,
+      });
+    }
+
+    if (
+      this.table === "pending_workflow_jobs" &&
+      matches([{ column: "github_job_id", value: 789 }])
+    ) {
+      return Promise.resolve({
+        data: { team_id: this.config.pendingJobTeamId ?? this.config.teamId },
         error: null,
       });
     }
@@ -295,7 +312,10 @@ function mockAdmin(config: RepositoryMockConfig): {
   client: ReturnType<WebhookHandlerDependencies["createAdminClient"]>;
   writes: { pendingJobs: unknown[] };
 } {
-  const writes = { pendingJobs: [] as unknown[] };
+  const writes = {
+    pendingJobs: [] as unknown[],
+    pendingUpdates: [] as unknown[],
+  };
   const client = {
     from(table: string) {
       return new MockSupabaseQuery(table, config, writes);
@@ -346,6 +366,34 @@ Deno.test("workflow_job webhook is processed for its active repository installat
   );
   assertEquals(response.status, 200);
   assertEquals(mock.writes.pendingJobs.length, 1);
+});
+
+Deno.test("workflow_job pending duplicate owned by another workspace is not reassigned", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    pendingJobTeamId: "team-b",
+  });
+  const req = await request(
+    workflowJobPayload(456, 123),
+    "workflow_job",
+    "delivery-pending-job-owned-by-another-team",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(await responseBody(response), {
+    ok: true,
+    unmatched: true,
+    reason: "WORKFLOW_JOB_ALREADY_LINKED",
+  });
+  assertEquals(mock.writes.pendingJobs.length, 1);
+  assertEquals(mock.writes.pendingUpdates.length, 0);
 });
 
 Deno.test("workflow_job webhook rejects an inactive repository mapping", async () => {
