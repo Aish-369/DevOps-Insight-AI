@@ -119,18 +119,11 @@ ROLLBACK;
 -- Direct PostgREST writes are rate-limited in the database, not only in Edge Functions.
 BEGIN;
 
-INSERT INTO auth.users (
-  id, email, encrypted_password, email_confirmed_at,
-  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-) VALUES (
+INSERT INTO auth.users (id, email, raw_user_meta_data)
+VALUES (
   '60000000-0000-0000-0000-000000000001',
   'chat-rate-limit@example.test',
-  extensions.crypt('test-password', extensions.gen_salt('bf')),
-  now(),
-  '{}'::jsonb,
-  '{}'::jsonb,
-  now(),
-  now()
+  '{}'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;
 
