@@ -129,6 +129,16 @@ jobs:
           echo "Applying forward-only private RPC hardening migration: $migration_file"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
 
+      - name: Apply CLI-generated Team Chat metadata hardening migration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          set -euo pipefail
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_team_chat_message_metadata_hardening.sql' -print -quit)"
+          test -n "$migration_file"
+          echo "Applying forward-only Team Chat metadata migration: $migration_file"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+
       - name: Verify PostgREST exposes only public schemas
         run: |
           grep -Eq '^schemas = \["public", "graphql_public"\]$' supabase/config.toml
@@ -144,6 +154,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workspace_rls_inventory_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_message_metadata_security_test.sql
 
       - name: Verify deterministic invitation and membership concurrency invariants
         env:
@@ -173,3 +184,6 @@ jobs:
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_privilege_audit_hardening.sql' -print -quit)"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
+          chat_migration="$(find supabase/migrations -maxdepth 1 -type f -name '*_team_chat_message_metadata_hardening.sql' -print -quit)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$chat_migration"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_message_metadata_security_test.sql
