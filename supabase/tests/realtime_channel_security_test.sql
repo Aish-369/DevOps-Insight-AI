@@ -114,3 +114,75 @@ $anon_denied$;
 
 RESET ROLE;
 ROLLBACK;
+
+
+-- Direct PostgREST writes are rate-limited in the database, not only in Edge Functions.
+BEGIN;
+
+INSERT INTO auth.users (
+  id, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) VALUES (
+  '60000000-0000-0000-0000-000000000001',
+  'chat-rate-limit@example.test',
+  extensions.crypt('test-password', extensions.gen_salt('bf')),
+  now(),
+  '{}'::jsonb,
+  '{}'::jsonb,
+  now(),
+  now()
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.teams(id, name, owner_id)
+VALUES (
+  '60000000-0000-0000-0000-000000000002',
+  'Chat Rate Limit Test',
+  '60000000-0000-0000-0000-000000000001'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.team_members(team_id, user_id, role)
+VALUES (
+  '60000000-0000-0000-0000-000000000002',
+  '60000000-0000-0000-0000-000000000001',
+  'owner'
+)
+ON CONFLICT (team_id, user_id) DO NOTHING;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '60000000-0000-0000-0000-000000000001',
+  true
+);
+
+DO $chat_write_rate_limit_test$
+DECLARE
+  v_team_id uuid := '60000000-0000-0000-0000-000000000002';
+  v_user_id uuid := '60000000-0000-0000-0000-000000000001';
+  v_limited boolean := false;
+BEGIN
+  FOR i IN 1..30 LOOP
+    INSERT INTO public.team_messages(team_id, sender_id, body)
+    VALUES (v_team_id, v_user_id, 'rate-limit-test-' || i::text);
+  END LOOP;
+
+  BEGIN
+    INSERT INTO public.team_messages(team_id, sender_id, body)
+    VALUES (v_team_id, v_user_id, 'rate-limit-test-over-limit');
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'CHAT_RATE_LIMIT_EXCEEDED' THEN
+      RAISE;
+    END IF;
+    v_limited := true;
+  END;
+
+  IF NOT v_limited THEN
+    RAISE EXCEPTION 'Expected CHAT_RATE_LIMIT_EXCEEDED after 30 writes';
+  END IF;
+END;
+$chat_write_rate_limit_test$;
+
+RESET ROLE;
+ROLLBACK;
