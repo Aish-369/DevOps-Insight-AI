@@ -6,7 +6,7 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
+import { requireAuth, requireTeamRole } from "../_shared/auth.ts";
 import { githubAppRequest } from "../_shared/github.ts";
 import { sha256Hex } from "../_shared/security.ts";
 import { getInstallationOwnershipDisposition } from "../_shared/github-installation-ownership.ts";
@@ -232,21 +232,25 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    try {
-      await writeAudit(
-        context.admin,
-        stateRecord.team_id,
-        context.user.id,
-        "github.installation.connected",
-        {
+    const { error: auditError } = await context.admin
+      .from("team_audit_events")
+      .insert({
+        team_id: stateRecord.team_id,
+        actor_user_id: context.user.id,
+        event_type: "github.installation.connected",
+        details: {
           installation_id: installation.id,
           account_login: installation.account.login,
           account_type: installation.account.type,
         },
-      );
-    } catch (auditError) {
+      });
+    if (auditError) {
       await releaseClaimedState();
-      throw auditError;
+      throw new HttpError(
+        500,
+        "INSTALLATION_AUDIT_FAILED",
+        "The GitHub installation could not be finalized.",
+      );
     }
 
     return jsonResponse(request, {
