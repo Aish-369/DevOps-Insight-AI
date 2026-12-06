@@ -6,7 +6,7 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, writeAudit } from "../_shared/auth.ts";
+import { requireAuth } from "../_shared/auth.ts";
 import { randomToken, sha256Hex } from "../_shared/security.ts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,6 +94,9 @@ Deno.serve(async (request: Request) => {
     const result = data as CreateInvitationResult | null;
     if (!result?.ok || !result.invitation_id || !result.expires_at) {
       const code = result?.code ?? "INVITATION_CREATE_FAILED";
+      if (code === "RATE_LIMIT_EXCEEDED") {
+        throw new HttpError(429, code, "Too many requests. Please wait one minute and try again.");
+      }
       if (code === "TEAM_ACCESS_DENIED" || code === "ROLE_ESCALATION_DENIED") {
         throw new HttpError(
           403,
@@ -128,17 +131,6 @@ Deno.serve(async (request: Request) => {
       "https://dev-ops-insight-ai.vercel.app").replace(/\/$/, "");
     const inviteUrl = new URL("/accept-invitation", appBaseUrl);
     inviteUrl.searchParams.set("token", token);
-
-    await writeAudit(
-      context.admin,
-      teamId,
-      context.user.id,
-      "team.invitation.created",
-      {
-        invitation_id: result.invitation_id,
-        role: requestedRole,
-      },
-    );
 
     return jsonResponse(request, {
       ok: true,
