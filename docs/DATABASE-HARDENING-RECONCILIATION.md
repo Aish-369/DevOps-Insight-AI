@@ -10,9 +10,21 @@ All application/database remediation commits described here target the feature b
 
 GitHub Actions PostgreSQL 17.11 and the isolated local Supabase stack are the only write/test environments.
 
-### Control-plane deviation requiring explicit cleanup
+### Historical control-plane deviation — already reverted
 
-One GitHub file-creation call omitted its branch argument. GitHub created commit `9186c2094337fc4b580849005aafb3a1edae93ba` on `main`, parent `f0a1d05808448aa115384faf131e8625ef4b6256`, adding only `.github/workflows/supabase-local-stack-security-ci.yml`. This was unintended and violated the branch-only constraint. The same workflow file was then added to the feature branch. No further changes to `main`, reset, force-push or revert have been made. Do not treat the strict no-main-change requirement as satisfied until this accidental commit is explicitly addressed. Cleanup requires authorization because it would itself create another main-branch change.
+One GitHub file-creation call omitted its branch argument. GitHub created commit `9186c2094337fc4b580849005aafb3a1edae93ba` on `main`, parent `f0a1d05808448aa115384faf131e8625ef4b6256`, adding only `.github/workflows/supabase-local-stack-security-ci.yml`. This was unintended and violated the branch-only constraint. The workflow file was subsequently removed by the normal revert commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` on `main`. The path is absent from current `main`; no reset or force-push occurred, and both historical commits remain visible. The net tree change from this incident is reverted. This remains a documented process deviation, not an outstanding cleanup action.
+
+### Current branch divergence
+
+As of 2026-12-06, PR #45 head `8d99be5ea693db3043ffb98fd2b3e296d46cc5d3` is **159 commits ahead and 19 commits behind** current `main`, with merge base `f0a1d05808448aa115384faf131e8625ef4b6256`. The 19 main-side commits include PR #42 callback-resume test coverage and PR #48 GitHub API rate-limit handling. Their net file changes are:
+
+- `frontend/e2e/auth-smoke.spec.ts`
+- `frontend/scripts/test-foundation-utils.mjs`
+- `supabase/functions/_shared/github.ts`
+- `supabase/functions/_shared/http.ts`
+- `supabase/functions/tests/github_rate_limit_test.ts`
+
+PR #45 has not been rebased or merged with `main`. These upstream changes must be reviewed and reconciled before any merge decision; do not rewrite the shared branch history.
 
 ## 2. Repository and hosted migration history
 
