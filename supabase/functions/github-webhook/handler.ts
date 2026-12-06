@@ -697,10 +697,10 @@ export async function handleGithubWebhook(
         .eq("attempts", disposition.attempts);
       if (deadLetterError) {
         return jsonResponse(
-          request,
-          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
-          503,
-        );
+        request,
+        { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+        503,
+      );
       }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
@@ -720,7 +720,11 @@ export async function handleGithubWebhook(
       .select("delivery_id")
       .maybeSingle();
     if (retryError || !retryClaim) {
-      return jsonResponse(request, { error: "WEBHOOK_RETRY_CLAIM_FAILED" }, 503);
+      return jsonResponse(
+        request,
+        { error: "WEBHOOK_RETRY_CLAIM_FAILED" },
+        503,
+      );
     }
   } else if (deliveryError) {
     return jsonResponse(request, { error: "WEBHOOK_RECEIVE_FAILED" }, 500);
@@ -753,7 +757,8 @@ export async function handleGithubWebhook(
         .update({
           status: "processed",
           processed_at: new Date().toISOString(),
-        }).eq("delivery_id", deliveryId);
+        })
+        .eq("delivery_id", deliveryId);
       if (processedError) {
         return jsonResponse(
           request,
@@ -769,7 +774,8 @@ export async function handleGithubWebhook(
         .update({
           status: "unmatched",
           last_error: "INSTALLATION_ID_MISSING",
-        }).eq("delivery_id", deliveryId);
+        })
+        .eq("delivery_id", deliveryId);
       if (unmatchedError) {
         return jsonResponse(
           request,
@@ -804,7 +810,8 @@ export async function handleGithubWebhook(
           status: "failed",
           attempts: deliveryAttempt,
           last_error: "INSTALLATION_NOT_MAPPED",
-        }).eq("delivery_id", deliveryId);
+        })
+        .eq("delivery_id", deliveryId);
       if (mappingStatusError) {
         return jsonResponse(
           request,
@@ -981,7 +988,8 @@ export async function handleGithubWebhook(
         last_error: error instanceof HttpError
           ? error.code
           : "PROCESSING_FAILED",
-      }).eq("delivery_id", deliveryId);
+      })
+      .eq("delivery_id", deliveryId);
     if (failureStatusError) {
       return jsonResponse(
           request,
