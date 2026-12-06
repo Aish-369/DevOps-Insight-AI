@@ -177,7 +177,7 @@ Main `IntegrationsPage.tsx` did not load the current user's workspace role and d
 
 ### AUD-22 — MEDIUM: direct chat writes bypass Edge Function rate limiting
 
-The frontend writes `team_messages` and `incident_messages` directly through Supabase PostgREST. RLS verifies authenticated workspace membership, sender identity and incident/workflow association, and database constraints bound message size. However, these direct inserts do not pass through the Edge Function per-user rate limiter, and no database-side per-user message-rate trigger exists on main. A workspace member can therefore flood chat messages (and related reactions/read receipts) within the allowed RLS scope. This is an abuse/availability risk, not cross-workspace access. A future fix should route writes through a rate-limited server endpoint or add a transaction-safe database write budget.
+FIXED IN UNMERGED PR #47: the frontend still writes `team_messages`, `incident_messages`, `team_message_reactions` and `team_message_reads` directly through PostgREST, so the branch adds database-side per-user triggers using the existing private rate-limit store: 30 messages/minute, 60 reactions/minute and 120 read receipts/minute. The trigger function is SECURITY DEFINER with an empty search_path, fails closed for unauthenticated non-service callers and is not directly executable by client roles. Disposable PostgreSQL CI verifies all four triggers and confirms that 30 message inserts succeed while the 31st is rejected. This fix is not on main or deployed.
 
 ### AUD-20 — MEDIUM: GitHub primary API rate-limit reset is not honored
 
