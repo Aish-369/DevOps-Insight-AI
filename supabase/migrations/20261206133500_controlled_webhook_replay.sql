@@ -191,18 +191,15 @@ BEGIN
     team_id,
     actor_user_id,
     event_type,
-    target_type,
-    target_id,
     details
   )
   VALUES (
     p_team_id,
     p_requested_by,
     'webhook.delivery.replay_requested',
-    'webhook_event',
-    p_delivery_id,
     jsonb_build_object(
       'request_id', v_request_id,
+      'delivery_id', p_delivery_id,
       'event_type', v_event.event_type,
       'attempt_number', v_attempt_number
     )
