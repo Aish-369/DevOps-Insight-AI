@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: pr45-migration-generation-${{ github.ref }}
@@ -31,6 +32,8 @@ jobs:
           version: 2.122.1
 
       - name: Generate timestamped migrations using Supabase CLI and commit proposals
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           supabase --version
@@ -65,6 +68,10 @@ jobs:
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
                 commit -m "db: generate forward security hardening migrations"
             git push origin "HEAD:${GITHUB_REF_NAME}"
+            gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run supabase-local-stack-security-ci.yml --ref "$GITHUB_REF_NAME"
           else
             echo "No new migration files required."
           fi
