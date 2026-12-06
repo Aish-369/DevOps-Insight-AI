@@ -26,7 +26,7 @@ No CRITICAL vulnerability was confirmed in this baseline. HIGH findings below ar
 - Main CI: Frontend, Edge Functions and Database Security workflows all passed (3/3).
 - Vercel production deployment for this exact main SHA: READY, project plan Hobby, alias https://dev-ops-insight-ai.vercel.app.
 - PR #45 is still open/draft/unmerged. Six GitHub Actions checks passed on its feature head; its Vercel preview failed due to a provider build-rate-limit/upgrade message. No paid upgrade was made.
-- PRs #39–#46 remain open; fixes in those PRs are not part of main until reviewed and merged.
+- PRs #39–#47 remain open; fixes in those PRs are not part of main until reviewed and merged.
 
 ### Hosted database and Supabase
 
@@ -46,11 +46,11 @@ Read-only grouped counts from `public.webhook_events`:
 
 | Status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,554 |
+| failed | `INSTALLATION_NOT_MAPPED` | 4,977 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 5,153. No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 5,576 (snapshot observed at 2026-12-06 12:59:30 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Realtime authorization
 
@@ -80,15 +80,15 @@ Read-only `get_edge_function` source retrieval was compared with the checked-in 
 
 ### Webhook event breakdown
 
-At the same 2026-12-06 12:36 UTC snapshot, failed/unmatched events were:
-- `workflow_run`: 2,141 failed + 253 unmatched
-- `workflow_job`: 2,001 failed + 252 unmatched
-- `push`: 221 failed + 54 unmatched
-- `pull_request`: 191 failed + 37 unmatched
+At the 2026-12-06 12:59:30 UTC snapshot, failed/unmatched events were:
+- `workflow_run`: 2,313 failed + 253 unmatched
+- `workflow_job`: 2,175 failed + 252 unmatched
+- `push`: 260 failed + 54 unmatched
+- `pull_request`: 229 failed + 37 unmatched
 - `installation_repositories`: 2 unmatched
 - `installation`: 1 processed
 
-All 5,153 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 12:36 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
+All 5,576 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 12:59 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
 
 ## 2. Findings
 
@@ -105,7 +105,7 @@ A preflight SELECT followed by an upsert is not atomic. Concurrent requests from
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 5,152 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 5,575 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
