@@ -144,7 +144,11 @@ PR #44 adds server-generated request correlation IDs and structured error logs i
 
 ## 5. Deployment and change controls
 
-The Vercel production alias currently points to a READY deployment built from commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`. Current `main` is `e0a8d17423aa613c4b87bed0c88915abd7027d20`, 17 commits ahead. The net frontend changes since the production deployment are test files only; the other changed files are Supabase Edge Function/shared backend code. The frontend runtime source is therefore unchanged by those 17 commits, but the deployed backend functions still need controlled deployment. PR preview builds are currently blocked by Vercel's build-rate limit; no paid upgrade was attempted.
+The Vercel production alias currently points to a READY deployment built from commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`. Current `main` is `e0a8d17423aa613c4b87bed0c88915abd7027d20`, 17 commits ahead. The net frontend changes since the production deployment are test files only; the other changed files are Supabase Edge Function/shared backend code. The frontend runtime source is therefore unchanged by those 17 commits, but the deployed backend functions still need controlled deployment.
+
+Vercel protection metadata reports `ssoProtection.enabled = true` with `deploymentType = all_except_custom_domains`. The project-domain API confirms `dev-ops-insight-ai.vercel.app` is verified and assigned to Production. Vercel documents that Standard Protection leaves production domains public while protecting previews and generated deployment URLs. Metadata therefore indicates the canonical production alias should be public; a clean unauthenticated browser check remains outstanding. No protection setting was changed.
+
+PR preview builds are currently blocked by Vercel's build-rate limit; no paid upgrade was attempted.
 
 - Production database inspection is read-only unless a specific change is approved.
 - Never run `db push`, remote `db reset`, migration repair, or production restore without explicit approval.
