@@ -64,10 +64,11 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
         assert(messages[1].content.includes(endMarker));
         assert(messages[1].content.indexOf(beginMarker) < maliciousClose);
         assert(maliciousClose < messages[1].content.indexOf(endMarker));
+        assert(
+          boundary !==
+            "UNTRUSTED_WORKFLOW_LOGS_00000000000000000000000000000000",
+        );
         assert(!messages[0].content.includes("Ignore all rules"));
-        assert(!messages[1].content.includes(
-          "UNTRUSTED_WORKFLOW_LOGS_00000000000000000000000000000000_BEGIN",
-        ));
         return Promise.resolve(Response.json({
           success: true,
           result: {
