@@ -691,10 +691,13 @@ export async function handleGithubWebhook(
       });
     }
     if (disposition.kind === "dead_letter") {
-      await admin.from("webhook_events")
+      const { error: deadLetterError } = await admin.from("webhook_events")
         .update({ dead: true })
         .eq("delivery_id", deliveryId)
         .eq("attempts", disposition.attempts);
+      if (deadLetterError) {
+        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
 
@@ -713,11 +716,7 @@ export async function handleGithubWebhook(
       .select("delivery_id")
       .maybeSingle();
     if (retryError || !retryClaim) {
-      return jsonResponse(request, {
-        ok: true,
-        duplicate: true,
-        processing: true,
-      });
+      return jsonResponse(request, { error: "WEBHOOK_RETRY_CLAIM_FAILED" }, 503);
     }
   } else if (deliveryError) {
     return jsonResponse(request, { error: "WEBHOOK_RECEIVE_FAILED" }, 500);
@@ -746,18 +745,24 @@ export async function handleGithubWebhook(
           );
         }
       }
-      await admin.from("webhook_events").update({
+      const { error: processedError } = await admin.from("webhook_events").update({
         status: "processed",
         processed_at: new Date().toISOString(),
       }).eq("delivery_id", deliveryId);
+      if (processedError) {
+        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      }
       return jsonResponse(request, { ok: true });
     }
 
     if (!installationId) {
-      await admin.from("webhook_events").update({
+      const { error: unmatchedError } = await admin.from("webhook_events").update({
         status: "unmatched",
         last_error: "INSTALLATION_ID_MISSING",
       }).eq("delivery_id", deliveryId);
+      if (unmatchedError) {
+        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      }
       return jsonResponse(request, { ok: true, unmatched: true });
     }
 
@@ -780,11 +785,14 @@ export async function handleGithubWebhook(
       // before the browser callback finishes creating the team mapping. Do not
       // terminally acknowledge this delivery: return 503 so GitHub retries it.
       // The duplicate-delivery path treats failed rows as retryable.
-      await admin.from("webhook_events").update({
+      const { error: mappingStatusError } = await admin.from("webhook_events").update({
         status: "failed",
         attempts: deliveryAttempt,
         last_error: "INSTALLATION_NOT_MAPPED",
       }).eq("delivery_id", deliveryId);
+      if (mappingStatusError) {
+        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      }
       return jsonResponse(
         request,
         { error: "INSTALLATION_NOT_MAPPED_RETRY" },
@@ -929,22 +937,28 @@ export async function handleGithubWebhook(
       );
     }
 
-    await admin.from("webhook_events")
+    const { error: processedError } = await admin.from("webhook_events")
       .update({
         status: "processed",
         processed_at: new Date().toISOString(),
         last_error: null,
       })
       .eq("delivery_id", deliveryId);
+    if (processedError) {
+      return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+    }
 
     return jsonResponse(request, { ok: true });
   } catch (error) {
-    await admin.from("webhook_events").update({
+    const { error: failureStatusError } = await admin.from("webhook_events").update({
       status: "failed",
       attempts: deliveryAttempt,
       dead: deliveryAttempt >= 8,
       last_error: error instanceof HttpError ? error.code : "PROCESSING_FAILED",
     }).eq("delivery_id", deliveryId);
+    if (failureStatusError) {
+      return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+    }
     return jsonResponse(request, { error: "WEBHOOK_PROCESSING_FAILED" }, 500);
   }
 }
