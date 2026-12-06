@@ -696,7 +696,11 @@ export async function handleGithubWebhook(
         .eq("delivery_id", deliveryId)
         .eq("attempts", disposition.attempts);
       if (deadLetterError) {
-        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
       }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
@@ -745,23 +749,33 @@ export async function handleGithubWebhook(
           );
         }
       }
-      const { error: processedError } = await admin.from("webhook_events").update({
-        status: "processed",
-        processed_at: new Date().toISOString(),
-      }).eq("delivery_id", deliveryId);
+      const { error: processedError } = await admin.from("webhook_events")
+        .update({
+          status: "processed",
+          processed_at: new Date().toISOString(),
+        }).eq("delivery_id", deliveryId);
       if (processedError) {
-        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
       }
       return jsonResponse(request, { ok: true });
     }
 
     if (!installationId) {
-      const { error: unmatchedError } = await admin.from("webhook_events").update({
-        status: "unmatched",
-        last_error: "INSTALLATION_ID_MISSING",
-      }).eq("delivery_id", deliveryId);
+      const { error: unmatchedError } = await admin.from("webhook_events")
+        .update({
+          status: "unmatched",
+          last_error: "INSTALLATION_ID_MISSING",
+        }).eq("delivery_id", deliveryId);
       if (unmatchedError) {
-        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
       }
       return jsonResponse(request, { ok: true, unmatched: true });
     }
@@ -785,13 +799,18 @@ export async function handleGithubWebhook(
       // before the browser callback finishes creating the team mapping. Do not
       // terminally acknowledge this delivery: return 503 so GitHub retries it.
       // The duplicate-delivery path treats failed rows as retryable.
-      const { error: mappingStatusError } = await admin.from("webhook_events").update({
-        status: "failed",
-        attempts: deliveryAttempt,
-        last_error: "INSTALLATION_NOT_MAPPED",
-      }).eq("delivery_id", deliveryId);
+      const { error: mappingStatusError } = await admin.from("webhook_events")
+        .update({
+          status: "failed",
+          attempts: deliveryAttempt,
+          last_error: "INSTALLATION_NOT_MAPPED",
+        }).eq("delivery_id", deliveryId);
       if (mappingStatusError) {
-        return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
       }
       return jsonResponse(
         request,
@@ -945,19 +964,30 @@ export async function handleGithubWebhook(
       })
       .eq("delivery_id", deliveryId);
     if (processedError) {
-      return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
     }
 
     return jsonResponse(request, { ok: true });
   } catch (error) {
-    const { error: failureStatusError } = await admin.from("webhook_events").update({
-      status: "failed",
-      attempts: deliveryAttempt,
-      dead: deliveryAttempt >= 8,
-      last_error: error instanceof HttpError ? error.code : "PROCESSING_FAILED",
-    }).eq("delivery_id", deliveryId);
+    const { error: failureStatusError } = await admin.from("webhook_events")
+      .update({
+        status: "failed",
+        attempts: deliveryAttempt,
+        dead: deliveryAttempt >= 8,
+        last_error: error instanceof HttpError
+          ? error.code
+          : "PROCESSING_FAILED",
+      }).eq("delivery_id", deliveryId);
     if (failureStatusError) {
-      return jsonResponse(request, { error: "WEBHOOK_STATUS_PERSIST_FAILED" }, 503);
+      return jsonResponse(
+          request,
+          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+          503,
+        );
     }
     return jsonResponse(request, { error: "WEBHOOK_PROCESSING_FAILED" }, 500);
   }
