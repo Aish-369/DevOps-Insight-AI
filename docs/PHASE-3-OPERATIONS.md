@@ -15,7 +15,7 @@
 - All 11 deployed Supabase Edge Functions report `ACTIVE`; all have gateway `verify_jwt = false` and rely on application-level bearer/JWT validation, GitHub webhook HMAC validation, or scheduler-secret validation.
 - Main GitHub Actions: Frontend CI, Edge Functions CI and Database Security CI passed 3/3.
 - Main contains the known ownership and transaction risks described in `docs/PRODUCTION-READINESS-AUDIT-2026-12-06.md`.
-- PRs #39–#47 are open and unmerged. Their changes are not live until reviewed and merged; production deployments require separate approval.
+- PRs #39–#48 are open and unmerged. Their changes are not live until reviewed and merged; production deployments require separate approval.
 - Vercel preview builds for PRs #45 and #46 were blocked by a provider build-rate-limit/upgrade message. No paid upgrade was made.
 
 The production deployment being READY proves that Vercel completed a deployment; it does not prove the application flows, GitHub ingestion, alert delivery, AI analysis, backup/restore or mobile/accessibility behavior have passed live acceptance.
@@ -138,13 +138,17 @@ The invitation acceptance/revocation and membership role-change paths on main ar
 
 Do not add OpenAI, Vercel AI Gateway, paid model credentials, billing, payment methods or autopay. If a free quota is reached, return a clear unavailable/limit state.
 
-## 8. Alerts and scheduler
+## 8. GitHub API rate limits
+
+Main `fetchWithRetry` handles `Retry-After` for secondary limits and short transient failures, but does not honor `X-RateLimit-Reset` for primary `403` rate-limit responses. Callers map those responses to a generic `502`, so the UI has no reliable retry window. PR #48 proposes reset-header handling and an actionable `503 GITHUB_RATE_LIMITED` response with unit tests; its CI is pending and the change is not merged.
+
+## 9. Alerts and scheduler
 
 Hosted state currently has zero alert channels, zero alert rules and zero sent alerts. No scheduled run was returned for the audited main SHA. The scheduled workflow exists, but scheduler secret configuration and actual delivery are **NOT VERIFIED**.
 
 Email/Telegram providers are optional and may have provider-specific free quotas or payment requirements. Do not enable a provider until its cost, quota, sender/bot configuration and failure behavior are confirmed. The app must not silently fall back to a paid provider.
 
-## 9. Team Chat and Realtime
+## 10. Team Chat and Realtime
 
 - The hosted `realtime.messages` partitioned table has RLS enabled but no policies.
 - `TeamChatPage` currently joins a public channel and uses Broadcast typing plus Presence. `IncidentChatPage` uses a public channel for Postgres Changes.
@@ -156,7 +160,7 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 
 The private-channel policy in PR #47 limits channel access to workspace members, but presence keys and typing `user_id` values remain client-supplied. A malicious member can spoof another member's online/typing indicator inside that workspace. This is low-severity UI metadata spoofing, not message-body or cross-workspace data exposure.
 
-## 10. Frontend, CI/CD and deployment
+## 11. Frontend, CI/CD and deployment
 
 - A static source scan of 18 page files found no `href="#"` placeholder links, TODO/FIXME markers or explicit mock/fake-data labels. This does not replace browser-level click testing.
 - The frontend CI runs dependency audit, Vite security floor, foundation/role/workspace tests, ESLint, TypeScript, production build and Playwright auth smoke tests.
@@ -173,7 +177,7 @@ Vercel project metadata reports `ssoProtection.enabled = true` and `deploymentTy
 
 If this is intended to be a public SaaS, verify the production URL in a clean unauthenticated browser. Vercel's Standard Protection scope protects previews while leaving the production domain public; changing to it requires separate approval. This setting can be changed on Hobby without a paid upgrade. No protection setting was changed.
 
-## 11. Observability, backup and recovery
+## 12. Observability, backup and recovery
 
 - Edge Functions use bounded error responses and avoid returning stack traces/database/provider response bodies to browsers.
 - Audit writes on main are best-effort in several operations; PR #45 makes invitation/member lifecycle audit writes transactional.
@@ -181,7 +185,7 @@ If this is intended to be a public SaaS, verify the production URL in a clean un
 - No backup/restore drill was performed in this audit. Confirm the Free-plan backup capabilities and retention in Supabase's current project settings, document an export/restore runbook, and perform a restore test in a disposable environment before production acceptance.
 - Do not claim recovery readiness from the existence of a backup setting alone.
 
-## 12. Required release gates
+## 13. Required release gates
 
 - [ ] Review and merge the workspace ownership fixes in PRs #43 and #44 only after reviewing their full diffs and test evidence.
 - [ ] Review PR #45 transactional invitation/member operations, Team Chat metadata hardening, function privileges and FK indexes. Keep it open until migration history and hosted acceptance plans are reconciled.
@@ -198,7 +202,7 @@ If this is intended to be a public SaaS, verify the production URL in a clean un
 - [ ] Re-run all CI on the final reviewed PR heads.
 - [ ] Obtain separate explicit approval before production migrations, Auth/Realtime settings, secrets, Edge deployment, production deployment or PR merge.
 
-## 13. Non-negotiable safety boundaries
+## 14. Non-negotiable safety boundaries
 
 This audit used GitHub source/PR/check APIs, Vercel deployment metadata, Supabase project/function/migration/advisor inventory and read-only SQL. No production DDL/DML, migration, Auth/Realtime setting, secret read/change, Edge deployment, webhook replay, alert dispatch, merge, force-push, reset, resource deletion or paid-plan upgrade was performed.
 
