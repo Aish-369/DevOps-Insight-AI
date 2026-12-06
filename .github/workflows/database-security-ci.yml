@@ -149,6 +149,13 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: bash supabase/tests/invitation_concurrency_test.sh
 
+      - name: Benchmark representative FK lookups before and after indexes
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/index_performance_benchmark.sql | tee "$RUNNER_TEMP/pr45-index-performance.txt"
+
       - name: Verify least privilege, RLS isolation and owner trigger
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
