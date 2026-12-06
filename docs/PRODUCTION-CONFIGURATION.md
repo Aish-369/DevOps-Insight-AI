@@ -1,12 +1,12 @@
 # Production Configuration and Acceptance
 
-Last updated: 2026-12-04  
+Last updated: 2026-12-06  
 Application: https://dev-ops-insight-ai.vercel.app  
 Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. All ten expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. 12 migration records are applied in the hosted database. Two Team Chat migration version identifiers differ from the checked-in filenames; do not run `supabase db push` until the source/history alignment is reconciled. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
@@ -25,7 +25,7 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
-The hosted database has ten applied migrations, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+The hosted database has 12 applied migration records, including `20261204140926_allow_owner_to_select_new_workspace` and two Team Chat migrations whose hosted version IDs differ from repository filenames. Do not reapply any recorded migration or run `supabase db push` until this discrepancy is reconciled. The owner SELECT migration which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 
@@ -59,7 +59,7 @@ In Supabase Authentication URL configuration, verify:
 
 Test signup, email confirmation, login, logout and password recovery with a controlled account.
 
-## 5. Live acceptance checklist
+## 5. Current live acceptance blockers (read-only snapshot, 2026-12-06)\n\n- All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.\n- Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installations, zero repositories and zero workflow runs.\n- Webhook backlog: 4,501 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.\n- The current production Vercel deployment for main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY. This does not establish browser-level or provider acceptance.\n- Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.\n- The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.\n\n## 6. Live acceptance checklist
 
 Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
 
@@ -74,7 +74,7 @@ Use a non-production test repository and controlled accounts. Do not use custome
 9. Confirm Auth redirects and browser flows on the production origin.
 10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
 
-## 6. Zero-cost and safety constraints
+## 7. Zero-cost and safety constraints
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
 - Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
