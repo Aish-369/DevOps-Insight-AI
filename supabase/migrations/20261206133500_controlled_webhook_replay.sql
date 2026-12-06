@@ -105,6 +105,28 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'DELIVERY_NOT_FOUND');
   END IF;
 
+  -- Recheck after the event row lock so concurrent retries with the same key
+  -- observe the first committed request and return it idempotently.
+  SELECT *
+  INTO v_existing
+  FROM public.webhook_replay_requests
+  WHERE idempotency_key = p_idempotency_key;
+
+  IF FOUND THEN
+    IF v_existing.delivery_id <> p_delivery_id
+       OR v_existing.team_id <> p_team_id
+       OR v_existing.requested_by <> p_requested_by THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'IDEMPOTENCY_KEY_REUSED');
+    END IF;
+    RETURN jsonb_build_object(
+      'ok', true,
+      'idempotent', true,
+      'request_id', v_existing.id,
+      'attempt_number', v_existing.attempt_number,
+      'status', v_existing.status
+    );
+  END IF;
+
   IF v_event.status = 'processed' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'DELIVERY_ALREADY_PROCESSED');
   END IF;
@@ -185,7 +207,27 @@ BEGIN
     v_attempt_number,
     'requested'
   )
+  ON CONFLICT (idempotency_key) DO NOTHING
   RETURNING id INTO v_request_id;
+
+  IF v_request_id IS NULL THEN
+    SELECT *
+    INTO v_existing
+    FROM public.webhook_replay_requests
+    WHERE idempotency_key = p_idempotency_key;
+    IF FOUND AND v_existing.delivery_id = p_delivery_id
+       AND v_existing.team_id = p_team_id
+       AND v_existing.requested_by = p_requested_by THEN
+      RETURN jsonb_build_object(
+        'ok', true,
+        'idempotent', true,
+        'request_id', v_existing.id,
+        'attempt_number', v_existing.attempt_number,
+        'status', v_existing.status
+      );
+    END IF;
+    RETURN jsonb_build_object('ok', false, 'code', 'IDEMPOTENCY_KEY_REUSED');
+  END IF;
 
   INSERT INTO public.team_audit_events (
     team_id,
