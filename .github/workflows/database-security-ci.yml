@@ -191,6 +191,8 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: |
           set -euo pipefail
+          default_privilege_migration="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_function_default_privileges.sql' -print -quit)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$default_privilege_migration"
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_privilege_audit_hardening.sql' -print -quit)"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
