@@ -95,6 +95,10 @@ BEGIN
       DETAIL = 'Too many chat writes. Wait briefly before trying again.';
   END IF;
 
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+
   RETURN NEW;
 END;
 $chat_write_rate_limit$;
@@ -104,7 +108,7 @@ REVOKE ALL ON FUNCTION private.enforce_chat_write_rate_limit()
 
 DROP TRIGGER IF EXISTS team_messages_write_rate_limit ON public.team_messages;
 CREATE TRIGGER team_messages_write_rate_limit
-  BEFORE INSERT OR UPDATE ON public.team_messages
+  BEFORE INSERT OR UPDATE OR DELETE ON public.team_messages
   FOR EACH ROW EXECUTE FUNCTION private.enforce_chat_write_rate_limit();
 
 DROP TRIGGER IF EXISTS incident_messages_write_rate_limit ON public.incident_messages;
@@ -114,12 +118,12 @@ CREATE TRIGGER incident_messages_write_rate_limit
 
 DROP TRIGGER IF EXISTS team_message_reactions_write_rate_limit ON public.team_message_reactions;
 CREATE TRIGGER team_message_reactions_write_rate_limit
-  BEFORE INSERT ON public.team_message_reactions
+  BEFORE INSERT OR DELETE ON public.team_message_reactions
   FOR EACH ROW EXECUTE FUNCTION private.enforce_chat_write_rate_limit();
 
 DROP TRIGGER IF EXISTS team_message_reads_write_rate_limit ON public.team_message_reads;
 CREATE TRIGGER team_message_reads_write_rate_limit
-  BEFORE INSERT ON public.team_message_reads
+  BEFORE INSERT OR UPDATE ON public.team_message_reads
   FOR EACH ROW EXECUTE FUNCTION private.enforce_chat_write_rate_limit();
 
 COMMIT;
