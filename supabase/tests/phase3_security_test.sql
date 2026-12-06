@@ -280,6 +280,16 @@ INSERT INTO public.team_members(team_id,user_id,role)
 VALUES ('10000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-000000000003','member');
 
+-- Two workspaces have separate chat records. These fixtures are synthetic and
+-- exist only inside this rolled-back PostgreSQL integration test.
+INSERT INTO public.team_messages(id,team_id,sender_id,body) VALUES
+  ('20000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000001','Team One private message'),
+  ('20000000-0000-0000-0000-000000000002',
+   '10000000-0000-0000-0000-000000000002',
+   '00000000-0000-0000-0000-000000000002','Team Two private message');
+
 INSERT INTO public.github_installations(installation_id,team_id,account_login,account_type)
 VALUES (9001,'10000000-0000-0000-0000-000000000001','team-one','Organization');
 INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
@@ -399,15 +409,32 @@ BEGIN
   IF (SELECT count(*) FROM public.workflow_runs) <> 1 THEN
     RAISE EXCEPTION 'Team One owner cannot read workflow runs';
   END IF;
+  IF (SELECT count(*) FROM public.team_messages) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.team_messages
+       WHERE id = '20000000-0000-0000-0000-000000000001'
+     ) THEN
+    RAISE EXCEPTION 'Team One owner can see another workspace chat message or cannot see their own';
+  END IF;
   IF (SELECT count(*) FROM public.profiles) <> 1 THEN
     RAISE EXCEPTION 'User can see another profile';
   END IF;
 END
 $$;
 
--- User 3 is a normal member. They may read team data but cannot create invites.
+-- User 3 is a normal member. They may read and use only Team One chat.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
-DO $$
+INSERT INTO public.team_messages(team_id,sender_id,body)
+VALUES ('10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003','Member chat message');
+INSERT INTO public.team_message_reactions(message_id,team_id,user_id,emoji)
+VALUES ('20000000-0000-0000-0000-000000000001',
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003','👍');
+INSERT INTO public.team_message_reads(team_id,user_id,last_read_at)
+VALUES ('10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003',now());
+DO $
 BEGIN
   IF (SELECT count(*) FROM public.teams) <> 1 THEN
     RAISE EXCEPTION 'Member cannot see their team';
@@ -415,11 +442,79 @@ BEGIN
   IF (SELECT count(*) FROM public.team_repositories) <> 1 THEN
     RAISE EXCEPTION 'Member cannot read team repositories';
   END IF;
+  IF (SELECT count(*) FROM public.team_messages) <> 2 THEN
+    RAISE EXCEPTION 'Team One member cannot read/create messages in their workspace';
+  END IF;
+  IF (SELECT count(*) FROM public.team_message_reactions) <> 1
+     OR (SELECT count(*) FROM public.team_message_reads) <> 1 THEN
+    RAISE EXCEPTION 'Team One member cannot read their workspace reactions/read receipts';
+  END IF;
+
+  UPDATE public.team_messages
+  SET body = 'unauthorized edit'
+  WHERE id = '20000000-0000-0000-0000-000000000001';
+  IF EXISTS (
+    SELECT 1 FROM public.team_messages
+    WHERE id = '20000000-0000-0000-0000-000000000001'
+      AND body = 'unauthorized edit'
+  ) THEN
+    RAISE EXCEPTION 'A member modified another user''s message';
+  END IF;
+
   IF has_table_privilege(current_user,'public.team_invitations','INSERT') THEN
     RAISE EXCEPTION 'Member has direct invite write permission';
   END IF;
 END
-$$;
+$;
+
+RESET ROLE;
+
+-- Team Two owner must not read or write Team One chat records.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+DO $team_chat_cross_workspace$
+BEGIN
+  IF (SELECT count(*) FROM public.team_messages) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.team_messages
+       WHERE id = '20000000-0000-0000-0000-000000000002'
+     ) THEN
+    RAISE EXCEPTION 'Team Two owner can see another workspace chat message or cannot see their own';
+  END IF;
+  IF (SELECT count(*) FROM public.team_message_reactions) <> 0
+     OR (SELECT count(*) FROM public.team_message_reads) <> 0 THEN
+    RAISE EXCEPTION 'Team Two owner can read another workspace chat metadata';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.team_messages(team_id,sender_id,body)
+    VALUES ('10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','cross-workspace message');
+    RAISE EXCEPTION 'Cross-workspace message insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.team_message_reactions(message_id,team_id,user_id,emoji)
+    VALUES ('20000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','🔥');
+    RAISE EXCEPTION 'Cross-workspace reaction insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.team_message_reads(team_id,user_id,last_read_at)
+    VALUES ('10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002',now());
+    RAISE EXCEPTION 'Cross-workspace read receipt insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$team_chat_cross_workspace$;
 
 RESET ROLE;
 
