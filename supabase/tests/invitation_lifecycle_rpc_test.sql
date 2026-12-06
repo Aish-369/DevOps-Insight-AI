@@ -3,19 +3,25 @@ BEGIN;
 DO $rpc_grants$
 BEGIN
   IF NOT has_function_privilege('authenticated', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.accept_team_invitation(text)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.accept_team_invitation(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.accept_team_invitation(text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.revoke_team_invitation(uuid,uuid)'::regprocedure)
+     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.create_team_invitation(uuid,text,text,text)'::regprocedure)
+     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
+     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.revoke_team_invitation(uuid,uuid)'::regprocedure)
+     OR (SELECT proowner::regrole::text <> 'postgres' FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
+     OR (SELECT NOT (proconfig @> ARRAY['search_path=""']) FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
   THEN
     RAISE EXCEPTION 'Invitation RPC execution grants are not least-privilege';
   END IF;
