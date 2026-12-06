@@ -12,6 +12,7 @@ import {
   githubInstallationRequest,
 } from "../_shared/github.ts";
 import {
+  getExpectedRepositoryCount,
   getForeignRepositoryIds,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
@@ -95,9 +96,12 @@ Deno.serve(async (request: Request) => {
           "GitHub returned an invalid repository list.",
         );
       }
-      expectedTotal = Number.isSafeInteger(result.data.total_count)
-        ? result.data.total_count
-        : repositories.length + pageRepositories.length;
+      expectedTotal = getExpectedRepositoryCount(
+        result.data.total_count,
+        repositories.length,
+        pageRepositories.length,
+        Boolean(result.nextPage),
+      );
       repositories.push(...pageRepositories);
       if (!result.nextPage || pageRepositories.length === 0) break;
       page += 1;
