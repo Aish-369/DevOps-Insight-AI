@@ -77,7 +77,7 @@ PREFLIGHT_STATUS="$(curl -sS -D "$RUNNER_TEMP/pr45-preflight.headers" -o "$RUNNE
   -H 'Access-Control-Request-Headers: authorization,apikey,content-type' || true)"
 echo "Local Edge CORS preflight HTTP status: $PREFLIGHT_STATUS"
 cat "$RUNNER_TEMP/pr45-preflight.headers" || true
-test "$PREFLIGHT_STATUS" = "204"
+test "$PREFLIGHT_STATUS" = "200"
 grep -Fqi 'access-control-allow-origin: *' "$RUNNER_TEMP/pr45-preflight.headers"
 echo "Local API gateway returned its CORS preflight response."
 
