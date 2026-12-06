@@ -66,12 +66,13 @@ SELECT
 FROM generate_series(1, 100000) AS g;
 
 INSERT INTO public.team_messages
-  (id, team_id, sender_id, body, pinned_by, created_at)
+  (id, team_id, sender_id, body, pinned_at, pinned_by, created_at)
 SELECT
   md5('pr45-performance-message-' || g)::uuid,
   md5('pr45-performance-team-' || (((g - 1) % 50) + 1))::uuid,
   ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid,
   'Synthetic team message ' || g,
+  CASE WHEN g % 10 = 0 THEN now() ELSE NULL END,
   CASE WHEN g % 10 = 0
     THEN ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid
     ELSE NULL END,
