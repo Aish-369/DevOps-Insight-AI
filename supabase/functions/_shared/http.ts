@@ -117,15 +117,18 @@ export function handleError(request: Request, error: unknown): Response {
   const requestId = requestIdFor(request);
   if (error instanceof HttpError) {
     const isServerError = error.status >= 500;
+    const errorCode = /^[A-Za-z0-9_]{1,64}$/.test(error.code)
+      ? error.code
+      : "HTTP_ERROR";
     if (isServerError) {
       console.error("edge_function_error", {
         request_id: requestId,
         status: error.status,
-        error_code: error.code,
+        error_code: errorCode,
       });
     }
     const body: Record<string, unknown> = {
-      error: error.code,
+      error: errorCode,
       message: isServerError
         ? "The request could not be completed. Please try again."
         : error.message,
