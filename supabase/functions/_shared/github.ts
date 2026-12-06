@@ -343,7 +343,9 @@ export async function findGithubAppWebhookDeliveryId(
 
   matches.sort((left, right) => {
     const leftTimestamp = left.delivered_at ? Date.parse(left.delivered_at) : 0;
-    const rightTimestamp = right.delivered_at ? Date.parse(right.delivered_at) : 0;
+    const rightTimestamp = right.delivered_at
+      ? Date.parse(right.delivered_at)
+      : 0;
     return rightTimestamp - leftTimestamp;
   });
   const latestMatch = matches[0];
