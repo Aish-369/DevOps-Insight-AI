@@ -42,7 +42,7 @@ Read-only hosted migration inventory:
 - Hosted `20261205090540_create_workspace_team_chat` corresponds by name to repository `20261204153000_create_workspace_team_chat.sql`.
 - Hosted `20261205101946_team_chat_collaboration_features` corresponds by name to repository `20261205120000_team_chat_collaboration_features.sql`.
 - Hosted history contains canonical `20261125134153_reliable_event_delivery`; it does not contain the repository's intentionally empty `20261125112000` placeholder.
-- Hosted history does not contain the three new 2026-12-06 migrations.
+- Hosted history does not contain the five new 2026-12-06 migrations.
 
 The hosted migration API exposes version/name metadata, not the original SQL bodies. Read-only catalog inspection found the expected Team Chat tables, columns, constraints, indexes, policies and Realtime publication objects, but that cannot prove byte-for-byte equivalence with unavailable hosted SQL.
 
