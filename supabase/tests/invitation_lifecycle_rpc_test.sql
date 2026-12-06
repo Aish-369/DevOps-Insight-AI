@@ -29,7 +29,7 @@ INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
   ('30000000-0000-0000-0000-000000000004', 'expired-invite-test@example.test', now()),
   ('30000000-0000-0000-0000-000000000005', 'revoked-invite-test@example.test', now()),
   ('30000000-0000-0000-0000-000000000006', 'accepted-invite-test@example.test', now()),
-  ('30000000-0000-0000-0000-000000000007', 'wrong-email@example.test', now()),
+  ('30000000-0000-0000-0000-000000000007', 'different-account@example.test', now()),
   ('30000000-0000-0000-0000-000000000008', 'unverified-invite-test@example.test', NULL),
   ('30000000-0000-0000-0000-000000000009', 'escalation-invite-test@example.test', now()),
   ('30000000-0000-0000-0000-000000000010', 'rollback-invite-test@example.test', now());
