@@ -154,7 +154,7 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 - `TeamChatPage` currently joins a public channel and uses Broadcast typing plus Presence. `IncidentChatPage` uses a public channel for Postgres Changes.
 - Supabase documents that public channels skip RLS authorization when project-level "Allow public access" is enabled (the default). The current project's setting was not exposed by the connector and is **NOT VERIFIED**.
 - Postgres Changes on `team_messages` and `incident_messages` still apply the source tables' RLS policies; the current finding is public presence/typing metadata and spoofing, not proven message-body exposure.
-- PR #47 proposes membership-scoped RLS policies on `realtime.messages` and `private: true` channels. Its initial SQL tests passed; an added anon-role test exposed a missing schema-USAGE grant in the disposable fixture, which was corrected; latest PR #47 head passed all three CI workflows. A full Realtime WebSocket join remains unverified. Before production, verify that handshake in a local Supabase stack and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
+- PR #47 implements membership-scoped RLS policies on `realtime.messages`, `private: true` channels and database-side chat write limits. Its latest head passed all three CI workflows, including disposable PostgreSQL assertions for all chat throttling triggers and the 30/31 message limit. A full Realtime WebSocket join remains unverified. Before production, verify that handshake in a local Supabase stack and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
 - Main Team Chat loads the oldest 100 messages and merges realtime inserts without a bounded window. PR #41 fixes the latest-100 window and scopes extras; it is open and unmerged.
 - PR #45 adds immutable Team Chat metadata checks and stricter grants; it is open and unmerged.
 
@@ -162,7 +162,7 @@ The private-channel policy in PR #47 limits channel access to workspace members,
 
 ### Direct chat write rate limiting
 
-Team Chat and Incident Chat currently insert messages directly through PostgREST. RLS and body-size constraints are present, but these writes bypass the Edge Function per-user rate limiter and no database-side message-rate trigger exists on main. A workspace member can flood chat within their authorized workspace. Treat this as an abuse/availability gap; route writes through a rate-limited endpoint or implement a transaction-safe database write budget before broad production use.
+Team Chat and Incident Chat still write directly through PostgREST on main, where no database-side message-rate trigger is deployed. PR #47 fixes this in its unmerged branch using per-user triggers (30 messages/minute, 60 reactions/minute, 120 read receipts/minute) and disposable PostgreSQL regression tests. Keep this release gate open until PR #47 is reviewed and its migration is applied under explicit approval.
 
 ## 11. Frontend, CI/CD and deployment
 
@@ -210,7 +210,7 @@ Do not merge PR #45 until its 155-ahead/2-behind commit-history shape is reviewe
 - [ ] Reconcile the two Team Chat migration version mismatches without rewriting applied history.
 - [ ] Generate and test the Realtime authorization migration locally; obtain separate approval before disabling production "Allow public access".
 - [ ] Verify live Auth settings and the Owner/Admin/Member matrix with separate test accounts.
-- [ ] Test invitations, revocation races, Team Chat, incident chat, alerts and GitHub callback in browser-level tests. PR #47's 11 Playwright tests pass, but live Realtime WebSocket acceptance and chat write rate limits remain outstanding.
+- [ ] Test invitations, revocation races, Team Chat, incident chat, alerts and GitHub callback in browser-level tests. PR #47's 11 Playwright tests and database-side chat write throttling tests pass; live Realtime WebSocket acceptance remains outstanding and the migration is not deployed.
 - [ ] Test real failure-log ingestion and deterministic diagnosis; verify optional Cloudflare Workers AI remains unconfigured under the zero-cost policy. Deployed analyzer v6 is stale (rules v2 vs main v3).
 - [ ] Verify alert provider and scheduler configuration, then perform a controlled test delivery.
 - [ ] Run representative performance tests and a backup/restore drill.
