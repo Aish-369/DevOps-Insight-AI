@@ -193,10 +193,10 @@ If this is intended to be a public SaaS, verify the production URL in a clean un
 
 The open branches contain overlapping files and must not be merged independently without integration:
 
-- PR #39 and PR #44 both modify `supabase/functions/github-webhook/handler.ts` and `supabase/functions/tests/github_webhook_handler_test.ts`. Preserve both retry classification and checked webhook-status persistence when rebasing/combining.
-- PR #41 and PR #47 both modify `frontend/src/pages/TeamChatPage.tsx`. Integrate the latest-100/performance changes with the private-channel changes, then rerun Frontend CI.
-- PR #45 and PR #47 both modify `.github/workflows/database-security-ci.yml`. Reconcile the workflow changes; PR #45 also adds the local Supabase stack workflow and transaction tests.
-- PR #43, #46 and #48 have no changed-file overlap with the above PRs in the current diffs.
+- PR #44 now contains the combined PR #39 retry/replay and original PR #44 workspace-safe handler changes. Keep PR #39 open as a source PR; do not merge it independently.
+- PR #47 now contains the combined PR #41 bounded-history/performance changes and private-channel changes; its integrated CI passed.
+- PR #44, PR #45 and PR #47 all modify `.github/workflows/database-security-ci.yml`. Reconcile webhook replay, transactional invitation/member hardening and private-Realtime migration/test steps before merging; PR #45 also adds the local Supabase stack workflow and transaction tests.
+- PR #43 and #48 are integrated into PR #44; PR #46 remains a separate workspace dashboard and role-gating change.
 - Keep PR #40 documentation last so its audit snapshot reflects the final integrated branches.
 
 Do not merge PR #45 until its 155-ahead/2-behind history divergence, historical migration discrepancy and hosted migration/deployment plan are resolved. Do not deploy Edge Functions or apply migrations without separate approval.
