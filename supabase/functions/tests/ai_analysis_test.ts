@@ -110,6 +110,27 @@ Deno.test("AI analysis rejects secret-exfiltration remediation", () => {
   assertEquals(analysis.confidence, "low");
 });
 
+Deno.test("AI analysis rejects destructive infrastructure and database commands", () => {
+  const unsafeSteps = [
+    "Run terraform destroy -auto-approve.",
+    "Run kubectl delete namespace production.",
+    "DELETE FROM workflow_runs;",
+    "Run git reset --hard && git clean -fdx.",
+    "Run aws s3 rm s3://prod-artifacts --recursive.",
+    "Grant all privileges to PUBLIC.",
+  ];
+
+  for (const step of unsafeSteps) {
+    const analysis = parseAnalysis(
+      response({ fix_steps: [step] }),
+      "npm ERR! code ERESOLVE",
+    );
+    assertEquals(analysis.category, "unknown");
+    assertEquals(analysis.fix_steps, []);
+    assertEquals(analysis.confidence, "low");
+  }
+});
+
 Deno.test("AI analysis caps provider high confidence at medium", () => {
   const analysis = parseAnalysis(
     response({ confidence: "high" }),
