@@ -17,6 +17,10 @@ export default function RepositoriesPage() {
     selectWorkspace,
     repositories,
     activeRepositories,
+    activeRepositoryCount,
+    totalRepositories,
+    loadMoreRepositories,
+    hasMoreRepositories,
     loading,
     error,
     refresh,
@@ -85,7 +89,7 @@ export default function RepositoriesPage() {
             <div>
               <h2>Workspace repository inventory</h2>
               <p className="platform-muted">
-                {loading ? "Loading repository inventory…" : activeRepositories.length + " active of " + repositories.length + " stored repository records"}
+                {loading ? "Loading repository inventory…" : activeRepositoryCount + " active of " + totalRepositories + " stored repository records"}
               </p>
             </div>
           </div>
@@ -166,6 +170,16 @@ export default function RepositoriesPage() {
                 </tbody>
               </table>
             </div>
+          )}
+          {hasMoreRepositories && (
+            <div className="platform-actions">
+              <button type="button" className="platform-secondary" onClick={loadMoreRepositories} disabled={loading}>
+                Load 100 more repositories
+              </button>
+            </div>
+          )}
+          {!hasMoreRepositories && totalRepositories > repositories.length && (
+            <p className="platform-muted">The 1,000-repository display limit has been reached. Use search and filters to narrow the loaded inventory.</p>
           )}
           <p className="platform-muted">Repository visibility and status come from the synchronized GitHub App installation. This page does not infer access from a public GitHub username.</p>
         </section>
