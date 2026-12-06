@@ -1,4 +1,4 @@
-import { requireAuth, writeAudit } from "../_shared/auth.ts";
+import { requireAuth } from "../_shared/auth.ts";
 import {
   assertAllowedOrigin,
   handleError,
@@ -65,6 +65,9 @@ Deno.serve(async (request: Request) => {
     const result = data as RevokeInvitationResult | null;
     if (!result?.ok) {
       const code = result?.code ?? "INVITATION_REVOKE_FAILED";
+      if (code === "RATE_LIMIT_EXCEEDED") {
+        throw new HttpError(429, code, "Too many requests. Please wait one minute and try again.");
+      }
       if (code === "TEAM_ACCESS_DENIED") {
         throw new HttpError(
           403,
@@ -76,16 +79,6 @@ Deno.serve(async (request: Request) => {
         code === "INVITATION_NOT_FOUND" ? 404 : 409,
         code,
         "The invitation is not pending and cannot be revoked.",
-      );
-    }
-
-    if (!result.already_revoked) {
-      await writeAudit(
-        context.admin,
-        teamId,
-        context.user.id,
-        "team.invitation.revoked",
-        { invitation_id: invitationId },
       );
     }
 
