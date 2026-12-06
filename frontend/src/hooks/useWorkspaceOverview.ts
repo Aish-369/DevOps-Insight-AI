@@ -96,7 +96,6 @@ export function useWorkspaceOverview() {
   const [data, setData] = useState<WorkspaceData>(EMPTY_DATA);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refreshVersion, setRefreshVersion] = useState(0);
   const [runLimit, setRunLimit] = useState(100);
   const requestSequence = useRef(0);
 
@@ -269,7 +268,7 @@ export function useWorkspaceOverview() {
       active = false;
       requestSequence.current += 1;
     };
-  }, [loadData, refreshVersion]);
+  }, [loadData]);
 
   const selectWorkspace = useCallback((nextTeamId: string) => {
     setTeamId(nextTeamId);
@@ -278,8 +277,8 @@ export function useWorkspaceOverview() {
   }, [currentUserId]);
 
   const refresh = useCallback(() => {
-    setRefreshVersion((value) => value + 1);
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   const loadMoreRuns = useCallback(() => {
     setRunLimit((value) => Math.min(value + 100, 1000));
