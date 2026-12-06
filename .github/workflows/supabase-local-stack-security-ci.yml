@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - review/database-hardening-and-index-coverage
+  workflow_dispatch:
   pull_request:
     branches:
       - main
