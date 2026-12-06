@@ -78,7 +78,20 @@ PREFLIGHT_STATUS="$(curl -sS -D "$RUNNER_TEMP/pr45-preflight.headers" -o "$RUNNE
 echo "Local Edge CORS preflight HTTP status: $PREFLIGHT_STATUS"
 cat "$RUNNER_TEMP/pr45-preflight.headers" || true
 test "$PREFLIGHT_STATUS" = "204"
-grep -qi "access-control-allow-origin: $ORIGIN" "$RUNNER_TEMP/pr45-preflight.headers"
+grep -qi "access-control-allow-origin: \\*" "$RUNNER_TEMP/pr45-preflight.headers"
+echo "Local API gateway returned its CORS preflight response."
+
+# The Edge handler must reject an unapproved browser origin, independently
+# of the local Kong gateway's wildcard OPTIONS response.
+BAD_ORIGIN_STATUS="$(curl -sS -o "$RUNNER_TEMP/pr45-bad-origin.json" -w '%{http_code}' \
+  -X POST "$FUNCTIONS_URL/create-team-invitation" \
+  -H "apikey: $SUPABASE_ANON_KEY" \
+  -H "Authorization: Bearer $OWNER_TOKEN" \
+  -H 'Origin: https://untrusted.example' \
+  -H 'Content-Type: application/json' -d '{}')"
+test "$BAD_ORIGIN_STATUS" = "403"
+test "$(jq -r '.error' "$RUNNER_TEMP/pr45-bad-origin.json")" = "ORIGIN_NOT_ALLOWED"
+echo "Edge handler rejected an unapproved origin."
 
 # Exercise PostgREST with the real Auth JWT: auth.uid() must be populated and
 # the public wrapper must return the database's unknown-token error.
