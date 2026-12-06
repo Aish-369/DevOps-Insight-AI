@@ -9,11 +9,13 @@ export function getForeignRepositoryIds(
   existing: RepositorySyncRecord[],
   requestedTeamId: string,
 ): number[] {
-  return [...new Set(
-    existing
-      .filter((record) => record.team_id !== requestedTeamId)
-      .map((record) => record.github_repo_id),
-  )].sort((left, right) => left - right);
+  return [
+    ...new Set(
+      existing
+        .filter((record) => record.team_id !== requestedTeamId)
+        .map((record) => record.github_repo_id),
+    ),
+  ].sort((left, right) => left - right);
 }
 
 /** Only a complete GitHub inventory can safely deactivate repositories omitted from it. */
@@ -22,9 +24,13 @@ export function getStaleRepositoryIds(
   syncedRepositoryIds: number[],
 ): number[] {
   const synced = new Set(syncedRepositoryIds);
-  return [...new Set(
-    existing
-      .filter((record) => record.active !== false && !synced.has(record.github_repo_id))
-      .map((record) => record.github_repo_id),
-  )].sort((left, right) => left - right);
+  return [
+    ...new Set(
+      existing
+        .filter((record) =>
+          record.active !== false && !synced.has(record.github_repo_id)
+        )
+        .map((record) => record.github_repo_id),
+    ),
+  ].sort((left, right) => left - right);
 }
