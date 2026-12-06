@@ -199,7 +199,7 @@ The open branches contain overlapping files and must not be merged independently
 - PR #43 and #48 are integrated into PR #44; PR #46 remains a separate workspace dashboard and role-gating change.
 - Keep PR #40 documentation last so its audit snapshot reflects the final integrated branches.
 
-Do not merge PR #45 until its 155-ahead/2-behind history divergence, historical migration discrepancy and hosted migration/deployment plan are resolved. Do not deploy Edge Functions or apply migrations without separate approval.
+Do not merge PR #45 until its 155-ahead/2-behind commit-history shape is reviewed, the historical migration discrepancy is reconciled and the hosted migration/deployment plan is approved. The two commits behind main are a net-zero workflow add/revert pair (zero changed files), but no history rewrite is authorized. Do not deploy Edge Functions or apply migrations without separate approval.
 
 ## 14. Required release gates
 
