@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { canManageWorkspace } from "../lib/teamPermissions.js";
@@ -37,6 +37,8 @@ export default function IntegrationsPage() {
   const [syncing, setSyncing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedWorkspaceId = searchParams.get("workspace_id");
 
   const selectedTeam = teams.find((team) => team.id === teamId);
   const canManage = !loading && canManageWorkspace(selectedTeam?.role);
@@ -69,8 +71,22 @@ export default function IntegrationsPage() {
         name: team.name,
         role: roles.get(team.id) ?? "member",
       }));
-      const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
+      // A preview-to-production auth handoff must preserve the workspace the
+      // user selected before redirecting. Resolve it only against RLS-visible
+      // memberships; an invalid or inaccessible ID falls back safely.
+      const selectedTeamId = resolveActiveWorkspaceId(
+        authData.user.id,
+        requestedWorkspaceId || teamId,
+        loadedTeams,
+      ) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
+      if (requestedWorkspaceId) {
+        setSearchParams((current) => {
+          const next = new URLSearchParams(current);
+          next.delete("workspace_id");
+          return next;
+        }, { replace: true });
+      }
       setTeams(loadedTeams);
       setTeamId(selectedTeamId);
       if (!selectedTeamId) {
@@ -97,7 +113,7 @@ export default function IntegrationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, requestedWorkspaceId, setSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -125,7 +141,9 @@ export default function IntegrationsPage() {
       // see the session there and sends them back to login. Establish the session
       // on the canonical production origin first, then return to Integrations.
       window.location.assign(
-        productionOrigin + "/login?next=" + encodeURIComponent("/integrations"),
+        productionOrigin + "/login?next=" + encodeURIComponent(
+          "/integrations?workspace_id=" + encodeURIComponent(teamId),
+        ),
       );
       return;
     }
