@@ -169,6 +169,7 @@ class MockSupabaseQuery
       pendingJobs: unknown[];
       pendingUpdates: unknown[];
       replayUpdates: unknown[];
+      webhookEventUpdates: unknown[];
     },
   ) {}
 
@@ -204,6 +205,9 @@ class MockSupabaseQuery
       if ("deleted_at" in values) {
         this.config.deletedAt = values.deleted_at as string | null;
       }
+    }
+    if (this.table === "webhook_events") {
+      this.writes.webhookEventUpdates.push(values);
     }
     if (this.table === "pending_workflow_jobs") {
       this.writes.pendingUpdates.push(values);
@@ -350,12 +354,14 @@ function mockAdmin(config: RepositoryMockConfig): {
     pendingJobs: unknown[];
     pendingUpdates: unknown[];
     replayUpdates: unknown[];
+    webhookEventUpdates: unknown[];
   };
 } {
   const writes = {
     pendingJobs: [] as unknown[],
     pendingUpdates: [] as unknown[],
     replayUpdates: [] as unknown[],
+    webhookEventUpdates: [] as unknown[],
   };
   const client = {
     from(table: string) {
@@ -678,7 +684,7 @@ Deno.test("workflow events from suspended installations remain retryable and are
   });
   assertEquals(mock.writes.pendingJobs.length, 0);
   assertEquals(
-    (mock.writes.replayUpdates[0] as Record<string, unknown>).last_error,
+    (mock.writes.webhookEventUpdates[0] as Record<string, unknown>).last_error,
     "INSTALLATION_SUSPENDED",
   );
 });
