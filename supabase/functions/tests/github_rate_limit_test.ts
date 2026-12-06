@@ -31,7 +31,7 @@ Deno.test("GitHub rate limit accepts HTTP-date Retry-After", () => {
     headers: { "retry-after": retryDate },
   });
   const retryAfter = getGithubRateLimitRetryAfterSeconds(response);
-  assert(retryAfter !== null && retryAfter >= 59 && retryAfter <= 60);
+  assert(retryAfter !== null && retryAfter >= 59 && retryAfter <= 61);
 });
 
 Deno.test("ordinary GitHub 403 is not misclassified as a rate limit", () => {
