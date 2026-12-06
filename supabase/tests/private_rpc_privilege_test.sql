@@ -60,6 +60,19 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole = 'postgres'::regrole
+      AND d.defaclobjtype = 'f'
+      AND d.defaclnamespace = 'private'::regnamespace
+      AND a.grantee IN ('anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+      AND a.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Default privileges grant direct execution on future private functions';
+  END IF;
+
   IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
      OR has_schema_privilege('anon', 'private', 'USAGE') THEN
     RAISE EXCEPTION 'Private schema usage must be limited to authenticated RLS helper callers and trusted roles';
