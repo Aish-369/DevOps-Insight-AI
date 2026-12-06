@@ -175,6 +175,10 @@ Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, s
 
 Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. The backend remains secure, but members receive avoidable authorization errors. PR #46 adds role-aware action visibility and a tested permission helper; frontend, Edge and database CI passed on the current PR head. Its Vercel preview is blocked by the provider build-rate limit. The fix is not merged.
 
+### AUD-18 — LOW: Team Chat presence and typing sender identity is client-controlled
+
+The private-channel proposal restricts access to workspace members, but the current Team Chat client uses the client-supplied `presence.key = auth.user.id` and trusts `payload.user_id` in typing Broadcast events. A malicious workspace member can choose another user's presence key or send a typing payload with another user's ID, spoofing online/typing indicators for that workspace. This does not expose message bodies or cross-workspace data. Treat presence/typing attribution as untrusted UI metadata; a server-verifiable sender identity would require a different event design.
+
 ## 3. Test coverage and gaps
 
 | Area | Evidence | Assessment |
