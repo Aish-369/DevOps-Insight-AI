@@ -175,11 +175,11 @@ Team Chat and Incident Chat still write directly through PostgREST on main, wher
 - GitHub branch protection settings could not be read (API returned 403); required-review/required-check enforcement is **NOT VERIFIED**.
 - The Vercel project's configured root directory was not exposed by the available metadata; do not delete root `src/` duplicates until this is confirmed.
 
-### Vercel public production access gate
+### Vercel production-domain access
 
-Vercel project metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. Only Vercel-managed `.vercel.app` domains are configured; no custom domain exists. The latest production deployment for main SHA `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY, but anonymous access to the production URL has not been established and may be gated by Vercel Authentication.
+Vercel metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. The project-domain API confirms `dev-ops-insight-ai.vercel.app` is verified and assigned to Production. Vercel documents that Standard Protection leaves production domains public while protecting previews and generated deployment URLs. The canonical production alias should therefore be public based on current metadata.
 
-If this is intended to be a public SaaS, verify the production URL in a clean unauthenticated browser. Vercel's Standard Protection scope protects previews while leaving the production domain public; changing to it requires separate approval. This setting can be changed on Hobby without a paid upgrade. No protection setting was changed.
+A clean unauthenticated browser check remains outstanding, so public reachability is PARTIALLY VERIFIED. No protection setting change was made or is indicated.
 
 ## 12. Observability, backup and recovery
 
