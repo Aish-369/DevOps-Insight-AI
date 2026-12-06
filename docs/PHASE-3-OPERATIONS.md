@@ -185,7 +185,19 @@ If this is intended to be a public SaaS, verify the production URL in a clean un
 - No backup/restore drill was performed in this audit. Confirm the Free-plan backup capabilities and retention in Supabase's current project settings, document an export/restore runbook, and perform a restore test in a disposable environment before production acceptance.
 - Do not claim recovery readiness from the existence of a backup setting alone.
 
-## 13. Required release gates
+## 13. PR integration and merge sequencing
+
+The open branches contain overlapping files and must not be merged independently without integration:
+
+- PR #39 and PR #44 both modify `supabase/functions/github-webhook/handler.ts` and `supabase/functions/tests/github_webhook_handler_test.ts`. Preserve both retry classification and checked webhook-status persistence when rebasing/combining.
+- PR #41 and PR #47 both modify `frontend/src/pages/TeamChatPage.tsx`. Integrate the latest-100/performance changes with the private-channel changes, then rerun Frontend CI.
+- PR #45 and PR #47 both modify `.github/workflows/database-security-ci.yml`. Reconcile the workflow changes; PR #45 also adds the local Supabase stack workflow and transaction tests.
+- PR #43, #46 and #48 have no changed-file overlap with the above PRs in the current diffs.
+- Keep PR #40 documentation last so its audit snapshot reflects the final integrated branches.
+
+Do not merge PR #45 until the historical migration discrepancy and hosted migration/deployment plan are resolved. Do not deploy Edge Functions or apply migrations without separate approval.
+
+## 14. Required release gates
 
 - [ ] Review and merge the workspace ownership fixes in PRs #43 and #44 only after reviewing their full diffs and test evidence.
 - [ ] Review PR #45 transactional invitation/member operations, Team Chat metadata hardening, function privileges and FK indexes. Keep it open until migration history and hosted acceptance plans are reconciled.
@@ -202,7 +214,7 @@ If this is intended to be a public SaaS, verify the production URL in a clean un
 - [ ] Re-run all CI on the final reviewed PR heads.
 - [ ] Obtain separate explicit approval before production migrations, Auth/Realtime settings, secrets, Edge deployment, production deployment or PR merge.
 
-## 14. Non-negotiable safety boundaries
+## 15. Non-negotiable safety boundaries
 
 This audit used GitHub source/PR/check APIs, Vercel deployment metadata, Supabase project/function/migration/advisor inventory and read-only SQL. No production DDL/DML, migration, Auth/Realtime setting, secret read/change, Edge deployment, webhook replay, alert dispatch, merge, force-push, reset, resource deletion or paid-plan upgrade was performed.
 
