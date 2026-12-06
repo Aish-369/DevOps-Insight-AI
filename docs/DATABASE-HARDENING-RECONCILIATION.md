@@ -50,7 +50,7 @@ Safe decision: preserve all historical files and hosted history. Do not rename/d
 
 ## 3. CLI-generated forward migrations
 
-All four timestamped files were created by the pinned Supabase CLI workflow using `supabase migration new`. The timestamp is CLI-generated; SQL content is copied from the reviewed, version-controlled proposal. The CLI was not linked to a hosted project.
+All five timestamped files were created by the pinned Supabase CLI workflow using `supabase migration new`. The timestamp is CLI-generated; SQL content is copied from the reviewed, version-controlled proposal. The CLI was not linked to a hosted project.
 
 | Migration | CLI generation evidence | Content |
 |---|---|---|
@@ -58,11 +58,12 @@ All four timestamped files were created by the pinned Supabase CLI workflow usin
 | `20261206110658_private_rpc_privilege_audit_hardening.sql` | Actions run `47642031819`; CLI generation succeeded, but that workflow run later failed on an unsupported follow-up dispatch command which has since been removed | Private RPC privilege boundary, DB rate limiting and atomic audit |
 | `20261206113053_team_chat_message_metadata_hardening.sql` | Actions run `47644184362` | Team Chat column grants and metadata validation trigger |
 | `20261206113442_private_function_default_privileges.sql` | Actions run `47644526812` | Default-deny function EXECUTE for future postgres functions; revoke private schema USAGE from anon/service_role |
+| `20261206114350_public_function_default_privileges_hardening.sql` | Actions run `47645330126` | Revokes default EXECUTE grants to PUBLIC, anon, authenticated and service_role for future postgres-owned functions in public |
 | `20261206114350_public_function_default_privileges_hardening.sql` | Actions run `47645330126` | Revoke default EXECUTE for future public functions from PUBLIC/anon/authenticated/service_role |
 
 Supabase CLI version: **2.122.1**. Setup action pinned to `supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13`.
 
-The first migration is a one-shot schema migration and must be applied once through migration history. The second and third migrations use replace/revoke/grant/trigger-recreation operations and are re-applied in disposable CI to verify their forward-fix idempotency. The fourth migration changes default privileges and schema grants; it is safe to reapply in disposable CI. No migration has been applied to production.
+The first migration is a one-shot schema migration and must be applied once through migration history. The second and third migrations use replace/revoke/grant/trigger-recreation operations and are re-applied in disposable CI to verify their forward-fix idempotency. The fourth and fifth migrations change default function privileges and schema grants; they are safe to reapply in disposable CI. No migration has been applied to production.
 
 ## 4. Invitation, membership and RPC security
 
