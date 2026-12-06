@@ -802,9 +802,10 @@ export async function handleGithubWebhook(
     }
     if (!installation) {
       // The GitHub App can deliver installation_repositories/workflow events
-      // before the browser callback finishes creating the team mapping. Do not
-      // terminally acknowledge this delivery: return 503 so GitHub retries it.
-      // The duplicate-delivery path treats failed rows as retryable.
+      // before the browser callback finishes creating the team mapping. Keep
+      // this row retryable and return 503; GitHub does not automatically retry
+      // failed deliveries, so an authorized operator must request redelivery
+      // after the installation mapping has been repaired.
       const { error: mappingStatusError } = await admin.from("webhook_events")
         .update({
           status: "failed",
