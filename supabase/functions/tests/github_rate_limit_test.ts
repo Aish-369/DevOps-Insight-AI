@@ -51,13 +51,15 @@ Deno.test("primary rate limit does not burn retries before reset window", async 
     { maxRetries: 2 },
     () => {
       calls += 1;
-      return Promise.resolve(new Response("{}", {
-        status: 403,
-        headers: {
-          "x-ratelimit-remaining": "0",
-          "x-ratelimit-reset": String(resetAt),
-        },
-      }));
+      return Promise.resolve(
+        new Response("{}", {
+          status: 403,
+          headers: {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": String(resetAt),
+          },
+        }),
+      );
     },
   );
 
