@@ -46,11 +46,11 @@ Read-only grouped counts from `public.webhook_events`:
 
 | Status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,977 |
+| failed | `INSTALLATION_NOT_MAPPED` | 5,084 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 5,576 (snapshot observed at 2026-12-06 12:59:30 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 5,683 (snapshot observed at 2026-12-06 13:01:40 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Realtime authorization
 
@@ -58,7 +58,7 @@ Total: 5,576 (snapshot observed at 2026-12-06 12:59:30 UTC). No installation map
 - `TeamChatPage.tsx` joins `team-chat-<team UUID>` as a public channel (no `config.private: true`) and uses Broadcast for typing plus Presence for online-user metadata. `IncidentChatPage.tsx` also uses a public channel, but only for Postgres Changes.
 - Supabase's current Realtime documentation says public channels skip RLS authorization when the project's "Allow public access" setting is enabled (the default); anyone holding the publishable/anon key can subscribe and broadcast on a public topic. The current project's Realtime setting was not exposed by the connector and is **NOT VERIFIED**.
 - Postgres Changes on `team_messages` and `incident_messages` still apply the tables' RLS policies, so this finding does **not** establish that message bodies are publicly readable. The confirmed concern is public presence/typing metadata and the ability to inject fake presence/typing if a topic is known.
-- Required remediation: authorize team topics through RLS policies on `realtime.messages`, set client channels to `private: true`, and disable "Allow public access" in Realtime Settings. The setting change requires separate approval. Realtime schema is locked down; do not ALTER the table or create objects in the `realtime` schema. RLS policies on `realtime.messages` remain supported.
+- PR #47 now proposes membership-scoped policies on `realtime.messages` and `private: true` channels; its disposable PostgreSQL policy tests passed 3/3 CI. It does not test the full Realtime WebSocket join, is not merged/deployed, and does not change the hosted "Allow public access" setting. The project setting still requires separate approval. Realtime schema is locked down; do not ALTER the table or create objects in the `realtime` schema. RLS policies on `realtime.messages` remain supported.
 
 ### Advisor findings
 
@@ -80,7 +80,7 @@ Read-only `get_edge_function` source retrieval was compared with the checked-in 
 
 ### Webhook event breakdown
 
-At the 2026-12-06 12:59:30 UTC snapshot, failed/unmatched events were:
+At the 2026-12-06 13:01:40 UTC snapshot, failed/unmatched events were:
 - `workflow_run`: 2,313 failed + 253 unmatched
 - `workflow_job`: 2,175 failed + 252 unmatched
 - `push`: 260 failed + 54 unmatched
@@ -88,7 +88,7 @@ At the 2026-12-06 12:59:30 UTC snapshot, failed/unmatched events were:
 - `installation_repositories`: 2 unmatched
 - `installation`: 1 processed
 
-All 5,576 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 12:59 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
+All 5,683 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 12:59 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
 
 ## 2. Findings
 
@@ -105,7 +105,7 @@ A preflight SELECT followed by an upsert is not atomic. Concurrent requests from
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 5,575 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 5,682 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
@@ -184,7 +184,7 @@ Main `IntegrationsPage.tsx` did not load the current user's workspace role and d
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
 | RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 and AUD-12 remain | PARTIALLY VERIFIED |
-| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 5,152 failed/unmatched deliveries | BLOCKED |
+| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 5,682 failed/unmatched deliveries | BLOCKED |
 | AI diagnostics | Deterministic rules, bounded log handling, redaction and optional provider code exist; no live failing workflow tested | PARTIALLY VERIFIED |
 | Alerts / scheduler | Zero channels/rules/sent alerts; no scheduled run found for the audited main SHA; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
 | Vercel | Exact main SHA deployment READY; PR #45 preview rate-limited | VERIFIED for main deployment only |
