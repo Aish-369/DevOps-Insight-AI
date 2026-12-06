@@ -59,6 +59,8 @@ export default function DashboardPage() {
     loading,
     error,
     activeRepositories,
+    activeRepositoryCount,
+    totalRepositories,
     repositories,
     activeInstallations,
     runs,
@@ -114,7 +116,7 @@ export default function DashboardPage() {
   }
 
   const stats = [
-    { label: "Active repositories", value: loading ? "…" : error ? "—" : String(activeRepositories.length), icon: GitBranch },
+    { label: "Active repositories", value: loading ? "…" : error ? "—" : String(activeRepositoryCount), icon: GitBranch },
     { label: "Workflow runs", value: loading ? "…" : error ? "—" : String(totalRuns), icon: Workflow },
     { label: "Success rate", value: loading ? "…" : error ? "—" : successRate === null ? "—" : successRate.toFixed(1) + "%", icon: Activity },
     { label: "Active alerts", value: loading ? "…" : error ? "—" : String(activeAlerts), icon: Bell },
@@ -239,8 +241,8 @@ export default function DashboardPage() {
               ) : (
                 <>
                   <p className="dashboard-panel-text">
-                    {activeRepositories.length} active repositories across {activeInstallations.length} active GitHub installation{activeInstallations.length === 1 ? "" : "s"}.
-                    {repositories.length > activeRepositories.length ? " Inactive or archived repository records are excluded from this count." : ""}
+                    {activeRepositoryCount} active repositories across {activeInstallations.length} active GitHub installation{activeInstallations.length === 1 ? "" : "s"}.
+                    {totalRepositories > activeRepositoryCount ? " Inactive or archived repository records are excluded from this count." : ""}
                   </p>
                   <div className="dashboard-activity-list">
                     {activeRepositories.slice(0, 5).map((repository) => (
