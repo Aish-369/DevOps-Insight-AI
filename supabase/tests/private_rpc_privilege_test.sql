@@ -93,7 +93,7 @@ BEGIN
     WHERE d.defaclrole = 'postgres'::regrole
       AND d.defaclobjtype = 'f'
       AND d.defaclnamespace = 0
-      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole)
+      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
       AND a.privilege_type = 'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Postgres global default privileges still grant EXECUTE to untrusted roles';
