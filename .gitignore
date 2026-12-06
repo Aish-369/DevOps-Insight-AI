@@ -25,3 +25,9 @@ playwright-report/
 frontend/playwright-report/
 test-results/
 frontend/test-results/
+
+# Local database backup artifacts (contain sensitive project data)
+backups/
+*.dump
+*.dump.age
+*.backup
