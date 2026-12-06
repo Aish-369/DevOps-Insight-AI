@@ -228,7 +228,9 @@ type GithubAppWebhookDelivery = {
 };
 
 function nextGithubPageUrl(linkHeader: string): string | null {
-  const nextLink = linkHeader.split(",").find((part) => /rel="next"/i.test(part));
+  const nextLink = linkHeader.split(",").find((part) =>
+    /rel="next"/i.test(part)
+  );
   const match = nextLink?.match(/<([^>]+)>/);
   return match?.[1] ?? null;
 }
@@ -244,7 +246,11 @@ export async function findGithubAppWebhookDeliveryId(
 ): Promise<number> {
   const receivedAtMs = Date.parse(receivedAt);
   if (!Number.isFinite(receivedAtMs)) {
-    throw new HttpError(400, "WEBHOOK_RECEIVED_AT_INVALID", "Webhook timestamp is invalid.");
+    throw new HttpError(
+      400,
+      "WEBHOOK_RECEIVED_AT_INVALID",
+      "Webhook timestamp is invalid.",
+    );
   }
 
   const appJwt = await createGithubAppJwt();
@@ -326,10 +332,13 @@ export async function findGithubAppWebhookDeliveryId(
     );
   }
 
-  if (matches.some((delivery) =>
-    String(delivery.status ?? "").toLowerCase() === "ok" ||
-    (Number(delivery.status_code) >= 200 && Number(delivery.status_code) < 300)
-  )) {
+  if (
+    matches.some((delivery) =>
+      String(delivery.status ?? "").toLowerCase() === "ok" ||
+      (Number(delivery.status_code) >= 200 &&
+        Number(delivery.status_code) < 300)
+    )
+  ) {
     throw new HttpError(
       409,
       "GITHUB_DELIVERY_ALREADY_SUCCEEDED",
@@ -359,7 +368,11 @@ export async function redeliverGithubAppWebhookDelivery(
   githubDeliveryId: number,
 ): Promise<void> {
   if (!Number.isSafeInteger(githubDeliveryId) || githubDeliveryId <= 0) {
-    throw new HttpError(400, "GITHUB_DELIVERY_ID_INVALID", "GitHub delivery ID is invalid.");
+    throw new HttpError(
+      400,
+      "GITHUB_DELIVERY_ID_INVALID",
+      "GitHub delivery ID is invalid.",
+    );
   }
 
   const appJwt = await createGithubAppJwt();
@@ -388,4 +401,3 @@ export async function redeliverGithubAppWebhookDelivery(
     );
   }
 }
-
