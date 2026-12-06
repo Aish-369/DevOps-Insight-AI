@@ -228,3 +228,8 @@ This audit used GitHub source/PR/check APIs, Vercel deployment metadata, Supabas
 ## Time-sensitive webhook recovery window — 2026-12-06 15:02 UTC
 
 Latest read-only production snapshot: 9,250 webhook rows (8,650 failed, 598 unmatched, 1 processed, 1 processing). All 9,248 failed/unmatched rows have one attempt, are not dead-lettered, and reference one installation ID. Hosted installation/repository/workflow-run mappings remain zero; ten callback states are expired and none are active. The oldest unmatched delivery was received at 2026-12-04 16:10:50 UTC; its three-day replay cutoff is 2026-12-07 16:10:50 UTC (~25h08m after the snapshot). PR #44's replay code is not deployed; do not attempt production replay until the safe installation path and replay endpoint are deployed under explicit approval.
+
+
+## Vercel preview and public-access gate
+
+The production deployment is READY for main SHA `59cd017e`, but SSO protection covers the configured `.vercel.app` domains and no custom domain exists. Latest PR-head Vercel checks are blocked; READY previews available for PR #44/#45/#47 are older commits and PR #46 has no preview. Do not use stale previews as acceptance evidence. No paid upgrade or protection change was made. Public access requires explicit approval to change SSO protection or configure a custom domain.
