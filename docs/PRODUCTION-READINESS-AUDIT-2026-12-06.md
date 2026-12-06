@@ -127,7 +127,11 @@ There are 30 paired source files under root `src/` and `frontend/src/`; 17 pairs
 
 The current main analyzer is deterministic by default and can call Cloudflare Workers AI only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are all configured. Secret values were not read. The deployed `analyze-failed-run` v6 does not contain this optional provider, so no live provider invocation was established. Leave this integration unconfigured unless its current quota, billing and payment-method requirements are explicitly confirmed to satisfy the zero-cost constraint.
 
-### AUD-08 — MEDIUM: deployed failure analyzer is behind main\n\nHosted `analyze-failed-run` v6 was updated 2026-12-04 and still uses `ci-rules-v2`; current main uses `ci-rules-v3` and has the optional AI provider integration. The deployed file does not match main. This creates inconsistent diagnosis behavior and means the latest source changes are not live. Deploy only after review and separate explicit production approval.\n\n### AUD-09 — LOW: readiness documentation was stale
+### AUD-08 — MEDIUM: deployed failure analyzer is behind main
+
+Hosted `analyze-failed-run` v6 was updated 2026-12-04 and still uses `ci-rules-v2`; current main uses `ci-rules-v3` and has the optional AI provider integration. The deployed file does not match main. This creates inconsistent diagnosis behavior and means the latest source changes are not live. Deploy only after review and separate explicit production approval.
+
+### AUD-09 — LOW: readiness documentation was stale
 
 Several docs still described ten migrations and old zero-row/backlog counts. This audit branch refreshes the register and configuration/operations snapshots; production state remains unchanged.
 
