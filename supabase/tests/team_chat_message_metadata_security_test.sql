@@ -63,7 +63,7 @@ BEGIN
       '73000000-0000-0000-0000-000000000001'
     );
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM = 'Cross-team reply attempt unexpectedly succeeded' THEN RAISE; END IF;
+    IF SQLERRM <> 'Reply target must belong to the same team' THEN RAISE; END IF;
     v_rejected := true;
   END;
   IF NOT v_rejected THEN
@@ -93,6 +93,7 @@ BEGIN
     SET pinned_at=now(), pinned_by='71000000-0000-0000-0000-000000000002'
     WHERE id=v_message_id;
   EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Pinned actor must be the authenticated sender' THEN RAISE; END IF;
     v_rejected := true;
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Pinned actor spoofing was accepted'; END IF;
