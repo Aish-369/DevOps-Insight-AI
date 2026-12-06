@@ -25,7 +25,9 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
-The hosted database has 12 applied migration records, including `20261204140926_allow_owner_to_select_new_workspace` and two Team Chat migrations whose hosted version IDs differ from repository filenames. Do not reapply any recorded migration or run `supabase db push` until this discrepancy is reconciled. The owner SELECT migration which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+The hosted database has 12 applied migration records, including `20261204140926_allow_owner_to_select_new_workspace` and two Team Chat migrations whose hosted version IDs differ from repository filenames. Do not reapply any recorded migration or run `supabase db push` until this discrepancy is reconciled. The owner SELECT migration which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.
+
+The internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 
@@ -63,7 +65,16 @@ Test signup, email confirmation, login, logout and password recovery with a cont
 
 Read-only source comparison found 10 of 11 deployed entrypoints byte-identical to main. The webhook handler differs only by package-relative import paths; shared webhook helpers match. The deployed installation callback, repository sync and webhook functions therefore contain the ownership race patterns described in PRs #43 and #44. The deployed failure analyzer v6 is stale: it uses `ci-rules-v2` and lacks the optional AI provider included by current main (`ci-rules-v3`).
 
-## 6. Current live acceptance blockers (read-only snapshot, 2026-12-06)\n\n- All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.\n- Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID appears in webhook events; ten callback states are expired and unconsumed), zero repositories and zero workflow runs.\n- Webhook backlog: 4,554 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.\n- The current production Vercel deployment for main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY. This does not establish browser-level or provider acceptance.\n- Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.\n- The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.\n\n## 7. Live acceptance checklist
+## 6. Current live acceptance blockers (read-only snapshot, 2026-12-06)
+
+- All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.
+- Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID appears in webhook events; ten callback states are expired and unconsumed), zero repositories and zero workflow runs.
+- Webhook backlog: 4,554 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.
+- The current production Vercel deployment for main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY. This does not establish browser-level or provider acceptance.
+- Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.
+- The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.
+
+## 7. Live acceptance checklist
 
 Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
 
