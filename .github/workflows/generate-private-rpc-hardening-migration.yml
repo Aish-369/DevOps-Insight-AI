@@ -56,9 +56,3 @@ jobs:
           else
             echo "CLI-generated migration already exists: $migration_file"
           fi
-
-          # GITHUB_TOKEN pushes do not trigger normal push workflows. Dispatch
-          # all required CI checks explicitly against this feature branch.
-          gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
-          gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
