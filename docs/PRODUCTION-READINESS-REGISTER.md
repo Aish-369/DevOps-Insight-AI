@@ -152,3 +152,10 @@ This baseline used GitHub read APIs, Vercel deployment metadata, Supabase projec
 - Oldest unmatched event: `2026-12-04 16:10:50 UTC`; three-day replay cutoff: `2026-12-07 16:10:50 UTC` (about 25h08m after snapshot). Replay code is not deployed.
 - Deployed analyzer is Edge Function v6/rules v2; main is rules v3. Main uses deterministic rules with an optional Cloudflare Workers AI provider path; no OpenAI/Anthropic call was found. The deployed analyzer omits the optional provider path. No live workflow data exists to validate diagnosis.
 - PR #44 consolidates GitHub fixes from PRs #39/#42/#43/#48 and passes 3/3 CI (124 Deno tests, DB replay security tests, 12 Playwright tests). PR #47 consolidates PR #41 Team Chat performance with private Realtime and database write limits and passes 3/3 CI (89 Deno tests, 11 Playwright tests, DB Realtime/rate-limit tests). Both remain unmerged.
+
+
+### Deployment and active-frontend evidence
+
+- Main production deployment: `READY` for `59cd017e`; SSO is enabled for all configured `.vercel.app` domains, and no custom domain is configured.
+- Latest PR-head Vercel checks are blocked; currently available READY preview deployments are stale for PRs #44/#45/#47, and PR #46 has no preview. No paid plan upgrade was made.
+- Root package scripts delegate to `frontend`; the duplicate root `src/` tree contains a “Workspace settings are coming soon” notice, but the active `frontend/src/pages/TeamsPage.tsx` does not. Deployment file-tree proof is unavailable; do not delete the duplicate until build-root verification is complete.
