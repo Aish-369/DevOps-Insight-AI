@@ -37,7 +37,7 @@ The new migration is:
 
 `supabase/migrations/20261206104149_team_invitation_and_fk_index_hardening.sql`
 
-The timestamped file was created on the feature branch by the pinned Supabase CLI action using `supabase migration new team_invitation_and_fk_index_hardening`. GitHub Actions run: `47639806423`. The action is pinned to `supabase/setup-cli` commit `689adcfb80d947100a1eab127289b97d1fb07b13` and installs the v2 stable CLI. The CLI was not linked to any hosted Supabase project.
+The timestamped file was created on the feature branch by the pinned Supabase CLI action using `supabase migration new team_invitation_and_fk_index_hardening`. GitHub Actions run: `47639806423`. The action is pinned to `supabase/setup-cli` commit `689adcfb80d947100a1eab127289b97d1fb07b13` and resolved the v2 stable CLI to version `2.122.1`. The CLI was not linked to any hosted Supabase project.
 
 The migration combines the seven reviewed indexes with the invitation/member lifecycle RPCs. Its CI application is limited to the disposable PostgreSQL service.
 
@@ -84,7 +84,7 @@ Database Security CI applies the timestamped migration when present, otherwise i
 - Separate PostgreSQL sessions for simultaneous accept/accept, accept/revoke with acceptance first, and revoke/accept with revocation first; each test checks final invitation and membership state.
 - Membership-management owner/admin/member RBAC, self-management, owner protection, invalid role/action, cross-workspace denial and RPC grant checks.
 
-An earlier full database run `47640030798` passed the FK index, invitation lifecycle, concurrency and existing RLS suites before the later membership-management RPC was added. The final rerun after that RPC and its dedicated tests is required before calling the branch green.
+Final validation at feature-branch head `3c171c2aaf5cb43ef66bc08d5b130a6e95eecd9f` passed: Database Security CI run `47640260054` (workflow #411), Edge Functions CI run `47640262015` (workflow #403), and Frontend CI run `47640263922` (workflow #469). The database run applied the CLI-generated migration and passed invitation lifecycle, membership-management, three concurrency races, FK index, workspace isolation, Phase 3, Incident Chat and Team Chat checks. Edge CI passed typecheck, lint, formatting and unit tests. Frontend CI passed dependency audit, typecheck, build and browser regression tests. An earlier invitation test attempt exposed a fixture whose account email accidentally matched the invite; the fixture was corrected and the final database run passed.
 
 ## 6. Production safety and remaining limitations
 
