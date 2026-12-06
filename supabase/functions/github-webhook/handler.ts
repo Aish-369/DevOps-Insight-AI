@@ -778,10 +778,13 @@ export async function handleGithubWebhook(
       });
     }
     if (disposition.kind === "dead_letter") {
-      await admin.from("webhook_events")
+      const { error: deadLetterError } = await admin.from("webhook_events")
         .update({ dead: true })
         .eq("delivery_id", deliveryId)
         .eq("attempts", disposition.attempts);
+      if (deadLetterError) {
+        return jsonResponse(request, { error: "WEBHOOK_DEAD_LETTER_SAVE_FAILED" }, 500);
+      }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
 
@@ -799,7 +802,10 @@ export async function handleGithubWebhook(
       .eq("attempts", disposition.attempts - 1)
       .select("delivery_id")
       .maybeSingle();
-    if (retryError || !retryClaim) {
+    if (retryError) {
+      return jsonResponse(request, { error: "WEBHOOK_RETRY_CLAIM_FAILED" }, 500);
+    }
+    if (!retryClaim) {
       return jsonResponse(request, {
         ok: true,
         duplicate: true,
