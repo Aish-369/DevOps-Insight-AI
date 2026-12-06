@@ -1,235 +1,105 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Activity,
-  ArrowRight,
+  Bell,
   GitBranch,
   LayoutDashboard,
-  MessageCircle,
   LogOut,
+  MessageCircle,
   RefreshCw,
-  ShieldCheck,
   Settings,
+  ShieldCheck,
   Users,
-  Bell,
   Workflow,
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-import { useGitHubRepositories } from "../hooks/useGitHubRepositories";
-import { useGitHubUsername } from "../hooks/useGitHubUsername";
-import {
-  fetchRepositoryCommits,
-  type GitHubCommit,
-} from "../lib/githubActivity";
-
+import { useWorkspaceOverview } from "../hooks/useWorkspaceOverview";
 import "../styles/DashboardPage.css";
 
-// Store commit results with the repository request key.
-type ActivityResult = {
-  requestKey: string;
-  commits: GitHubCommit[];
-  error: string;
-};
+function formatDate(value: string | null): string {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
+}
+
+function formatDuration(value: number | null): string {
+  if (value === null) return "—";
+  const seconds = Math.round(value / 1000);
+  if (seconds < 60) return seconds + "s";
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return minutes + "m " + remainingSeconds + "s";
+}
+
+function statusLabel(status: string | null, conclusion: string | null): string {
+  if (conclusion) return conclusion.replaceAll("_", " ");
+  return (status ?? "unknown").replaceAll("_", " ");
+}
+
+function statusClass(status: string | null, conclusion: string | null): string {
+  if (status !== "completed") return "running";
+  if (conclusion === "success") return "success";
+  if (conclusion === "failure") return "failure";
+  return "neutral";
+}
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-
-  // Store the signed-in user's display name.
   const [userName, setUserName] = useState("Developer");
-
-  // Store logout errors.
   const [logoutError, setLogoutError] = useState("");
-  const [platformStats, setPlatformStats] = useState({ teams: "—", runs: "—", alerts: "—" });
 
-  // Load the GitHub username from the signed-in user's Supabase profile.
   const {
-    username: githubUsername,
-    loading: usernameLoading,
-    error: usernameError,
-  } = useGitHubUsername();
-
-  // Load public repositories for the saved GitHub username.
-  const {
-    repositories,
+    teams,
+    teamId,
+    selectedTeam,
+    selectWorkspace,
+    refresh,
     loading,
     error,
-  } = useGitHubRepositories(
-    usernameLoading || usernameError ? "" : githubUsername
+    activeRepositories,
+    repositories,
+    activeInstallations,
+    runs,
+    analyses,
+    alerts,
+    totalRuns,
+    successRate,
+    activeAlerts,
+    averageDurationMs,
+  } = useWorkspaceOverview();
+
+  const repositoryNames = useMemo(
+    () => new Map(repositories.map((repository) => [
+      repository.github_repo_id,
+      repository.full_name,
+    ])),
+    [repositories],
   );
 
-  // Store the latest recent activity request result.
-  const [activityResult, setActivityResult] =
-    useState<ActivityResult | null>(null);
+  const recentRuns = runs.slice(0, 5);
+  const recentFailures = runs.filter((run) =>
+    run.status === "completed" && run.conclusion === "failure"
+  ).slice(0, 5);
 
-  // Load the signed-in user's display name.
   useEffect(() => {
     let active = true;
-
     async function loadUser() {
-      const { data, error: userError } =
-        await supabase.auth.getUser();
-
-      // Stop if the request failed or there is no signed-in user.
-      if (userError || !data.user || !active) {
-        return;
-      }
-
-      // Prefer the full name, then use the email prefix.
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError || !data.user || !active) return;
       const fullName = data.user.user_metadata?.full_name;
       const emailName = data.user.email?.split("@")[0];
-
       setUserName(fullName || emailName || "Developer");
     }
-
     void loadUser();
-
-    // Prevent state updates after the component unmounts.
     return () => {
       active = false;
     };
   }, []);
 
-  // Load team-scoped platform counters; keep them unavailable until the migration is deployed.
-  useEffect(() => {
-    let active = true;
-    async function loadPlatformStats() {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) return;
-
-      const { data: teamRows, error: teamError } = await supabase.from("teams").select("id");
-      if (!active || teamError || !teamRows) return;
-      const teamIds = teamRows.map((team) => team.id);
-      if (teamIds.length === 0) {
-        setPlatformStats({ teams: "0", runs: "0", alerts: "0" });
-        return;
-      }
-
-      const [runResult, alertResult] = await Promise.all([
-        supabase.from("workflow_runs").select("github_run_id", { count: "exact", head: true }).in("team_id", teamIds),
-        supabase.from("alerts_sent").select("id", { count: "exact", head: true }).in("team_id", teamIds).in("status", ["pending", "processing", "sending", "failed", "delivery_unknown"]),
-      ]);
-      if (!active) return;
-      setPlatformStats({
-        teams: String(teamRows.length),
-        runs: runResult.error ? "—" : String(runResult.count ?? 0),
-        alerts: alertResult.error ? "—" : String(alertResult.count ?? 0),
-      });
-    }
-    void loadPlatformStats().catch(() => {
-      if (active) setPlatformStats({ teams: "—", runs: "—", alerts: "—" });
-    });
-    return () => { active = false; };
-  }, []);
-
-  // Get the first available public repository.
-  const firstRepository = repositories[0];
-
-  // Identify the current GitHub activity request.
-  const firstRepositoryFullName =
-    firstRepository?.full_name ?? "";
-
-  const activityRequestKey = JSON.stringify([
-    githubUsername,
-    firstRepositoryFullName,
-  ]);
-
-  // Only display results belonging to the current request.
-  const currentActivityResult =
-    activityResult?.requestKey === activityRequestKey
-      ? activityResult
-      : null;
-
-  // Derive recent commits and errors from the current result.
-  const recentCommits = currentActivityResult?.commits ?? [];
-  const activityError = currentActivityResult?.error ?? "";
-
-  // Combine profile and repository errors.
-  const repositoryError = usernameError || error;
-
-  // Show loading while the current activity request has no result.
-  const activityLoading =
-    !usernameLoading &&
-    !usernameError &&
-    Boolean(githubUsername) &&
-    !loading &&
-    !error &&
-    Boolean(firstRepositoryFullName) &&
-    !currentActivityResult;
-
-  // Load recent commits after the repository data is available.
-  useEffect(() => {
-    // Wait until the saved username and repositories have loaded.
-    if (usernameLoading || loading) return;
-
-    // Do not request commits without a valid username or repository data.
-    if (!githubUsername || usernameError || error) return;
-
-    // Show an empty state when no public repositories exist.
-    if (!firstRepositoryFullName) return;
-
-    // Read the owner and repository from the full repository name.
-    const [owner, repo] = firstRepositoryFullName.split("/");
-
-    if (!owner || !repo) return;
-
-    // Cancel the request if the username or repository changes.
-    const controller = new AbortController();
-
-    async function loadRecentActivity() {
-      try {
-        // Fetch commits from the first listed public repository.
-        const commits = await fetchRepositoryCommits(
-          owner,
-          repo,
-          controller.signal
-        );
-
-        // Update the page only if the request is still active.
-        if (!controller.signal.aborted) {
-          setActivityResult({
-            requestKey: activityRequestKey,
-            commits: commits.slice(0, 5),
-            error: "",
-          });
-        }
-      } catch (err) {
-        // Ignore errors from requests that were cancelled.
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setActivityResult({
-          requestKey: activityRequestKey,
-          commits: [],
-          error:
-            err instanceof Error
-              ? err.message
-              : "Unable to load GitHub activity.",
-        });
-      }
-    }
-
-    void loadRecentActivity();
-
-    // Cancel the request when its dependencies change.
-    return () => {
-      controller.abort();
-    };
-  }, [
-    githubUsername,
-    usernameLoading,
-    usernameError,
-    firstRepositoryFullName,
-    loading,
-    error,
-    activityRequestKey,
-  ]);
-
-  // Sign out using Supabase Authentication.
   async function handleLogout() {
     setLogoutError("");
-
     try {
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) throw signOutError;
@@ -243,92 +113,30 @@ export default function DashboardPage() {
     }
   }
 
-  // Prepare the dashboard statistics.
   const stats = [
-    {
-      label: "Public Repositories",
-      value: usernameLoading
-        ? "..."
-        : repositoryError || !githubUsername
-          ? "—"
-          : loading
-            ? "..."
-            : String(repositories.length),
-      icon: GitBranch,
-    },
-    {
-      label: "Pipeline Runs",
-      value: platformStats.runs,
-      icon: Workflow,
-    },
-    {
-      label: "Active Alerts",
-      value: platformStats.alerts,
-      icon: Activity,
-    },
-    {
-      label: "Connected Teams",
-      value: platformStats.teams,
-      icon: ShieldCheck,
-    },
+    { label: "Active repositories", value: loading ? "…" : error ? "—" : String(activeRepositories.length), icon: GitBranch },
+    { label: "Workflow runs", value: loading ? "…" : error ? "—" : String(totalRuns), icon: Workflow },
+    { label: "Success rate", value: loading ? "…" : error ? "—" : successRate === null ? "—" : successRate.toFixed(1) + "%", icon: Activity },
+    { label: "Active alerts", value: loading ? "…" : error ? "—" : String(activeAlerts), icon: Bell },
   ];
-
-  // Format a GitHub commit date for display.
-  function formatCommitDate(date: string | undefined) {
-    if (!date) {
-      return "Date unavailable";
-    }
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) {
-      return "Date unavailable";
-    }
-
-    return parsedDate.toLocaleString();
-  }
 
   return (
     <div className="dashboard-layout">
-      {/* Sidebar */}
       <aside className="dashboard-sidebar">
-        <h2 className="dashboard-brand">
-          DevOps Insight AI
-        </h2>
-
-        <nav className="dashboard-nav">
-          <Link
-            to="/dashboard"
-            className="dashboard-nav-item active"
-          >
-            <LayoutDashboard size={19} />
-            <span>Overview</span>
+        <h2 className="dashboard-brand">DevOps Insight AI</h2>
+        <nav className="dashboard-nav" aria-label="Main navigation">
+          <Link to="/dashboard" className="dashboard-nav-item active">
+            <LayoutDashboard size={19} /><span>Overview</span>
           </Link>
-
-          <Link
-            to="/repositories"
-            className="dashboard-nav-item"
-          >
-            <GitBranch size={19} />
-            <span>Repositories</span>
+          <Link to="/repositories" className="dashboard-nav-item">
+            <GitBranch size={19} /><span>Repositories</span>
           </Link>
-
-          <Link
-            to="/pipelines"
-            className="dashboard-nav-item"
-          >
-            <Workflow size={19} />
-            <span>Pipelines</span>
+          <Link to="/pipelines" className="dashboard-nav-item">
+            <Workflow size={19} /><span>Pipelines</span>
           </Link>
-
-          <Link
-            to="/activity"
-            className="dashboard-nav-item"
-          >
-            <Activity size={19} />
-            <span>Activity Audit</span>
+          <Link to="/activity" className="dashboard-nav-item">
+            <Activity size={19} /><span>Activity Audit</span>
           </Link>
-
           <Link to="/teams" className="dashboard-nav-item">
             <Users size={19} /><span>Teams</span>
           </Link>
@@ -338,243 +146,250 @@ export default function DashboardPage() {
           <Link to="/workflow-runs" className="dashboard-nav-item">
             <Workflow size={19} /><span>Workflow Runs</span>
           </Link>
-          <Link to="/team-chat" className="dashboard-nav-item"><MessageCircle size={19} /><span>Team Chat</span></Link>
+          <Link to="/team-chat" className="dashboard-nav-item">
+            <MessageCircle size={19} /><span>Team Chat</span>
+          </Link>
           <Link to="/settings/alerts" className="dashboard-nav-item">
             <Bell size={19} /><span>Alerts</span>
           </Link>
-          <Link
-            to="/settings/account"
-            className="dashboard-nav-item"
-          >
-            <Settings size={19} />
-            <span>Account settings</span>
+          <Link to="/settings/account" className="dashboard-nav-item">
+            <Settings size={19} /><span>Account settings</span>
           </Link>
         </nav>
-
-        <button
-          type="button"
-          className="dashboard-logout"
-          onClick={handleLogout}
-        >
-          <LogOut size={19} />
-          Sign out
+        <button type="button" className="dashboard-logout" onClick={handleLogout}>
+          <LogOut size={19} />Sign out
         </button>
-
-        {logoutError && (
-          <p role="alert" className="signup-error">
-            {logoutError}
-          </p>
-        )}
+        {logoutError && <p role="alert" className="signup-error">{logoutError}</p>}
       </aside>
 
-      {/* Main dashboard */}
       <main className="dashboard-main">
         <header className="dashboard-header">
-          <p className="dashboard-eyebrow">
-            Workspace overview
-          </p>
-
-          <h1 className="dashboard-title">
-            Welcome back, {userName}!
-          </h1>
-
-          <p className="dashboard-description">
-            Your DevOps monitoring workspace.
-          </p>
+          <div className="dashboard-header-row">
+            <div>
+              <p className="dashboard-eyebrow">WORKSPACE OVERVIEW</p>
+              <h1 className="dashboard-title">Welcome back, {userName}!</h1>
+              <p className="dashboard-description">
+                Real GitHub App activity, workflow health and diagnostics for your selected workspace.
+              </p>
+            </div>
+            <div className="dashboard-workspace-controls">
+              <label htmlFor="dashboard-workspace">Workspace</label>
+              <select
+                id="dashboard-workspace"
+                value={teamId}
+                onChange={(event) => selectWorkspace(event.target.value)}
+                disabled={loading || teams.length === 0}
+              >
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>{team.name}</option>
+                ))}
+              </select>
+              <button type="button" onClick={refresh} disabled={loading} aria-label="Refresh workspace dashboard">
+                <RefreshCw size={17} className={loading ? "activity-spinning" : ""} />
+              </button>
+            </div>
+          </div>
+          {selectedTeam && (
+            <p className="dashboard-description">
+              Your role: <strong>{selectedTeam.role}</strong>
+            </p>
+          )}
         </header>
 
-        {/* Statistics cards */}
-        <section className="dashboard-stats">
-          {stats.map((stat) => {
-            const Icon = stat.icon;
+        {error && <p className="dashboard-error" role="alert">{error}</p>}
 
-            return (
-              <article
-                className="dashboard-stat-card"
-                key={stat.label}
-              >
-                <div className="dashboard-stat-icon">
-                  <Icon size={22} />
-                </div>
-
-                <p className="dashboard-stat-label">
-                  {stat.label}
-                </p>
-
-                <p className="dashboard-stat-value">
-                  {stat.value}
-                </p>
-              </article>
-            );
-          })}
-        </section>
-
-        {platformStats.teams === "0" && (
-          <section className="dashboard-panel" aria-labelledby="workspace-onboarding-title">
-            <div className="dashboard-empty-icon">
-              <Users size={26} />
-            </div>
-            <h2 id="workspace-onboarding-title" className="dashboard-panel-title">
-              Set up your monitoring workspace
-            </h2>
+        {!loading && !error && teams.length === 0 && (
+          <section className="dashboard-panel">
+            <div className="dashboard-empty-icon"><Users size={26} /></div>
+            <h2 className="dashboard-panel-title">Create your first workspace</h2>
             <p className="dashboard-panel-text">
-              Create a workspace first, then connect the GitHub App and sync the repositories you want to monitor.
-              Workflow failures and their diagnostics will appear after GitHub sends workflow events to the app.
+              Workspace repositories, workflow history and diagnostics will appear here after you create a workspace and connect GitHub.
             </p>
-            <Link to="/teams" className="dashboard-github-link">
-              Create workspace <ArrowRight size={17} />
-            </Link>
+            <Link to="/teams" className="dashboard-github-link">Create workspace</Link>
           </section>
         )}
 
-        {/* GitHub repositories overview */}
-        <section className="dashboard-panel">
-          <div className="dashboard-empty-icon">
-            <GitBranch size={26} />
-          </div>
+        {teams.length > 0 && (
+          <>
+            <section className="dashboard-stats" aria-label="Workspace metrics">
+              {stats.map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <article className="dashboard-stat-card" key={stat.label}>
+                    <div className="dashboard-stat-icon"><Icon size={22} /></div>
+                    <p className="dashboard-stat-label">{stat.label}</p>
+                    <p className="dashboard-stat-value">{stat.value}</p>
+                  </article>
+                );
+              })}
+            </section>
 
-          <h2 className="dashboard-panel-title">
-            GitHub Repositories
-          </h2>
-
-          {usernameLoading ? (
-            <p className="dashboard-panel-text">
-              Loading your saved GitHub username...
-            </p>
-          ) : usernameError ? (
-            <p className="dashboard-panel-text" role="alert">
-              {usernameError}
-            </p>
-          ) : !githubUsername ? (
-            <p className="dashboard-panel-text">
-              Open Repositories and enter a public GitHub username
-              to connect it to your profile.
-            </p>
-          ) : loading ? (
-            <p className="dashboard-panel-text">
-              Loading repository data for @{githubUsername}...
-            </p>
-          ) : error ? (
-            <p className="dashboard-panel-text" role="alert">
-              {error}
-            </p>
-          ) : (
-            <>
-              <p className="dashboard-panel-text">
-                Viewing public repositories for{" "}
-                <strong>@{githubUsername}</strong>.
-              </p>
-
-              <p className="dashboard-panel-text">
-                {repositories.length} public repositories loaded
-                from GitHub.
-              </p>
-            </>
-          )}
-
-          <Link
-            to="/repositories"
-            className="dashboard-github-link"
-          >
-            {githubUsername
-              ? "View repositories"
-              : "Explore GitHub"}
-            <ArrowRight size={17} />
-          </Link>
-        </section>
-
-        {/* Recent GitHub commit activity */}
-        <section className="dashboard-panel">
-          <div className="dashboard-activity-heading">
-            <div>
-              <h2 className="dashboard-panel-title">
-                Recent activity
-              </h2>
-
-              <p className="dashboard-panel-text">
-                Latest commits from your first listed public repository.
-              </p>
-            </div>
-
-            <RefreshCw
-              size={18}
-              className={
-                activityLoading ? "activity-spinning" : ""
-              }
-            />
-          </div>
-
-          {usernameLoading ? (
-            <p className="dashboard-panel-text">
-              Loading your GitHub profile...
-            </p>
-          ) : usernameError ? (
-            <p className="dashboard-panel-text" role="alert">
-              {usernameError}
-            </p>
-          ) : !githubUsername ? (
-            <p className="dashboard-panel-text">
-              Open Repositories and enter a GitHub username to view activity.
-            </p>
-          ) : loading || activityLoading ? (
-            <p className="dashboard-panel-text">
-              Loading recent GitHub commits...
-            </p>
-          ) : error ? (
-            <p className="dashboard-panel-text" role="alert">
-              {error}
-            </p>
-          ) : activityError ? (
-            <p className="dashboard-panel-text" role="alert">
-              {activityError}
-            </p>
-          ) : repositories.length === 0 ? (
-            <p className="dashboard-panel-text">
-              No public repositories were found for this username.
-            </p>
-          ) : recentCommits.length === 0 ? (
-            <p className="dashboard-panel-text">
-              No commits were found in the selected repository.
-            </p>
-          ) : (
-            <div className="dashboard-activity-list">
-              {recentCommits.map((commit) => (
-                <article
-                  className="dashboard-activity-item"
-                  key={commit.sha}
-                >
-                  <div className="dashboard-activity-icon">
-                    <GitBranch size={18} />
+            <section className="dashboard-panel">
+              <div className="dashboard-empty-icon"><GitBranch size={26} /></div>
+              <h2 className="dashboard-panel-title">Connected GitHub repositories</h2>
+              {loading ? (
+                <p className="dashboard-panel-text" role="status">Loading workspace repositories…</p>
+              ) : activeInstallations.length === 0 ? (
+                <>
+                  <p className="dashboard-panel-text">
+                    No GitHub App installation is connected to this workspace. Public GitHub username lookups are not counted as connected repositories.
+                  </p>
+                  <Link to="/integrations" className="dashboard-github-link">Connect GitHub App</Link>
+                </>
+              ) : (
+                <>
+                  <p className="dashboard-panel-text">
+                    {activeRepositories.length} active repositories across {activeInstallations.length} active GitHub installation{activeInstallations.length === 1 ? "" : "s"}.
+                    {repositories.length > activeRepositories.length ? " Inactive or archived repository records are excluded from this count." : ""}
+                  </p>
+                  <div className="dashboard-activity-list">
+                    {activeRepositories.slice(0, 5).map((repository) => (
+                      <article className="dashboard-activity-item" key={repository.github_repo_id}>
+                        <div className="dashboard-activity-icon"><GitBranch size={18} /></div>
+                        <div className="dashboard-activity-content">
+                          <p className="dashboard-activity-message">{repository.full_name}</p>
+                          <p className="dashboard-activity-meta">
+                            {repository.is_private ? "Private" : "Public"} · {repository.default_branch ?? "Default branch unavailable"}
+                          </p>
+                        </div>
+                      </article>
+                    ))}
                   </div>
+                  <Link to="/repositories" className="dashboard-github-link">View connected repositories</Link>
+                </>
+              )}
+            </section>
 
-                  <div className="dashboard-activity-content">
-                    <p className="dashboard-activity-message">
-                      {commit.commit.message.split("\n")[0]}
-                    </p>
+            <section className="dashboard-panel">
+              <div className="dashboard-activity-heading">
+                <div>
+                  <h2 className="dashboard-panel-title">Recent workflow activity</h2>
+                  <p className="dashboard-panel-text">Latest persisted GitHub Actions runs for this workspace.</p>
+                </div>
+                <Workflow size={20} />
+              </div>
+              {loading ? (
+                <p className="dashboard-panel-text" role="status">Loading workflow activity…</p>
+              ) : recentRuns.length === 0 ? (
+                <p className="dashboard-panel-text">
+                  No workflow runs have been received yet. Verify the GitHub App installation and webhook configuration.
+                </p>
+              ) : (
+                <div className="dashboard-activity-list">
+                  {recentRuns.map((run) => (
+                    <article className="dashboard-activity-item" key={run.github_run_id}>
+                      <div className="dashboard-activity-icon"><Workflow size={18} /></div>
+                      <div className="dashboard-activity-content">
+                        <p className="dashboard-activity-message">{run.workflow_name} · {repositoryNames.get(run.github_repo_id) ?? "Repository " + run.github_repo_id}</p>
+                        <p className="dashboard-activity-meta">
+                          #{run.run_number} · {run.head_branch ?? "Unknown branch"} · {formatDate(run.completed_at ?? run.run_started_at)}
+                        </p>
+                        <span className={"dashboard-run-status " + statusClass(run.status, run.conclusion)}>
+                          {statusLabel(run.status, run.conclusion)}
+                        </span>
+                        {run.html_url && (
+                          <a className="dashboard-commit-link" href={run.html_url} target="_blank" rel="noreferrer">
+                            Open workflow run
+                          </a>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <Link to="/workflow-runs" className="dashboard-github-link">View all workflow runs</Link>
+            </section>
 
-                    <p className="dashboard-activity-meta">
-                      {commit.commit.author?.name ||
-                        commit.author?.login ||
-                        "Unknown author"}
-                      {" · "}
-                      {formatCommitDate(commit.commit.author?.date)}
-                    </p>
+            <section className="dashboard-panel">
+              <div className="dashboard-activity-heading">
+                <div>
+                  <h2 className="dashboard-panel-title">Recent failures</h2>
+                  <p className="dashboard-panel-text">Only completed failures persisted by the GitHub webhook pipeline.</p>
+                </div>
+                <Activity size={20} />
+              </div>
+              {loading ? (
+                <p className="dashboard-panel-text" role="status">Loading failures…</p>
+              ) : recentFailures.length === 0 ? (
+                <p className="dashboard-panel-text">No failed workflow runs are recorded in the latest 100 runs.</p>
+              ) : (
+                <div className="dashboard-activity-list">
+                  {recentFailures.map((run) => (
+                    <article className="dashboard-activity-item" key={run.github_run_id}>
+                      <div className="dashboard-activity-icon"><Activity size={18} /></div>
+                      <div className="dashboard-activity-content">
+                        <p className="dashboard-activity-message">{run.workflow_name}</p>
+                        <p className="dashboard-activity-meta">
+                          {repositoryNames.get(run.github_repo_id) ?? "Repository " + run.github_repo_id} · {run.head_branch ?? "Unknown branch"} · {formatDate(run.completed_at)}
+                        </p>
+                        <Link className="dashboard-commit-link" to="/workflow-runs">Review failure and diagnostics</Link>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
 
-                    <a
-                      className="dashboard-commit-link"
-                      href={commit.html_url}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View commit on GitHub
-                      <ArrowRight size={14} />
-                    </a>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+            <section className="dashboard-panel">
+              <div className="dashboard-activity-heading">
+                <div>
+                  <h2 className="dashboard-panel-title">Latest diagnoses</h2>
+                  <p className="dashboard-panel-text">Stored analysis results linked to actual workflow runs.</p>
+                </div>
+                <ShieldCheck size={20} />
+              </div>
+              {loading ? (
+                <p className="dashboard-panel-text" role="status">Loading diagnoses…</p>
+              ) : analyses.length === 0 ? (
+                <p className="dashboard-panel-text">No failure diagnoses have been recorded for this workspace.</p>
+              ) : (
+                <div className="dashboard-activity-list">
+                  {analyses.map((analysis) => (
+                    <article className="dashboard-activity-item" key={analysis.id}>
+                      <div className="dashboard-activity-icon"><ShieldCheck size={18} /></div>
+                      <div className="dashboard-activity-content">
+                        <p className="dashboard-activity-message">{analysis.category ?? "Failure analysis"} · Run #{analysis.github_run_id}</p>
+                        <p className="dashboard-activity-meta">{analysis.confidence ?? "Unknown"} confidence · {formatDate(analysis.created_at)}</p>
+                        <p className="dashboard-panel-text">{analysis.cause ?? "No root-cause summary was stored."}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <Link to="/workflow-runs" className="dashboard-github-link">Open diagnostics</Link>
+            </section>
+
+            <section className="dashboard-panel">
+              <div className="dashboard-activity-heading">
+                <div>
+                  <h2 className="dashboard-panel-title">Notification status</h2>
+                  <p className="dashboard-panel-text">
+                    {activeAlerts} queued, processing, failed or uncertain deliveries. Average run duration across the latest 100 runs: {formatDuration(averageDurationMs)}.
+                  </p>
+                </div>
+                <Bell size={20} />
+              </div>
+              {loading ? (
+                <p className="dashboard-panel-text" role="status">Loading notification status…</p>
+              ) : alerts.length === 0 ? (
+                <p className="dashboard-panel-text">No alert delivery records are available for this workspace.</p>
+              ) : (
+                <div className="dashboard-activity-list">
+                  {alerts.slice(0, 5).map((alert) => (
+                    <article className="dashboard-activity-item" key={alert.id}>
+                      <div className="dashboard-activity-icon"><Bell size={18} /></div>
+                      <div className="dashboard-activity-content">
+                        <p className="dashboard-activity-message">{alert.kind} alert · Run #{alert.github_run_id}</p>
+                        <p className="dashboard-activity-meta">{alert.status.replaceAll("_", " ")} · {formatDate(alert.created_at)}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <Link to="/settings/alerts" className="dashboard-github-link">Manage alerts</Link>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );
