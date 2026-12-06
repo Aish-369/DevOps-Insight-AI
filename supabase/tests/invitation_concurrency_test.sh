@@ -4,6 +4,19 @@ set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL must point to the disposable CI PostgreSQL service}"
 WORK_DIR="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 mkdir -p "$WORK_DIR"
+COORDINATOR_PID=""
+COORDINATOR_KEY=""
+COORDINATOR_LOG=""
+
+cleanup() {
+  if [[ -n "${COORDINATOR_PID:-}" ]]; then
+    printf 'SELECT pg_advisory_unlock(%s);\n' "$COORDINATOR_KEY" >&9 2>/dev/null || true
+    exec 9>&- 2>/dev/null || true
+    kill "$COORDINATOR_PID" 2>/dev/null || true
+    wait "$COORDINATOR_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
 
 wait_for_sql_true() {
   local query="$1"
