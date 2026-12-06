@@ -61,6 +61,9 @@ BEGIN
   IF v_user_id IS NULL THEN
     IF current_setting('request.jwt.claim.role', true) = 'service_role'
        OR session_user IN ('postgres', 'supabase_admin') THEN
+      IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+      END IF;
       RETURN NEW;
     END IF;
     RAISE EXCEPTION USING
