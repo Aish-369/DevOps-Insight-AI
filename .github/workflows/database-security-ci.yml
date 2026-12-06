@@ -164,3 +164,12 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_security_test.sql
+
+      - name: Verify the private RPC forward migration is safely re-applicable
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: |
+          set -euo pipefail
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_privilege_audit_hardening.sql' -print -quit)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
