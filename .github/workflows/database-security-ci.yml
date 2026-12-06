@@ -94,14 +94,20 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205120000_team_chat_collaboration_features.sql
-      - name: Apply reviewed FK index proposal (CI-only)
+      - name: Apply CLI-generated hardening migration (or pre-generation proposal fallback)
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_chat_fk_indexes.sql
-      - name: Apply atomic invitation lifecycle RPC proposal (CI-only)
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_invitation_atomic_lifecycle.sql
+        run: |
+          set -euo pipefail
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_team_invitation_and_fk_index_hardening.sql' -print -quit)"
+          if [ -n "$migration_file" ]; then
+            echo "Applying genuine Supabase CLI-generated migration: $migration_file"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+          else
+            echo "CLI migration not generated yet; validating the reviewed SQL proposals in the disposable database."
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_chat_fk_indexes.sql
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_invitation_atomic_lifecycle.sql
+          fi
       - name: Verify FK index definitions and workspace permission isolation
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
