@@ -11,7 +11,8 @@ CREATE POLICY team_chat_realtime_select_members
   FOR SELECT
   TO authenticated
   USING (
-    extension IN ('broadcast', 'presence')
+    topic = realtime.topic()
+    AND extension IN ('broadcast', 'presence')
     AND EXISTS (
       SELECT 1
       FROM public.team_members AS membership
@@ -28,7 +29,8 @@ CREATE POLICY team_chat_realtime_insert_members
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    extension IN ('broadcast', 'presence')
+    topic = realtime.topic()
+    AND extension IN ('broadcast', 'presence')
     AND EXISTS (
       SELECT 1
       FROM public.team_members AS membership
