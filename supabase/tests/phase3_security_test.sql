@@ -606,10 +606,18 @@ BEGIN
 END
 $post_migration_hardening$;
 
--- The cross-workspace replay assertion must use a real owner in the target workspace.
+-- Use a dedicated third workspace because the earlier owner-delete test removes Team Two.
+INSERT INTO public.teams(id, name, owner_id)
+VALUES (
+  '10000000-0000-0000-0000-000000000003',
+  'Team Three',
+  '00000000-0000-0000-0000-000000000002'
+)
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO public.team_members(team_id, user_id, role)
 VALUES (
-  '10000000-0000-0000-0000-000000000002',
+  '10000000-0000-0000-0000-000000000003',
   '00000000-0000-0000-0000-000000000002',
   'owner'
 )
@@ -701,7 +709,7 @@ BEGIN
 
   workspace_claim := public.claim_webhook_replay(
     '00000000-0000-4000-8000-000000000101',
-    '10000000-0000-0000-0000-000000000002',
+    '10000000-0000-0000-0000-000000000003',
     '00000000-0000-0000-0000-000000000002',
     '00000000-0000-4000-8000-000000000204'
   );
