@@ -606,4 +606,159 @@ BEGIN
 END
 $post_migration_hardening$;
 
+-- Controlled webhook replay is owner/admin-only, bounded, idempotent and audited.
+INSERT INTO public.webhook_events(
+  delivery_id, event_type, installation_id, payload_sha256,
+  status, attempts, last_error, received_at, dead
+) VALUES
+  ('00000000-0000-4000-8000-000000000101', 'workflow_run', 9001, repeat('a', 64),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000102', 'workflow_run', 9001, repeat('b', 64),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '4 days', false),
+  ('00000000-0000-4000-8000-000000000103', 'workflow_run', 9001, repeat('c', 64),
+   'failed', 8, 'DATABASE_WRITE_FAILED', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000104', 'workflow_run', 9001, repeat('d', 64),
+   'unmatched', 1, 'INVALID_SIGNATURE', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000105', 'workflow_run', 9001, repeat('e', 64),
+   'failed', 1, 'DATABASE_WRITE_FAILED', now() - interval '1 day', true);
+
+DO $webhook_replay_rpc$
+DECLARE
+  first_claim jsonb;
+  same_key_claim jsonb;
+  concurrent_claim jsonb;
+  reused_key_claim jsonb;
+  member_claim jsonb;
+  workspace_claim jsonb;
+  expired_claim jsonb;
+  max_attempts_claim jsonb;
+  permanent_claim jsonb;
+  dead_claim jsonb;
+  request_id uuid;
+BEGIN
+  first_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF first_claim->>'ok' <> 'true' OR first_claim->>'idempotent' <> 'false'
+     OR first_claim->>'attempt_number' <> '2' THEN
+    RAISE EXCEPTION 'Owner could not claim the next bounded webhook replay attempt: %', first_claim;
+  END IF;
+  request_id := (first_claim->>'request_id')::uuid;
+
+  same_key_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF same_key_claim->>'ok' <> 'true'
+     OR same_key_claim->>'idempotent' <> 'true'
+     OR (same_key_claim->>'request_id')::uuid <> request_id THEN
+    RAISE EXCEPTION 'A repeated idempotency key did not return the original replay request';
+  END IF;
+
+  concurrent_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000202'
+  );
+  IF concurrent_claim->>'code' <> 'REPLAY_ALREADY_REQUESTED' THEN
+    RAISE EXCEPTION 'A second replay request bypassed the active-request cooldown';
+  END IF;
+
+  reused_key_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000102',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF reused_key_claim->>'code' <> 'IDEMPOTENCY_KEY_REUSED' THEN
+    RAISE EXCEPTION 'An idempotency key was reusable across different deliveries';
+  END IF;
+
+  member_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-4000-8000-000000000203'
+  );
+  IF member_claim->>'code' <> 'FORBIDDEN' THEN
+    RAISE EXCEPTION 'A normal workspace member could claim a webhook replay';
+  END IF;
+
+  workspace_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-4000-8000-000000000204'
+  );
+  IF workspace_claim->>'code' <> 'WORKSPACE_MISMATCH' THEN
+    RAISE EXCEPTION 'A different workspace could replay another installation delivery';
+  END IF;
+
+  expired_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000102',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000205'
+  );
+  IF expired_claim->>'code' <> 'DELIVERY_EXPIRED' THEN
+    RAISE EXCEPTION 'A delivery outside GitHub redelivery window was not rejected';
+  END IF;
+
+  max_attempts_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000103',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000206'
+  );
+  IF max_attempts_claim->>'code' <> 'MAX_ATTEMPTS_REACHED' THEN
+    RAISE EXCEPTION 'Webhook replay exceeded the configured attempt limit';
+  END IF;
+
+  permanent_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000104',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000207'
+  );
+  IF permanent_claim->>'code' <> 'DELIVERY_NOT_RETRYABLE' THEN
+    RAISE EXCEPTION 'A permanent unmatched delivery was incorrectly made replayable';
+  END IF;
+
+  dead_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000105',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000208'
+  );
+  IF dead_claim->>'code' <> 'DELIVERY_DEAD_LETTERED' THEN
+    RAISE EXCEPTION 'A dead-lettered delivery was incorrectly made replayable';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.team_audit_events
+    WHERE team_id = '10000000-0000-0000-0000-000000000001'
+      AND actor_user_id = '00000000-0000-0000-0000-000000000001'
+      AND event_type = 'webhook.delivery.replay_requested'
+      AND details->>'delivery_id' = '00000000-0000-4000-8000-000000000101'
+  ) THEN
+    RAISE EXCEPTION 'Webhook replay request was not recorded in the team audit log';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.webhook_replay_requests', 'SELECT')
+     OR has_table_privilege('anon', 'public.webhook_replay_requests', 'SELECT')
+     OR has_function_privilege('authenticated', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Webhook replay storage or claim RPC permissions are incorrect';
+  END IF;
+END
+$webhook_replay_rpc$;
+
 ROLLBACK;
