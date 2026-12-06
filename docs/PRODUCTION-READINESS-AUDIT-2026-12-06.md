@@ -175,6 +175,10 @@ Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, s
 
 Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. The backend remains secure, but members receive avoidable authorization errors. PR #46 adds role-aware action visibility and a tested permission helper; frontend, Edge and database CI passed on the current PR head. Its Vercel preview is blocked by the provider build-rate limit. The fix is not merged.
 
+### AUD-22 — MEDIUM: direct chat writes bypass Edge Function rate limiting
+
+The frontend writes `team_messages` and `incident_messages` directly through Supabase PostgREST. RLS verifies authenticated workspace membership, sender identity and incident/workflow association, and database constraints bound message size. However, these direct inserts do not pass through the Edge Function per-user rate limiter, and no database-side per-user message-rate trigger exists on main. A workspace member can therefore flood chat messages (and related reactions/read receipts) within the allowed RLS scope. This is an abuse/availability risk, not cross-workspace access. A future fix should route writes through a rate-limited server endpoint or add a transaction-safe database write budget.
+
 ### AUD-20 — MEDIUM: GitHub primary API rate-limit reset is not honored
 
 Main `fetchWithRetry` respects `Retry-After` for secondary limits but does not use `X-RateLimit-Reset` when GitHub returns `403` with `X-RateLimit-Remaining: 0`. It can spend its short retry budget before the primary reset window and then map the response to a generic `502`, without telling the caller when to retry. PR #48 adds reset-window parsing, an actionable `503 GITHUB_RATE_LIMITED` response and tests for primary/secondary limits. PR #48 is draft and CI is pending; the fix is not merged.
