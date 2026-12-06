@@ -95,7 +95,11 @@ Deno.serve(async (request: Request) => {
     if (!result?.ok || !result.invitation_id || !result.expires_at) {
       const code = result?.code ?? "INVITATION_CREATE_FAILED";
       if (code === "RATE_LIMIT_EXCEEDED") {
-        throw new HttpError(429, code, "Too many requests. Please wait one minute and try again.");
+        throw new HttpError(
+          429,
+          code,
+          "Too many requests. Please wait one minute and try again.",
+        );
       }
       if (code === "TEAM_ACCESS_DENIED" || code === "ROLE_ESCALATION_DENIED") {
         throw new HttpError(
