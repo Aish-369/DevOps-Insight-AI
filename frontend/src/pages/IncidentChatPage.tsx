@@ -121,7 +121,7 @@ export default function IncidentChatPage() {
         setRepositoryName(repositoryRow?.full_name ?? "Repository " + runRow.github_repo_id);
 
         channel = supabase
-          .channel("incident-chat-" + teamId + "-" + runId)
+          .channel("incident-chat-" + teamId + "-" + runId, { config: { private: true } })
           .on(
             "postgres_changes",
             {
