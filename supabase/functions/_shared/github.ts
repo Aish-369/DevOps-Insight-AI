@@ -293,7 +293,9 @@ export async function findGithubAppWebhookDeliveryId(
 
     const deliveries = pageData as GithubAppWebhookDelivery[];
     for (const delivery of deliveries) {
-      if (delivery.guid === deliveryGuid) matches.push(delivery);
+      if (delivery.guid.toLowerCase() === deliveryGuid.toLowerCase()) {
+        matches.push(delivery);
+      }
     }
 
     const oldestDelivery = deliveries[deliveries.length - 1];
