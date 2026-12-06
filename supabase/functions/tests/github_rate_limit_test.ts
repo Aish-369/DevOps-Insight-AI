@@ -85,7 +85,7 @@ Deno.test("GitHub rate-limit errors expose Retry-After to API clients", async ()
   assertEquals(response.headers.get("retry-after"), "60");
   assertEquals(
     response.headers.get("access-control-expose-headers"),
-    "retry-after",
+    "x-request-id, retry-after",
   );
   assertEquals((await response.json()).retry_after_seconds, 60);
 });
