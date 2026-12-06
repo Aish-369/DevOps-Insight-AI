@@ -111,7 +111,8 @@ BEGIN
   SELECT role INTO v_inviter_role
   FROM public.team_members
   WHERE team_id = v_invitation.team_id
-    AND user_id = v_invitation.invited_by;
+    AND user_id = v_invitation.invited_by
+  FOR UPDATE;
   IF NOT FOUND OR v_inviter_role NOT IN ('owner', 'admin')
      OR (v_invitation.role = 'admin' AND v_inviter_role <> 'owner') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INVITATION_ROLE_INVALID');
@@ -174,7 +175,8 @@ BEGIN
 
   SELECT role INTO v_actor_role
   FROM public.team_members
-  WHERE team_id = p_team_id AND user_id = v_user_id;
+  WHERE team_id = p_team_id AND user_id = v_user_id
+  FOR UPDATE;
   IF NOT FOUND OR v_actor_role NOT IN ('owner', 'admin') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'TEAM_ACCESS_DENIED');
   END IF;
@@ -225,7 +227,7 @@ BEGIN
   IF p_team_id IS NULL OR p_email IS NULL
      OR length(trim(p_email)) > 254
      OR trim(p_email) !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'
-     OR p_role NOT IN ('admin', 'member')
+     OR p_role IS NULL OR p_role NOT IN ('admin', 'member')
      OR p_token_hash IS NULL OR p_token_hash !~ '^[0-9a-f]{64}$' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_INVITATION');
   END IF;
