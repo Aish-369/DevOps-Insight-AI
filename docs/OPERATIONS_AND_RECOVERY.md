@@ -113,12 +113,14 @@ At that snapshot, `webhook_events` contained 10,123 `failed` rows and 598 `unmat
 
 Recovery order:
 
-1. Have an authenticated workspace owner/admin start the GitHub App installation from the application's Integrations page.
-2. Complete the application's authorization callback and verify that the installation maps to the intended workspace.
-3. Verify that repository synchronization completes and repository ownership is correct.
-4. Only after the mapping is confirmed, use the reviewed controlled-replay implementation when it is merged and deployed.
-5. Replay a small, selected delivery first. Confirm webhook deduplication and workflow-run ingestion before increasing volume.
-6. Respect GitHub API `Retry-After` and rate-limit responses. Do not run a bulk replay of the historical backlog without a separately reviewed recovery plan.
+1. Sign in on the canonical production origin `https://dev-ops-insight-ai.vercel.app` as a workspace owner/admin, select the intended workspace, and start the GitHub App installation from Integrations.
+2. Verify the GitHub App's Setup URL is `https://dev-ops-insight-ai.vercel.app/integrations/github/callback`; this external GitHub App setting was not independently verified during the audit.
+3. Complete the GitHub installation and return to the callback page. The one-time state expires after ten minutes. If the callback page asks you to sign in, click **Sign in and continue** so it resumes the exact callback URL.
+4. Verify that the installation maps to the intended workspace.
+5. Verify that repository synchronization completes and repository ownership is correct.
+6. Only after the mapping is confirmed, use the reviewed controlled-replay implementation when it is merged and deployed.
+7. Replay a small, selected delivery first. Confirm webhook deduplication and workflow-run ingestion before increasing volume.
+8. Respect GitHub API `Retry-After` and rate-limit responses. Do not run a bulk replay of the historical backlog without a separately reviewed recovery plan.
 
 The production database does not contain `public.webhook_replay_requests`, and the `replay-github-webhook-delivery` Edge Function is not deployed. PR #44 contains the controlled replay migration/function, but it is not live.
 
