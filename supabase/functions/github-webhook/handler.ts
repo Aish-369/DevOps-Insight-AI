@@ -70,11 +70,14 @@ export async function updateWebhookEvent(
   values: Record<string, unknown>,
   errorCode: string,
 ): Promise<void> {
-  const { error } = await admin
+  const { data, error } = await admin
     .from("webhook_events")
     .update(values)
-    .eq("delivery_id", deliveryId);
-  if (error) {
+    .eq("delivery_id", deliveryId)
+    .select("delivery_id")
+    .maybeSingle();
+  // A zero-row update is not a persisted state transition.
+  if (error || !data) {
     throw new HttpError(
       500,
       errorCode,
@@ -753,7 +756,7 @@ export async function handleGithubWebhook(
   if (deliveryError?.code === "23505") {
     const { data: existingDelivery, error: lookupError } = await admin
       .from("webhook_events")
-      .select("status,attempts,processing_started_at,dead")
+      .select("status,attempts,processing_started_at,dead,last_error")
       .eq("delivery_id", deliveryId)
       .maybeSingle();
     if (lookupError || !existingDelivery) {
