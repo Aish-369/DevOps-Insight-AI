@@ -46,11 +46,11 @@ Read-only grouped counts from `public.webhook_events`:
 
 | Status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 7,125 |
+| failed | `INSTALLATION_NOT_MAPPED` | 7,776 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 7,724 (snapshot observed at 2026-12-06 13:32:15 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 8,375 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Realtime authorization
 
@@ -80,15 +80,15 @@ Read-only `get_edge_function` source retrieval was compared with the checked-in 
 
 ### Webhook event breakdown
 
-At the 2026-12-06 13:03:20 UTC snapshot, failed/unmatched events were:
-- `workflow_run`: 2,379 failed + 253 unmatched
-- `workflow_job`: 2,237 failed + 252 unmatched
-- `push`: 271 failed + 54 unmatched
-- `pull_request`: 246 failed + 37 unmatched
+At the 2026-12-06 13:43:20 UTC snapshot, failed/unmatched events were:
+- `workflow_run`: 3,560 failed + 253 unmatched
+- `workflow_job`: 3,371 failed + 252 unmatched
+- `push`: 424 failed + 54 unmatched
+- `pull_request`: 421 failed + 37 unmatched
 - `installation_repositories`: 2 unmatched
 - `installation`: 1 processed
 
-All 7,724 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 13:32 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
+All 8,375 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 13:42 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates. PR #39 changes only `INSTALLATION_NOT_MAPPED` unmatched deliveries to retryable and adds an explicit owner/admin replay endpoint; it is not deployed. GitHub does not automatically retry failed webhook deliveries, so an operator must request redelivery after installation ownership is repaired. No production replay was triggered.
 
 ## 2. Findings
 
@@ -105,7 +105,7 @@ A preflight SELECT followed by an upsert is not atomic. Concurrent requests from
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 7,723 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 8,374 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 adds retry classification and an owner/admin-only, single-delivery replay API with idempotency, audit logging, a three-day age limit, an eight-attempt cap and a two-minute active-request cooldown. It remains unmerged and cannot run until a valid installation mapping exists. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
@@ -173,7 +173,7 @@ Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, s
 
 ### AUD-17 — LOW: GitHub integration actions were shown to members despite server-side denial
 
-Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. The backend remains secure, but members receive avoidable authorization errors. PR #46 adds role-aware action visibility and a tested permission helper; frontend, Edge and database CI passed on the current PR head. Its Vercel preview is blocked by the provider build-rate limit. The fix is not merged.
+Main `IntegrationsPage.tsx` did not load the current user's workspace role and displayed Connect/Sync actions to members, while the Edge Functions correctly require owner/admin. PR #46 adds role-aware action visibility, a workspace-scoped Dashboard/Pipelines/Repositories source of truth, bounded pagination, a separate public GitHub Explorer route, and stale-data clearing on workspace switches. Both lockfiles use patched `minimatch@11.0.10`; frontend CI enforces low-severity audit findings and reports zero vulnerabilities. Frontend, Deno and PostgreSQL security CI passed 3/3. Vercel preview is provider-rate-limited; the fix is not merged.
 
 ### AUD-22 — MEDIUM: direct chat writes bypass Edge Function rate limiting
 
