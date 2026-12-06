@@ -33,7 +33,8 @@ function memberManagementError(code: string): HttpError {
       "You cannot change or remove your own membership here.",
     TEAM_MEMBER_NOT_FOUND: "The team member was not found.",
     INVALID_MEMBER: "A valid team, member and action are required.",
-    RATE_LIMIT_EXCEEDED: "Too many requests. Please wait one minute and try again.",
+    RATE_LIMIT_EXCEEDED:
+      "Too many requests. Please wait one minute and try again.",
   };
   const status = code === "RATE_LIMIT_EXCEEDED"
     ? 429
