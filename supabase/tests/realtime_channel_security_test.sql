@@ -90,4 +90,27 @@ END
 $outsider_denied$;
 
 RESET ROLE;
+
+-- The hosted Realtime table also grants anon SELECT/INSERT. With no anon
+-- policy, RLS must still deny a client that knows the exact workspace topic.
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claim.role', 'anon', true);
+SELECT set_config('realtime.topic', 'team-chat-32000000-0000-0000-0000-000000000001', true);
+DO $anon_denied$
+BEGIN
+  IF (SELECT count(*) FROM realtime.messages) <> 0 THEN
+    RAISE EXCEPTION 'Anon role can read private workspace Realtime messages';
+  END IF;
+  BEGIN
+    INSERT INTO realtime.messages (topic, extension, payload)
+    VALUES ('team-chat-32000000-0000-0000-0000-000000000001', 'broadcast', '{"event":"denied"}');
+    RAISE EXCEPTION 'Anon role can publish to a private workspace Realtime topic';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$anon_denied$;
+
+RESET ROLE;
 ROLLBACK;
