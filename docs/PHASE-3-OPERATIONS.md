@@ -223,3 +223,8 @@ Do not merge PR #45 until its 155-ahead/2-behind commit-history shape is reviewe
 This audit used GitHub source/PR/check APIs, Vercel deployment metadata, Supabase project/function/migration/advisor inventory and read-only SQL. No production DDL/DML, migration, Auth/Realtime setting, secret read/change, Edge deployment, webhook replay, alert dispatch, merge, force-push, reset, resource deletion or paid-plan upgrade was performed.
 
 **Final status: NOT PRODUCTION READY.** Use `docs/PRODUCTION-READINESS-REGISTER.md` and `docs/PRODUCTION-READINESS-AUDIT-2026-12-06.md` as the current evidence register.
+
+
+## Time-sensitive webhook recovery window — 2026-12-06 15:02 UTC
+
+Latest read-only production snapshot: 9,250 webhook rows (8,650 failed, 598 unmatched, 1 processed, 1 processing). All 9,248 failed/unmatched rows have one attempt, are not dead-lettered, and reference one installation ID. Hosted installation/repository/workflow-run mappings remain zero; ten callback states are expired and none are active. The oldest unmatched delivery was received at 2026-12-04 16:10:50 UTC; its three-day replay cutoff is 2026-12-07 16:10:50 UTC (~25h08m after the snapshot). PR #44's replay code is not deployed; do not attempt production replay until the safe installation path and replay endpoint are deployed under explicit approval.
