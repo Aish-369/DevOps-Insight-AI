@@ -59,12 +59,11 @@ jobs:
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
                 commit -m "db: add CLI-generated invitation and FK hardening migration"
             git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            echo "CLI-generated migration already exists: $migration_file"
-          fi
-
           # GITHUB_TOKEN pushes do not trigger ordinary push workflows. Dispatch
           # the required checks explicitly against the updated feature branch.
           gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
           gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
           gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
+          else
+            echo "CLI-generated migration already exists: $migration_file"
+          fi
