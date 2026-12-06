@@ -221,3 +221,161 @@ BEGIN
   END IF;
 END;
 $chat_write_rate_limit_triggers$;
+
+
+-- Deleting messages is a write and must use the same bounded per-user budget.
+BEGIN;
+
+INSERT INTO auth.users (id, email, raw_user_meta_data)
+VALUES (
+  '61000000-0000-0000-0000-000000000001',
+  'chat-delete-rate-limit@example.test',
+  '{}'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.teams(id, name, owner_id)
+VALUES (
+  '61000000-0000-0000-0000-000000000002',
+  'Chat Delete Rate Limit Test',
+  '61000000-0000-0000-0000-000000000001'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.team_members(team_id, user_id, role)
+VALUES (
+  '61000000-0000-0000-0000-000000000002',
+  '61000000-0000-0000-0000-000000000001',
+  'owner'
+)
+ON CONFLICT (team_id, user_id) DO NOTHING;
+
+INSERT INTO public.team_messages(team_id, sender_id, body)
+SELECT
+  '61000000-0000-0000-0000-000000000002',
+  '61000000-0000-0000-0000-000000000001',
+  'delete-rate-limit-' || item::text
+FROM generate_series(1, 31) AS item;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '61000000-0000-0000-0000-000000000001',
+  true
+);
+
+DO $chat_delete_rate_limit_test$
+DECLARE
+  v_message record;
+  v_remaining uuid;
+  v_deleted integer := 0;
+  v_limited boolean := false;
+BEGIN
+  FOR v_message IN
+    SELECT id
+    FROM public.team_messages
+    WHERE team_id = '61000000-0000-0000-0000-000000000002'
+    ORDER BY id
+    LIMIT 30
+  LOOP
+    DELETE FROM public.team_messages WHERE id = v_message.id;
+    v_deleted := v_deleted + 1;
+  END LOOP;
+
+  SELECT id
+  INTO v_remaining
+  FROM public.team_messages
+  WHERE team_id = '61000000-0000-0000-0000-000000000002'
+  LIMIT 1;
+
+  BEGIN
+    DELETE FROM public.team_messages WHERE id = v_remaining;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'CHAT_RATE_LIMIT_EXCEEDED' THEN
+      RAISE;
+    END IF;
+    v_limited := true;
+  END;
+
+  IF v_deleted <> 30 OR NOT v_limited THEN
+    RAISE EXCEPTION 'Expected message deletes to be rate-limited after 30 writes';
+  END IF;
+END;
+$chat_delete_rate_limit_test$;
+
+RESET ROLE;
+ROLLBACK;
+
+
+-- The UI upserts read receipts; the UPDATE path must be rate-limited as well.
+BEGIN;
+
+INSERT INTO auth.users (id, email, raw_user_meta_data)
+VALUES (
+  '62000000-0000-0000-0000-000000000001',
+  'chat-read-update-rate-limit@example.test',
+  '{}'::jsonb
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.teams(id, name, owner_id)
+VALUES (
+  '62000000-0000-0000-0000-000000000002',
+  'Chat Read Update Rate Limit Test',
+  '62000000-0000-0000-0000-000000000001'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.team_members(team_id, user_id, role)
+VALUES (
+  '62000000-0000-0000-0000-000000000002',
+  '62000000-0000-0000-0000-000000000001',
+  'owner'
+)
+ON CONFLICT (team_id, user_id) DO NOTHING;
+
+INSERT INTO public.team_message_reads(team_id, user_id, last_read_at)
+VALUES (
+  '62000000-0000-0000-0000-000000000002',
+  '62000000-0000-0000-0000-000000000001',
+  now()
+);
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '62000000-0000-0000-0000-000000000001',
+  true
+);
+
+DO $chat_read_update_rate_limit_test$
+DECLARE
+  v_limited boolean := false;
+BEGIN
+  FOR item IN 1..120 LOOP
+    UPDATE public.team_message_reads
+    SET last_read_at = now() + make_interval(secs => item)
+    WHERE team_id = '62000000-0000-0000-0000-000000000002'
+      AND user_id = '62000000-0000-0000-0000-000000000001';
+  END LOOP;
+
+  BEGIN
+    UPDATE public.team_message_reads
+    SET last_read_at = now() + interval '121 seconds'
+    WHERE team_id = '62000000-0000-0000-0000-000000000002'
+      AND user_id = '62000000-0000-0000-0000-000000000001';
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM <> 'CHAT_RATE_LIMIT_EXCEEDED' THEN
+      RAISE;
+    END IF;
+    v_limited := true;
+  END;
+
+  IF NOT v_limited THEN
+    RAISE EXCEPTION 'Expected read-receipt updates to be rate-limited after 120 writes';
+  END IF;
+END;
+$chat_read_update_rate_limit_test$;
+
+RESET ROLE;
+ROLLBACK;
