@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, MessageCircle, Send, ShieldCheck, Search, Smile, Reply, Pencil, Trash2, Pin, PinOff, CheckCheck, Users, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { readActiveWorkspaceId } from "../lib/workspaceSelection.js";
-import { mergeRecentMessages, toChronologicalMessages } from "../lib/teamChatMessages";
+import { TEAM_CHAT_HISTORY_LIMIT, mergeRecentMessages, toChronologicalMessages } from "../lib/teamChatMessages";
 import "./IncidentChatPage.css";
 
 type TeamMessage = { id:string; team_id:string; sender_id:string; body:string; created_at:string; reply_to_message_id:string|null; edited_at:string|null; deleted_at:string|null; pinned_at:string|null; pinned_by:string|null };
@@ -20,8 +20,8 @@ export default function TeamChatPage(){
   const [replyTo,setReplyTo]=useState<TeamMessage|null>(null); const [editing,setEditing]=useState<TeamMessage|null>(null); const [showEmoji,setShowEmoji]=useState(false);
   const [search,setSearch]=useState(""); const [typingUsers,setTypingUsers]=useState<string[]>([]); const [onlineUsers,setOnlineUsers]=useState<string[]>([]);
   const listRef=useRef<HTMLDivElement|null>(null); const chatChannel=useRef<ReturnType<typeof supabase.channel>|null>(null); const typingTimer=useRef<ReturnType<typeof setTimeout>|null>(null); const messageIdsRef=useRef<string[]>([]);
-  const loadMessages=useCallback(async(id:string)=>{const {data,error:queryError}=await supabase.from("team_messages").select("id,team_id,sender_id,body,created_at,reply_to_message_id,edited_at,deleted_at,pinned_at,pinned_by").eq("team_id",id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100);if(queryError)throw queryError;const loaded=toChronologicalMessages((data??[]) as TeamMessage[]);messageIdsRef.current=loaded.map(message=>message.id);setMessages(loaded);return loaded;},[]);
-  const loadExtras=useCallback(async(id:string,messageIds:string[])=>{const [r,rr]=await Promise.all([messageIds.length?supabase.from("team_message_reactions").select("id,message_id,user_id,emoji").eq("team_id",id).in("message_id",messageIds):Promise.resolve({data:[],error:null}),supabase.from("team_message_reads").select("user_id,last_read_at").eq("team_id",id).order("last_read_at",{ascending:false}).limit(500)]);if(!r.error)setReactions((r.data??[]) as Reaction[]);if(!rr.error)setReceipts((rr.data??[]) as ReadReceipt[]);},[]);
+  const loadMessages=useCallback(async(id:string)=>{const {data,error:queryError}=await supabase.from("team_messages").select("id,team_id,sender_id,body,created_at,reply_to_message_id,edited_at,deleted_at,pinned_at,pinned_by").eq("team_id",id).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(TEAM_CHAT_HISTORY_LIMIT);if(queryError)throw queryError;const loaded=toChronologicalMessages((data??[]) as TeamMessage[]);messageIdsRef.current=loaded.map(message=>message.id);setMessages(loaded);return loaded;},[]);
+  const loadExtras=useCallback(async(id:string,messageIds:string[])=>{const [r,rr]=await Promise.all([messageIds.length?supabase.from("team_message_reactions").select("id,message_id,user_id,emoji").eq("team_id",id).in("message_id",messageIds):Promise.resolve({data:[],error:null}),supabase.from("team_message_reads").select("user_id,last_read_at").eq("team_id",id).order("last_read_at",{ascending:false}).limit(1000)]);if(!r.error)setReactions((r.data??[]) as Reaction[]);if(!rr.error)setReceipts((rr.data??[]) as ReadReceipt[]);},[]);
   useEffect(()=>{let active=true;let channel:ReturnType<typeof supabase.channel>|null=null;
     async function initialize(){setLoading(true);setError("");try{
       const {data:authData,error:authError}=await supabase.auth.getUser();if(authError||!authData.user)throw new Error("Please sign in to open team chat.");if(!active)return;setUserId(authData.user.id);
