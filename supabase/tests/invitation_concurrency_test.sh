@@ -7,20 +7,22 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES
   ('40000000-0000-0000-0000-000000000001', 'race-owner@example.test', now()),
   ('40000000-0000-0000-0000-000000000002', 'race-accept-first@example.test', now()),
-  ('40000000-0000-0000-0000-000000000003', 'race-revoke-first@example.test', now());
+  ('40000000-0000-0000-0000-000000000003', 'race-revoke-first@example.test', now()),
+  ('40000000-0000-0000-0000-000000000004', 'race-double-accept@example.test', now());
 INSERT INTO public.teams (id, name, owner_id)
 VALUES ('41000000-0000-0000-0000-000000000001', 'Invitation race test', '40000000-0000-0000-0000-000000000001');
 INSERT INTO public.team_invitations
   (id, team_id, email, role, invited_by, status, expires_at, token_hash)
 VALUES
   ('42000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'race-accept-first@example.test', 'member', '40000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('a',64)),
-  ('42000000-0000-0000-0000-000000000002', '41000000-0000-0000-0000-000000000001', 'race-revoke-first@example.test', 'member', '40000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('b',64));
+  ('42000000-0000-0000-0000-000000000002', '41000000-0000-0000-0000-000000000001', 'race-revoke-first@example.test', 'member', '40000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('b',64)),
+  ('42000000-0000-0000-0000-000000000003', '41000000-0000-0000-0000-000000000001', 'race-double-accept@example.test', 'member', '40000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('c',64));
 
 CREATE FUNCTION public.test_delay_race_membership_insert()
 RETURNS trigger LANGUAGE plpgsql SET search_path = ''
 AS $function$
 BEGIN
-  IF NEW.user_id = '40000000-0000-0000-0000-000000000002' THEN
+  IF NEW.user_id IN ('40000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000004') THEN
     PERFORM pg_catalog.pg_sleep(1.5);
   END IF;
   RETURN NEW;
@@ -79,6 +81,43 @@ BEGIN
   END IF;
 END
 $assert_accept_wins$;
+SQL
+
+# Race C: two acceptance requests for the same invitation serialize.
+# Both callers may receive success, but only one membership row may exist.
+(
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+    BEGIN;
+    SET LOCAL ROLE authenticated;
+    SELECT set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+    SELECT public.accept_team_invitation(repeat('c',64));
+    COMMIT;"
+) >"$RUNNER_TEMP/invite-double-accept-one.log" 2>&1 &
+accept_one_pid=$!
+sleep 0.2
+(
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+    BEGIN;
+    SET LOCAL ROLE authenticated;
+    SELECT set_config('request.jwt.claim.sub','40000000-0000-0000-0000-000000000004',true);
+    SELECT public.accept_team_invitation(repeat('c',64));
+    COMMIT;"
+) >"$RUNNER_TEMP/invite-double-accept-two.log" 2>&1 &
+accept_two_pid=$!
+wait "$accept_one_pid"
+wait "$accept_two_pid"
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+DO $assert_double_accept$
+BEGIN
+  IF (SELECT status FROM public.team_invitations WHERE id='42000000-0000-0000-0000-000000000003') <> 'accepted' THEN
+    RAISE EXCEPTION 'Simultaneous accepts did not consume invitation';
+  END IF;
+  IF (SELECT count(*) FROM public.team_members WHERE team_id='41000000-0000-0000-0000-000000000001' AND user_id='40000000-0000-0000-0000-000000000004') <> 1 THEN
+    RAISE EXCEPTION 'Simultaneous accepts created duplicate membership';
+  END IF;
+END
+$assert_double_accept$;
 SQL
 
 # Race B: revocation obtains the invitation row lock first. Acceptance must
