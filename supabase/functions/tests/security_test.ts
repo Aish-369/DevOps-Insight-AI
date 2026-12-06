@@ -59,7 +59,7 @@ Deno.test("redactSecrets removes cloud, database, session and generic environmen
     "xoxb-1234567890-abcdef",
     "npm_123456789012345678901234567890123456",
     "eyJabcdefghijk.abcdefghijk.abcdefghijk",
-  ].join("\\n");
+  ].join("\n");
 
   const redacted = redactSecrets(input);
   const secretValues = [
