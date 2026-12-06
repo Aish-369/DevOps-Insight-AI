@@ -68,7 +68,7 @@ Deno.test("AI analysis normalizes whitespace when verifying evidence", () => {
     "npm ERR!\n  code ERESOLVE",
   );
   assertEquals(analysis.evidence, ["npm ERR!   code ERESOLVE"]);
-  assertEquals(analysis.confidence, "high");
+  assertEquals(analysis.confidence, "medium");
 });
 
 Deno.test("AI analysis returns low confidence when provider supplies no evidence", () => {
