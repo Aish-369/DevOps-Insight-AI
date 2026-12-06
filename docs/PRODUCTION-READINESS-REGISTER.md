@@ -101,6 +101,8 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-13 | MEDIUM | GitHub installation callback consumes one-time state before mapping persistence; a database failure can make the callback non-retryable. | PR #43 releases the claimed state on persistence failure; not deployed. |
 | AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions; not deployed. |
 | AUD-15 | MEDIUM | Team Chat message updates do not make workspace/reply/pin metadata immutable; direct PostgREST updates can move own messages across workspaces or spoof pin attribution. | PR #45 adds a metadata-guard trigger and stricter grants; not deployed. |
+| AUD-16 | MEDIUM | Team Chat loads the oldest 100 messages and merges realtime messages without a bounded history window; reaction/read receipt fetches are unbounded. | PR #41 loads the latest 100, bounds merges and scopes extras; CI passed, not merged. |
+| AUD-17 | LOW | GitHub App Connect/Sync controls are visible to members although backend requires owner/admin. | PR #46 adds role-aware UI and permission tests; CI passed, Vercel preview rate-limited, not merged. |
 
 No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant, invitation-race and operational blockers plus MEDIUM callback, webhook-persistence, Team Chat metadata and Realtime gaps remain.
 
