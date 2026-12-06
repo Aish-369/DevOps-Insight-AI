@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { getGithubRateLimitRetryAfterSeconds } from "../_shared/github.ts";
-import { fetchWithRetry } from "../_shared/http.ts";
+import { fetchWithRetry, handleError, HttpError } from "../_shared/http.ts";
 
 Deno.test("primary GitHub rate limit uses x-ratelimit-reset", () => {
   const resetAt = Math.ceil(Date.now() / 1_000) + 60;
@@ -65,4 +65,22 @@ Deno.test("primary rate limit does not burn retries before reset window", async 
 
   assertEquals(response.status, 403);
   assertEquals(calls, 1);
+});
+
+Deno.test("GitHub rate-limit errors expose Retry-After to API clients", async () => {
+  const request = new Request("https://app.example.test/functions/v1/sync-github-installation");
+  const response = handleError(
+    request,
+    new HttpError(
+      503,
+      "GITHUB_RATE_LIMITED",
+      "GitHub API rate limit reached. Retry in approximately 60 seconds.",
+      60,
+    ),
+  );
+
+  assertEquals(response.status, 503);
+  assertEquals(response.headers.get("retry-after"), "60");
+  assertEquals(response.headers.get("access-control-expose-headers"), "retry-after");
+  assertEquals((await response.json()).retry_after_seconds, 60);
 });
