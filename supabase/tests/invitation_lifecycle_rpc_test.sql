@@ -56,7 +56,9 @@ VALUES
   ('32000000-0000-0000-0000-000000000005', '31000000-0000-0000-0000-000000000001', 'wrong-email@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('5',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000006', '31000000-0000-0000-0000-000000000001', 'unverified-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('6',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000007', '31000000-0000-0000-0000-000000000001', 'escalation-invite-test@example.test', 'admin', '30000000-0000-0000-0000-000000000002', 'pending', now() + interval '1 day', repeat('7',64), NULL, NULL),
-  ('32000000-0000-0000-0000-000000000008', '31000000-0000-0000-0000-000000000001', 'rollback-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('8',64), NULL, NULL);
+  ('32000000-0000-0000-0000-000000000008', '31000000-0000-0000-0000-000000000001', 'rollback-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('8',64), NULL, NULL),
+  ('32000000-0000-0000-0000-000000000009', '31000000-0000-0000-0000-000000000001', 'owner-admin-pending@example.test', 'admin', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('9',64), NULL, NULL),
+  ('32000000-0000-0000-0000-000000000010', '31000000-0000-0000-0000-000000000001', 'owner-member-pending@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('a',64), NULL, NULL);
 
 INSERT INTO public.team_members(team_id, user_id, role)
 VALUES ('31000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000006', 'member');
@@ -198,6 +200,47 @@ BEGIN
   IF result->>'code' <> 'INVITATION_NOT_FOUND' THEN RAISE EXCEPTION 'Cross-workspace revoke was not rejected: %', result; END IF;
 END
 $cross_workspace_revoke$;
+
+-- Admins may revoke member invitations but cannot manage owner-created admin invitations.
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000002', true);
+DO $admin_invitation_revoke$
+DECLARE result jsonb;
+BEGIN
+  result := public.revoke_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    '32000000-0000-0000-0000-000000000009'
+  );
+  IF result->>'code' <> 'ROLE_ESCALATION_DENIED' THEN
+    RAISE EXCEPTION 'Admin revoked an administrator invitation: %', result;
+  END IF;
+  IF (SELECT status FROM public.team_invitations WHERE id='32000000-0000-0000-0000-000000000009') <> 'pending' THEN
+    RAISE EXCEPTION 'Denied admin revocation changed invitation state';
+  END IF;
+
+  result := public.revoke_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    '32000000-0000-0000-0000-000000000010'
+  );
+  IF result->>'ok' <> 'true' THEN
+    RAISE EXCEPTION 'Admin could not revoke a member invitation: %', result;
+  END IF;
+END
+$admin_invitation_revoke$;
+
+-- The owner retains authority to revoke an administrator invitation.
+SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000001', true);
+DO $owner_admin_invitation_revoke$
+DECLARE result jsonb;
+BEGIN
+  result := public.revoke_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    '32000000-0000-0000-0000-000000000009'
+  );
+  IF result->>'ok' <> 'true' THEN
+    RAISE EXCEPTION 'Owner could not revoke an administrator invitation: %', result;
+  END IF;
+END
+$owner_admin_invitation_revoke$;
 
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000009', true);
 DO $role_escalation$
