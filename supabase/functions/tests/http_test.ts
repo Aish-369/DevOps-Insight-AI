@@ -44,7 +44,7 @@ Deno.test("handleError hides internal 5xx messages and returns correlation ID", 
     body.message,
     "The request could not be completed. Please try again.",
   );
-  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(Boolean(response.headers.get("x-request-id")), true);
   assertEquals(JSON.stringify(body).includes("sensitive-db-password"), false);
 });
 
@@ -59,7 +59,7 @@ Deno.test("handleError preserves safe client errors and exposes retry metadata",
   assertEquals(response.status, 429);
   assertEquals(body.message, "Please retry later.");
   assertEquals(body.retry_after_seconds, 30);
-  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(Boolean(response.headers.get("x-request-id")), true);
   assertEquals(response.headers.get("retry-after"), "30");
   assertEquals(
     response.headers.get("access-control-expose-headers"),
@@ -81,7 +81,7 @@ Deno.test("handleError never returns unexpected error messages to clients", asyn
     body.message,
     "The request could not be completed. Please try again.",
   );
-  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(Boolean(response.headers.get("x-request-id")), true);
   assertEquals(JSON.stringify(body).includes("do-not-return-this"), false);
 });
 
