@@ -79,7 +79,7 @@ BEGIN
   v_key_hash := pg_catalog.encode(
     extensions.digest(
       pg_catalog.convert_to(
-        v_user_id::text || E'\\n' || TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
+        v_user_id::text || E'\n' || TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME,
         'UTF8'
       ),
       'sha256'
