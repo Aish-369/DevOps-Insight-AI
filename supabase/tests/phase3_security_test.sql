@@ -287,6 +287,65 @@ VALUES (8001,'10000000-0000-0000-0000-000000000001',9001,'team-one/service');
 INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
 VALUES (7001,'10000000-0000-0000-0000-000000000001',8001,'CI',10,'completed','failure');
 
+-- A repository, workflow run or job must not be reassigned by an upsert from
+-- another workspace. The application targets the matching composite unique
+-- key; the global primary key then rejects a different workspace owner.
+INSERT INTO public.github_installations(installation_id,team_id,account_login,account_type)
+VALUES (9002,'10000000-0000-0000-0000-000000000002','team-two','Organization');
+INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
+VALUES (8002,'10000000-0000-0000-0000-000000000002',9002,'team-two/service');
+INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
+VALUES (7002,'10000000-0000-0000-0000-000000000002',8002,'CI',20,'completed','success');
+INSERT INTO public.workflow_jobs(github_job_id,team_id,github_run_id,name,status,conclusion)
+VALUES (7101,'10000000-0000-0000-0000-000000000001',7001,'Build','completed','failure');
+
+DO $workspace_upsert_ownership$
+BEGIN
+  BEGIN
+    INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
+    VALUES (8001,'10000000-0000-0000-0000-000000000002',9002,'team-two/takeover')
+    ON CONFLICT (github_repo_id,team_id)
+    DO UPDATE SET full_name = EXCLUDED.full_name;
+    RAISE EXCEPTION 'Repository upsert reassigned a repository across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
+    VALUES (7001,'10000000-0000-0000-0000-000000000002',8002,'Takeover',99,'completed','success')
+    ON CONFLICT (github_run_id,team_id)
+    DO UPDATE SET workflow_name = EXCLUDED.workflow_name;
+    RAISE EXCEPTION 'Workflow-run upsert reassigned a run across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.workflow_jobs(github_job_id,team_id,github_run_id,name,status,conclusion)
+    VALUES (7101,'10000000-0000-0000-0000-000000000002',7002,'Takeover','completed','success')
+    ON CONFLICT (github_job_id,team_id)
+    DO UPDATE SET name = EXCLUDED.name;
+    RAISE EXCEPTION 'Workflow-job upsert reassigned a job across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  IF (SELECT team_id FROM public.team_repositories WHERE github_repo_id = 8001)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Repository owner changed after rejected cross-workspace upsert';
+  END IF;
+  IF (SELECT team_id FROM public.workflow_runs WHERE github_run_id = 7001)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Workflow-run owner changed after rejected cross-workspace upsert';
+  END IF;
+  IF (SELECT team_id FROM public.workflow_jobs WHERE github_job_id = 7101)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Workflow-job owner changed after rejected cross-workspace upsert';
+  END IF;
+END
+$workspace_upsert_ownership$;
+
 -- Attempt history is durable and older webhook events cannot roll back the latest run.
 INSERT INTO public.workflow_run_attempts(
   github_run_id, team_id, run_attempt, status, conclusion, github_updated_at
