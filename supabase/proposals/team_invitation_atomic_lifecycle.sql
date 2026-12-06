@@ -256,7 +256,7 @@ BEGIN
   IF v_actor_id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'code', 'AUTH_REQUIRED');
   END IF;
-  IF p_team_id IS NULL OR p_user_id IS NULL
+  IF p_team_id IS NULL OR p_user_id IS NULL OR p_action IS NULL
      OR p_action NOT IN ('remove', 'set_role') THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INVALID_MEMBER');
   END IF;
