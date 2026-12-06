@@ -19,7 +19,7 @@ jobs:
   postgres-security-integration:
     name: PostgreSQL RLS and privilege integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17.11
@@ -38,76 +38,87 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
+
       - name: Create minimal Supabase Auth test primitives
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/auth_bootstrap.sql
+
       - name: Build the verified existing schema snapshot
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261112100118_create_team_workspace_foundation.sql
+
       - name: Apply the security and monitoring migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125111227_secure_workspace_data_plane.sql
+
       - name: Apply foreign-key indexes
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125111400_index_phase3_foreign_keys.sql
+
       - name: Apply sensitive-column grants
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125111523_restrict_sensitive_workspace_columns.sql
+
       - name: Apply explicit client-deny policies
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125111715_deny_client_access_to_internal_tables.sql
+
       - name: Apply reliable event delivery and rate-limit migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125134153_reliable_event_delivery.sql
+
       - name: Apply workflow-attempt foreign-key index
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261125134241_index_workflow_run_attempts_fk.sql
+
       - name: Enable RLS on private rate-limit storage
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204122241_enable_rls_private_api_rate_limits.sql
+
       - name: Apply realtime incident chat migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204134008_create_realtime_incident_chat.sql
+
       - name: Allow owners to read newly created workspaces
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204140926_allow_owner_to_select_new_workspace.sql
+
       - name: Apply workspace team chat migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204153000_create_workspace_team_chat.sql
+
       - name: Apply team chat collaboration features
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205120000_team_chat_collaboration_features.sql
-      - name: Apply CLI-generated hardening migration (or pre-generation proposal fallback)
+
+      - name: Apply CLI-generated invitation and FK hardening migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: |
           set -euo pipefail
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_team_invitation_and_fk_index_hardening.sql' -print -quit)"
-          if [ -n "$migration_file" ]; then
-            echo "Applying genuine Supabase CLI-generated migration: $migration_file"
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
-          else
-            echo "CLI migration not generated yet; validating the reviewed SQL proposals in the disposable database."
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_chat_fk_indexes.sql
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/proposals/team_invitation_atomic_lifecycle.sql
-          fi
+          test -n "$migration_file"
+          echo "Applying genuine Supabase CLI migration: $migration_file"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+
       - name: Apply CLI-generated private RPC privilege and audit hardening migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
@@ -117,9 +128,14 @@ jobs:
           test -n "$migration_file"
           echo "Applying forward-only private RPC hardening migration: $migration_file"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+
       - name: Verify PostgREST exposes only public schemas
         run: |
-          grep -Eq '^schemas = \["public", "graphql_public"\]        env:
+          grep -Eq '^schemas = \["public", "graphql_public"\]$' supabase/config.toml
+          ! grep -Eq '^schemas = .*"private"' supabase/config.toml
+
+      - name: Verify FK indexes, workspace isolation, invitation lifecycle and RPC grants
+        env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database_fk_index_proposal_test.sql
@@ -127,31 +143,12 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
-      - name: Verify invitation accept/revoke concurrency invariants
+
+      - name: Verify deterministic invitation and membership concurrency invariants
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: bash supabase/tests/invitation_concurrency_test.sh
-      - name: Verify least privilege, RLS isolation and owner trigger
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_security_test.sql
- supabase/config.toml
-          ! grep -Eq '^schemas = .*"private"' supabase/config.toml
-      - name: Verify FK index definitions and workspace permission isolation
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database_fk_index_proposal_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workspace_permission_regression_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
-      - name: Verify invitation accept/revoke concurrency invariants
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: bash supabase/tests/invitation_concurrency_test.sh
+
       - name: Verify least privilege, RLS isolation and owner trigger
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
