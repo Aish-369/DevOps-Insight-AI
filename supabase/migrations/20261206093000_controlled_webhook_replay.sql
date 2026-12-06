@@ -141,7 +141,8 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'DELIVERY_NOT_RETRYABLE');
   END IF;
 
-  IF v_event.received_at < now() - interval '3 days' THEN
+  IF v_event.received_at > now() + interval '5 minutes'
+     OR v_event.received_at < now() - interval '3 days' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'DELIVERY_EXPIRED');
   END IF;
 
@@ -152,7 +153,10 @@ BEGIN
   SELECT gi.team_id
   INTO v_installation_team_id
   FROM public.github_installations AS gi
-  WHERE gi.installation_id = v_event.installation_id;
+  WHERE gi.installation_id = v_event.installation_id
+    AND gi.deleted_at IS NULL
+    AND gi.suspended_at IS NULL
+  FOR KEY SHARE;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INSTALLATION_NOT_MAPPED');
