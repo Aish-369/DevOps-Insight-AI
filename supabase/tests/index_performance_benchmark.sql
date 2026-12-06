@@ -95,7 +95,7 @@ FROM generate_series(1, 200000) AS g;
 
 INSERT INTO public.team_message_reads (team_id, user_id, last_read_at)
 SELECT
-  md5('pr45-performance-team-' || (((g - 1) % 50) + 1))::uuid,
+  md5('pr45-performance-team-' || (((g - 1) / 100) + 1))::uuid,
   ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid,
   now() - (g % 10000) * interval '1 second'
 FROM generate_series(1, 5000) AS g;
