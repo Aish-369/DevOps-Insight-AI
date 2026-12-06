@@ -47,15 +47,15 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table contained 8,375 records at 2026-12-06 13:43:20 UTC:
+The live webhook table contained 8,862 records at 2026-12-06 14:49 UTC:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 7,776 |
+| failed | `INSTALLATION_NOT_MAPPED` | 8,263 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 7,776 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 8,375 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #39 now contains an explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
+There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. At the snapshot, all 7,776 failed and 598 unmatched rows had `INSTALLATION_NOT_MAPPED`; all 8,862 rows had one attempt and none were dead-lettered. GitHub does not automatically retry failed webhook deliveries. PR #39 now contains an explicit owner/admin-only single-delivery replay API with idempotency, audit logging, a three-day window, an eight-attempt cap and a two-minute cooldown, but it is unmerged and cannot run until installation ownership exists. Do not replay or delete the production backlog without separate approval.
 
 ### Deployed Edge Function source parity
 
@@ -78,17 +78,17 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 - Security WARN: leaked-password protection is disabled. The current Supabase Free plan limitation is documented; do not upgrade or enable paid billing to clear this warning.
 - Security INFO: `private.api_rate_limits` has RLS enabled without policies. No client table grants were found, so this is deny-by-default.
 - Performance INFO: eight foreign-key relationships are reported without covering indexes. PR #45 proposes seven indexes and documents why the composite `incident_messages` FK should be covered by an existing index; verify that exact claim in disposable PostgreSQL before treating all eight warnings as resolved.
-- Performance INFO: 28 indexes are reported unused. Do not drop them without representative production query traffic.
+- Performance INFO: 27 indexes are reported unused. Do not drop them without representative production query traffic.
 - Performance WARN: `teams` has two permissive authenticated SELECT policies (`teams_select_member`, `teams_select_owner`). The owner policy supports reading the row returned by workspace creation; any consolidation must preserve that behavior and pass regression tests.
 
 ## Verified findings and severity
 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
-| AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #43 and PR #44 contain ownership-safe fixes and regression tests; both remain open and unmerged. PR #43 and PR #44 latest Frontend, Deno Edge Function and PostgreSQL security CI passed 3/3. PR #44's earlier Deno formatting-only failure was corrected; Vercel preview is blocked by provider build-rate limit. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 8,374 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 adds explicit replay controls but cannot create the missing installation mapping; the endpoint is not deployed. |
+| AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #44 consolidates PR #43 ownership-safe installation handling with webhook/repository/run/job fixes and PR #39/42/48 work. Its integrated Frontend, Deno Edge Function and PostgreSQL security CI passed 3/3 (124 Deno tests, 12 Playwright tests). Original PRs #39, #42, #43 and #48 remain open and unmerged; do not merge them independently. PR #44's earlier Deno formatting-only failure was corrected; Vercel preview is blocked by provider build-rate limit. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 8,861 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 adds explicit replay controls but cannot create the missing installation mapping; the endpoint is not deployed. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
-| AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
+| AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 27 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
 | AUD-06 | MEDIUM | Root `src/` duplicates `frontend/src/`; 17 of 30 paired source files differ. | Root package scripts and CI build `frontend/`; Vercel's configured root directory was not exposed by the read-only deployment metadata. Do not delete the duplicate until project root configuration is confirmed. |
 | AUD-07 | MEDIUM | Optional Cloudflare Workers AI provider can be invoked when all three server-side provider settings exist. | Secret values were not read. Confirm the provider remains unconfigured unless its usage is explicitly accepted within the zero-cost policy. Default diagnostics are deterministic rules, not an LLM. |
@@ -100,7 +100,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-13 | MEDIUM | GitHub installation callback consumes one-time state before mapping persistence; a database failure can make the callback non-retryable. | PR #43 releases the claimed state on persistence failure and checks audit insert errors directly; CI passed 3/3, not deployed. |
 | AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions, ownership-safe reconciliation and fail-closed pagination; its previous Deno run failed formatting checks in two touched files; formatting was corrected and latest Frontend, Deno and PostgreSQL security CI passed 3/3. Not deployed. |
 | AUD-15 | MEDIUM | Team Chat message updates do not make workspace/reply/pin metadata immutable; direct PostgREST updates can move own messages across workspaces or spoof pin attribution. | PR #45 adds a metadata-guard trigger and stricter grants; not deployed. |
-| AUD-16 | MEDIUM | Team Chat loads the oldest 100 messages and merges realtime messages without a bounded history window; reaction/read receipt fetches are unbounded. | PR #41 loads the latest 100, bounds merges and scopes extras; CI passed, not merged. |
+| AUD-16 | MEDIUM | Team Chat loads the oldest 100 messages and merges realtime messages without a bounded history window; reaction/read receipt fetches are unbounded. | PR #47 integrates PR #41's latest-100 bounded history, realtime merge cap, scoped extras and typing debounce with private channels; CI passed 3/3 (89 Deno tests, 11 Playwright tests). PR #41 remains open and unmerged. |
 | AUD-17 | LOW | GitHub App Connect/Sync controls are visible to members although backend requires owner/admin. | PR #46 adds role-aware controls, a workspace-scoped Dashboard/Pipelines/Repositories source of truth, bounded pagination, a separate public GitHub Explorer and stale-data clearing on workspace switches. Both lockfiles use patched `minimatch@11.0.10`; frontend CI enforces low-severity audit findings and reports zero vulnerabilities. Latest Frontend, Deno and PostgreSQL security CI passed 3/3. Vercel preview rate-limited, not merged. |
 | AUD-18 | LOW | Team Chat presence keys and typing sender IDs are client-supplied; a workspace member can spoof another member's online/typing indicator. | Limited to presence/typing metadata within the same workspace; no message-body or cross-workspace exposure established. Treat as untrusted UI metadata or redesign with server-verifiable sender identity. |
 | AUD-19 | HIGH | Vercel project has SSO protection enabled with `all_except_custom_domains`; only Vercel-managed domains are configured, so anonymous production access is not established. | Verify in a clean unauthenticated browser; if public SaaS access is intended, obtain approval to switch to Standard Protection (`prod_deployment_urls_and_all_previews`) so previews stay protected and production is public. No setting change made. |
@@ -125,7 +125,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 8,374 failed/unmatched deliveries.
+- Recovery of the 8,861 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior and private Realtime authorization against production; PR #47's SQL fixture is not a full Realtime WebSocket test.
@@ -139,3 +139,12 @@ This baseline used GitHub read APIs, Vercel deployment metadata, Supabase projec
 ## Release decision
 
 **NOT PRODUCTION READY.** Main builds and deploys, but multi-workspace ownership fixes are unmerged, GitHub ingestion is not accepted, migration history is not reconciled, and live auth/RBAC/provider acceptance is incomplete. Keep PR #45 open and unmerged.
+
+
+### Updated operational snapshot — 2026-12-06 14:49 UTC
+
+- `webhook_events`: 8,263 failed + 598 unmatched + 1 processed = 8,862 total. All failed/unmatched events have one attempt, `dead=false`, and one distinct installation ID.
+- Event breakdown: workflow_run 3,759 failed/253 unmatched; workflow_job 3,567/252; push 463/54; pull_request 474/37; installation_repositories 0/2; installation 1 processed.
+- Hosted installation mappings, repositories and workflow runs remain 0; callback states remain 10 expired and 0 active.
+- The live analyzer is Edge Function v6 with rules v2; main is rules v3. The main analyzer uses deterministic rules and an optional Cloudflare Workers AI provider path; no OpenAI/Anthropic call was found. The deployed analyzer omits the optional provider path. No live workflow data exists to validate it.
+- PR #44 now consolidates GitHub fixes from PRs #39/#42/#43/#48 and passes 3/3 CI (124 Deno tests, DB replay security tests, 12 Playwright tests). PR #47 consolidates PR #41 Team Chat performance with private Realtime and passes 3/3 CI (89 Deno tests, 11 Playwright tests, DB Realtime policy test). Both remain unmerged.
