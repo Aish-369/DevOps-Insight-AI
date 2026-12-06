@@ -156,7 +156,7 @@ BEGIN
   WHERE gi.installation_id = v_event.installation_id
     AND gi.deleted_at IS NULL
     AND gi.suspended_at IS NULL
-  FOR KEY SHARE;
+  FOR SHARE;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('ok', false, 'code', 'INSTALLATION_NOT_MAPPED');
