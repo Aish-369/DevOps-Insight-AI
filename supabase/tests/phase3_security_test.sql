@@ -606,6 +606,15 @@ BEGIN
 END
 $post_migration_hardening$;
 
+-- The cross-workspace replay assertion must use a real owner in the target workspace.
+INSERT INTO public.team_members(team_id, user_id, role)
+VALUES (
+  '10000000-0000-0000-0000-000000000002',
+  '00000000-0000-0000-0000-000000000002',
+  'owner'
+)
+ON CONFLICT (team_id, user_id) DO NOTHING;
+
 -- Controlled webhook replay is owner/admin-only, bounded, idempotent and audited.
 INSERT INTO public.webhook_events(
   delivery_id, event_type, installation_id, payload_sha256,
