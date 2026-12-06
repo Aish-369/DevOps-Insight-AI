@@ -67,7 +67,7 @@ BEGIN
     WHERE d.defaclrole = 'postgres'::regrole
       AND d.defaclobjtype = 'f'
       AND d.defaclnamespace = 'private'::regnamespace
-      AND a.grantee IN ('anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
       AND a.privilege_type = 'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'Default privileges grant direct execution on future private functions';
@@ -80,20 +80,16 @@ BEGIN
     WHERE d.defaclrole = 'postgres'::regrole
       AND d.defaclobjtype = 'f'
       AND d.defaclnamespace = 0
-      AND a.grantee = 0
+      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole)
       AND a.privilege_type = 'EXECUTE'
   ) THEN
-    RAISE EXCEPTION 'Postgres global default privileges still grant EXECUTE to PUBLIC';
+    RAISE EXCEPTION 'Postgres global default privileges still grant EXECUTE to untrusted roles';
   END IF;
 
   IF has_schema_privilege('anon', 'private', 'USAGE')
      OR has_schema_privilege('service_role', 'private', 'USAGE')
      OR NOT has_schema_privilege('authenticated', 'private', 'USAGE') THEN
     RAISE EXCEPTION 'Private schema USAGE is not limited to authenticated RLS helper callers';
-  END IF;
-  IF NOT has_schema_privilege('authenticated', 'private', 'USAGE')
-     OR has_schema_privilege('anon', 'private', 'USAGE') THEN
-    RAISE EXCEPTION 'Private schema usage must be limited to authenticated RLS helper callers and trusted roles';
   END IF;
   IF NOT has_function_privilege('authenticated', 'private.is_team_member(uuid)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'private.is_team_admin(uuid)', 'EXECUTE') THEN
