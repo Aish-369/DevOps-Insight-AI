@@ -115,6 +115,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database_fk_index_proposal_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/workspace_permission_regression_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
       - name: Verify invitation accept/revoke concurrency invariants
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
