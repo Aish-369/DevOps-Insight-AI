@@ -140,7 +140,7 @@ Do not add OpenAI, Vercel AI Gateway, paid model credentials, billing, payment m
 
 ## 8. GitHub API rate limits
 
-Main `fetchWithRetry` handles `Retry-After` for secondary limits and short transient failures, but does not honor `X-RateLimit-Reset` for primary `403` rate-limit responses. Callers map those responses to a generic `502`, so the UI has no reliable retry window. PR #48 proposes reset-header handling and an actionable `503 GITHUB_RATE_LIMITED` response with unit tests; its CI is pending and the change is not merged.
+Main `fetchWithRetry` handles `Retry-After` for secondary limits and short transient failures, but does not honor `X-RateLimit-Reset` for primary `403` rate-limit responses. Callers map those responses to a generic `502`, so the UI has no reliable retry window. PR #48 proposes reset-header handling and an actionable `503 GITHUB_RATE_LIMITED` response with unit tests; latest head passed Frontend, Deno and PostgreSQL security CI 3/3, but the change is not merged.
 
 ## 9. Alerts and scheduler
 
