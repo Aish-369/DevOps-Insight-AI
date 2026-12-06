@@ -51,9 +51,6 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/functions.env" <<EOF
-          SUPABASE_URL=$SUPABASE_URL
-          SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-          SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE_KEY
           APP_BASE_URL=http://localhost:3000
           EOF
           supabase functions serve --no-verify-jwt --env-file "$RUNNER_TEMP/functions.env" > "$RUNNER_TEMP/functions-serve.log" 2>&1 &
