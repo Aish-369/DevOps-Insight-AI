@@ -41,7 +41,7 @@ This register separates source-code/CI verification, hosted deployment, and real
 - Nine inspected application `SECURITY DEFINER` functions have an empty `search_path`. Private membership predicates are executable by authenticated users; internal helpers are not directly executable by client roles; the AI quota and API rate-limit RPCs are restricted to `service_role`.
 - No application views were found in `public` or `private`.
 - The Auth `on_auth_user_created` trigger exists. The read-only inventory returned four Auth users and four profile rows.
-- Hosted application row counts: one team, one team member, one invitation, zero GitHub installations, zero synced repositories, and zero workflow runs.
+- Hosted application row counts: one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID in webhook events; ten callback states expired and unconsumed), zero synced repositories, and zero workflow runs.
 - Storage has zero buckets and zero objects. Storage system tables have RLS enabled; no application Storage policies were found. The application currently has no configured Storage workflow.
 - All 11 repository Edge Functions are present in the hosted project and report `ACTIVE`. Their gateway `verify_jwt` setting is false; user-facing handlers must therefore retain their own bearer-token validation and role checks, while webhook and scheduler endpoints must retain their separate signature/secret validation.
 
@@ -84,8 +84,10 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
 | AUD-06 | MEDIUM | Root `src/` duplicates `frontend/src/`; 17 of 30 paired source files differ. | Root package scripts and CI build `frontend/`; Vercel's configured root directory was not exposed by the read-only deployment metadata. Do not delete the duplicate until project root configuration is confirmed. |
 | AUD-07 | MEDIUM | Optional Cloudflare Workers AI provider can be invoked when all three server-side provider settings exist. | Secret values were not read. Confirm the provider remains unconfigured unless its usage is explicitly accepted within the zero-cost policy. Default diagnostics are deterministic rules, not an LLM. |
-| AUD-08 | LOW | Documentation still reports ten migrations and outdated zero-row/backlog figures in several files. | Updating the readiness register and configuration/operations docs on the audit branch. |
-| AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |\n| AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the audit documentation branch. |\n| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
+| AUD-09 | LOW | Documentation still reports old migration and webhook counts in several files. | Updated on the documentation branch. |
+| AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |
+| AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the documentation branch. |
+| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
 
 No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers remain.
 
