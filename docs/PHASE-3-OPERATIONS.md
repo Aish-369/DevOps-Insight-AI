@@ -71,16 +71,16 @@ These are aggregate counts only; no user email, token, secret or message body wa
 
 ## 4. GitHub App and webhook operations
 
-Current read-only webhook snapshot at 2026-12-06 12:36 UTC:
+Current read-only webhook snapshot at 2026-12-06 13:01:40 UTC:
 
 | Event status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,554 |
+| failed | `INSTALLATION_NOT_MAPPED` | 5,084 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
-| **Total** | | **5,153** |
+| **Total** | | **5,683** |
 
-The 5,153 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
+The 5,683 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
 
 Event breakdown:
 - `workflow_run`: 2,141 failed + 253 unmatched.
@@ -150,7 +150,7 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 - `TeamChatPage` currently joins a public channel and uses Broadcast typing plus Presence. `IncidentChatPage` uses a public channel for Postgres Changes.
 - Supabase documents that public channels skip RLS authorization when project-level "Allow public access" is enabled (the default). The current project's setting was not exposed by the connector and is **NOT VERIFIED**.
 - Postgres Changes on `team_messages` and `incident_messages` still apply the source tables' RLS policies; the current finding is public presence/typing metadata and spoofing, not proven message-body exposure.
-- Before production, add membership-scoped RLS policies on `realtime.messages`, set workspace channels to `private: true`, and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
+- PR #47 proposes membership-scoped RLS policies on `realtime.messages` and `private: true` channels; SQL policy tests pass in CI, but a full Realtime WebSocket join remains unverified. Before production, verify that handshake in a local Supabase stack and disable "Allow public access" in Realtime Settings. The project-level setting change requires separate approval. Do not ALTER the Realtime schema or create objects inside it; only supported RLS policy changes should be considered.
 - Main Team Chat loads the oldest 100 messages and merges realtime inserts without a bounded window. PR #41 fixes the latest-100 window and scopes extras; it is open and unmerged.
 - PR #45 adds immutable Team Chat metadata checks and stricter grants; it is open and unmerged.
 
