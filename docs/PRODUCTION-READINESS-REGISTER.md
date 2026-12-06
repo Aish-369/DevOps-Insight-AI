@@ -47,15 +47,23 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table currently contains 5,100 records:
+The live webhook table currently contains 5,153 records:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,501 |
+| failed | `INSTALLATION_NOT_MAPPED` | 4,554 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-There are currently zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. GitHub App installation, signed webhook ingestion, deduplication, retry recovery, and real failure-log analysis have not passed live acceptance. Do not replay or delete the backlog without a separately reviewed recovery plan.
+There are zero hosted GitHub installation mappings, zero repositories, and zero workflow runs. Webhook rows contain one distinct installation ID. The installation-state table has 10 rows: 10 expired, zero consumed and zero active unconsumed. GitHub App installation, signed webhook ingestion, deduplication, retry recovery, and real failure-log analysis have not passed live acceptance. Do not replay or delete the backlog without a separately reviewed recovery plan.
+
+### Deployed Edge Function source parity
+
+- 10 of 11 deployed entrypoint files match current main byte-for-byte.
+- The deployed `github-webhook` handler differs only by six relative import paths due to packaging; its shared webhook/auth/http/rate-limit files match main.
+- Deployed `complete-github-installation` v5, `sync-github-installation` v4 and `github-webhook` v5 match main, confirming the ownership risks are present in hosted code.
+- Deployed `analyze-failed-run` v6 (updated 2026-12-04) uses `ci-rules-v2` and omits the optional provider, while main uses `ci-rules-v3` and includes it. The production analyzer is stale.
+- No Git commit SHA is included in Supabase function metadata; source-file comparison was used.
 
 ### Supabase Advisor findings
 
@@ -69,15 +77,15 @@ There are currently zero hosted GitHub installation mappings, zero repositories,
 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
-| AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates on main use check-then-upsert/global-ID conflict patterns. Concurrent or cross-workspace events can reassign ownership. | PR #43 and PR #44 contain proposed fixes and tests; both remain open and unmerged. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,099 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
+| AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #43 and PR #44 contain proposed fixes and tests; both remain open and unmerged. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,152 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
 | AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
 | AUD-06 | MEDIUM | Root `src/` duplicates `frontend/src/`; 17 of 30 paired source files differ. | Root package scripts and CI build `frontend/`; Vercel's configured root directory was not exposed by the read-only deployment metadata. Do not delete the duplicate until project root configuration is confirmed. |
 | AUD-07 | MEDIUM | Optional Cloudflare Workers AI provider can be invoked when all three server-side provider settings exist. | Secret values were not read. Confirm the provider remains unconfigured unless its usage is explicitly accepted within the zero-cost policy. Default diagnostics are deterministic rules, not an LLM. |
 | AUD-08 | LOW | Documentation still reports ten migrations and outdated zero-row/backlog figures in several files. | Updating the readiness register and configuration/operations docs on the audit branch. |
-| AUD-09 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
+| AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |\n| AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the audit documentation branch. |\n| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
 
 No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers remain.
 
@@ -97,7 +105,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 5,099 failed/unmatched deliveries.
+- Recovery of the 5,152 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior against production.
