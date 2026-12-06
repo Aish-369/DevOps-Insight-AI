@@ -11,10 +11,10 @@ import {
   findGithubAppWebhookDeliveryId,
   redeliverGithubAppWebhookDelivery,
 } from "../_shared/github.ts";
+import { getWebhookReplayEligibility } from "../_shared/webhook-replay.ts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_DELIVERY_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 function replayErrorStatus(code: string): number {
   switch (code) {
@@ -115,28 +115,21 @@ Deno.serve(async (request: Request) => {
     if (!event) {
       throw new HttpError(404, "DELIVERY_NOT_FOUND", "The webhook delivery was not found.");
     }
-    if (event.status === "processed") {
-      throw new HttpError(409, "DELIVERY_ALREADY_PROCESSED", "This webhook delivery has already been processed.");
-    }
-    if (event.dead) {
-      throw new HttpError(409, "DELIVERY_DEAD_LETTERED", "This webhook delivery is dead-lettered and cannot be replayed.");
-    }
-    if (
-      event.status !== "failed" &&
-      !(event.status === "unmatched" && event.last_error === "INSTALLATION_NOT_MAPPED")
-    ) {
-      throw new HttpError(409, "DELIVERY_NOT_RETRYABLE", "This webhook delivery is not eligible for replay.");
-    }
-
-    const receivedAt = Date.parse(event.received_at);
-    if (!Number.isFinite(receivedAt) || Date.now() - receivedAt > MAX_DELIVERY_AGE_MS) {
-      throw new HttpError(410, "DELIVERY_EXPIRED", "GitHub's webhook redelivery window has expired.");
-    }
-    if (Number(event.attempts ?? 0) >= 8) {
-      throw new HttpError(429, "MAX_ATTEMPTS_REACHED", "This webhook delivery has reached its retry limit.");
-    }
-    if (event.installation_id === null) {
-      throw new HttpError(409, "INSTALLATION_NOT_MAPPED", "Connect the GitHub installation before replaying this delivery.");
+    const eligibility = getWebhookReplayEligibility(event, Date.now());
+    if (!eligibility.ok) {
+      const messages: Record<string, string> = {
+        DELIVERY_ALREADY_PROCESSED: "This webhook delivery has already been processed.",
+        DELIVERY_DEAD_LETTERED: "This webhook delivery is dead-lettered and cannot be replayed.",
+        DELIVERY_NOT_RETRYABLE: "This webhook delivery is not eligible for replay.",
+        DELIVERY_EXPIRED: "GitHub's webhook redelivery window has expired.",
+        MAX_ATTEMPTS_REACHED: "This webhook delivery has reached its retry limit.",
+        INSTALLATION_NOT_MAPPED: "Connect the GitHub installation before replaying this delivery.",
+      };
+      throw new HttpError(
+        replayErrorStatus(eligibility.code),
+        eligibility.code,
+        messages[eligibility.code] ?? "The webhook delivery is not eligible for replay.",
+      );
     }
 
     const { data: installation, error: installationError } = await context.admin
