@@ -65,6 +65,14 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 - Deployed `analyze-failed-run` v6 (updated 2026-12-04) uses `ci-rules-v2` and omits the optional provider, while main uses `ci-rules-v3` and includes it. The production analyzer is stale.
 - No Git commit SHA is included in Supabase function metadata; source-file comparison was used.
 
+### Realtime authorization
+
+- `realtime.messages` is RLS-enabled but has no policies.
+- `TeamChatPage.tsx` joins a public channel and uses Broadcast typing and Presence. `IncidentChatPage.tsx` uses a public channel for Postgres Changes only.
+- Supabase documents that when "Allow public access" is enabled (the default), public channels skip RLS authorization. The current project-level setting is not exposed and remains NOT VERIFIED.
+- Table-level Postgres Changes still use the RLS policies on `team_messages` and `incident_messages`; the finding is limited to presence/typing metadata and spoofing, not confirmed message-body exposure.
+- Before production: add membership-scoped policies to `realtime.messages`, set the client channels private, and disable "Allow public access". This project setting requires separate approval. Do not ALTER `realtime.messages`; RLS is already enabled and Supabase has locked the Realtime schema.
+
 ### Supabase Advisor findings
 
 - Security WARN: leaked-password protection is disabled. The current Supabase Free plan limitation is documented; do not upgrade or enable paid billing to clear this warning.
@@ -87,7 +95,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-09 | LOW | Documentation still reports old migration and webhook counts in several files. | Updated on the documentation branch. |
 | AUD-08 | MEDIUM | Deployed `analyze-failed-run` v6 is behind main: ruleset v2 vs v3 and optional provider code absent. | Deploy only after review and separate explicit approval. |
 | AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the documentation branch. |
-| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
+| AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |\n| AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | Add membership-scoped Realtime policies, use private channels, and obtain separate approval to disable public access before production. |
 
 No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers remain.
 
@@ -110,7 +118,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Recovery of the 5,152 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
-- Browser-level Team Chat multi-user behavior against production.
+- Browser-level Team Chat multi-user behavior and private Realtime authorization against production.
 - Representative production performance/load tests, retention policy and backup-restore drill.
 - Vercel project's configured root directory and environment-variable inventory. Secret values must not be read or copied into source.
 
