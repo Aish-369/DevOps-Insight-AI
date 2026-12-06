@@ -1049,6 +1049,22 @@ export async function handleGithubWebhook(
       );
     }
 
+    const { error: replayStatusError } = await admin
+      .from("webhook_replay_requests")
+      .update({
+        status: "processed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("delivery_id", deliveryId)
+      .in("status", ["requested", "accepted"]);
+    if (replayStatusError) {
+      throw new HttpError(
+        503,
+        "WEBHOOK_REPLAY_STATUS_SAVE_FAILED",
+        "Webhook replay status could not be saved.",
+      );
+    }
+
     await updateWebhookEvent(
       admin,
       deliveryId,
