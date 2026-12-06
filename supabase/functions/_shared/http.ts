@@ -1,55 +1,10 @@
 const DEFAULT_HEADERS = {
   "access-control-allow-headers":
-    "authorization, apikey, content-type, x-client-info, x-request-id",
+    "authorization, apikey, content-type, x-client-info",
   "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-max-age": "600",
   "vary": "Origin",
 };
-
-const requestIds = new WeakMap<Request, string>();
-
-function requestIdFor(request: Request): string {
-  const existing = requestIds.get(request);
-  if (existing) return existing;
-
-  const incoming = request.headers.get("x-request-id")?.trim() ?? "";
-  const requestId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(incoming)
-    ? incoming
-    : crypto.randomUUID();
-  requestIds.set(request, requestId);
-  return requestId;
-}
-
-function exposeHeader(headers: Headers, name: string): void {
-  const exposed = new Set(
-    (headers.get("access-control-expose-headers") ?? "")
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  exposed.add(name.toLowerCase());
-  headers.set("access-control-expose-headers", [...exposed].join(", "));
-}
-
-function logRequestFailure(
-  request: Request,
-  status: number,
-  code: string,
-  errorType?: string,
-): void {
-  const record = {
-    event: "edge_request_failed",
-    level: status >= 500 ? "error" : "warn",
-    request_id: requestIdFor(request),
-    method: request.method,
-    status,
-    code,
-    ...(errorType ? { error_type: errorType } : {}),
-  };
-  const serialized = JSON.stringify(record);
-  if (status >= 500) console.error(serialized);
-  else console.warn(serialized);
-}
 
 function isLoopbackOrigin(origin: string): boolean {
   try {
@@ -89,7 +44,6 @@ export function isAllowedOrigin(origin: string): boolean {
 
 export function corsHeaders(request: Request): Headers {
   const headers = new Headers(DEFAULT_HEADERS);
-  exposeHeader(headers, "x-request-id");
   const origin = request.headers.get("origin");
   if (origin && isAllowedOrigin(origin)) {
     headers.set("access-control-allow-origin", origin);
@@ -103,9 +57,7 @@ export function preflight(request: Request): Response | null {
   if (origin && !isAllowedOrigin(origin)) {
     return new Response(null, { status: 403 });
   }
-  const headers = corsHeaders(request);
-  headers.set("x-request-id", requestIdFor(request));
-  return new Response(null, { status: 204, headers });
+  return new Response(null, { status: 204, headers: corsHeaders(request) });
 }
 
 export function jsonResponse(
@@ -116,7 +68,6 @@ export function jsonResponse(
   const headers = corsHeaders(request);
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("cache-control", "no-store");
-  headers.set("x-request-id", requestIdFor(request));
   return new Response(JSON.stringify(body), { status, headers });
 }
 
@@ -145,7 +96,6 @@ export class HttpError extends Error {
 
 export function handleError(request: Request, error: unknown): Response {
   if (error instanceof HttpError) {
-    logRequestFailure(request, error.status, error.code);
     const body: Record<string, unknown> = {
       error: error.code,
       message: error.message,
@@ -159,17 +109,11 @@ export function handleError(request: Request, error: unknown): Response {
     );
     if (error.retryAfterSeconds !== undefined) {
       response.headers.set("retry-after", String(error.retryAfterSeconds));
-      exposeHeader(response.headers, "retry-after");
+      response.headers.set("access-control-expose-headers", "retry-after");
     }
     return response;
   }
   // Do not send database/provider response bodies or stack traces to browsers.
-  logRequestFailure(
-    request,
-    500,
-    "INTERNAL_ERROR",
-    error instanceof Error ? error.name : "unknown",
-  );
   return jsonResponse(
     request,
     {
