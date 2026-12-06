@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  getExpectedRepositoryCount,
   getForeignRepositoryIds,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
@@ -55,5 +56,26 @@ Deno.test("partial inventory callers can avoid stale reconciliation", () => {
       { github_repo_id: 10, team_id: "team-a", active: true },
     ], [10]),
     [],
+  );
+});
+
+Deno.test("missing total count with another page never marks the inventory complete", () => {
+  assertEquals(
+    getExpectedRepositoryCount(undefined, 100, 100, true),
+    Number.MAX_SAFE_INTEGER,
+  );
+});
+
+Deno.test("missing total count without another page uses the fully collected count", () => {
+  assertEquals(
+    getExpectedRepositoryCount(undefined, 100, 37, false),
+    137,
+  );
+});
+
+Deno.test("valid GitHub total count remains authoritative", () => {
+  assertEquals(
+    getExpectedRepositoryCount(237, 100, 100, true),
+    237,
   );
 });
