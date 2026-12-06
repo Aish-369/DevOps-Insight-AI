@@ -13,6 +13,8 @@ CREATE FUNCTION rpc_attack.accept_team_invitation_impl(text)
 RETURNS jsonb LANGUAGE sql AS $fake$
   SELECT '{"ok":true,"team_id":"62000000-0000-0000-0000-000000000001","role":"owner"}'::jsonb
 $fake$;
+GRANT USAGE ON SCHEMA rpc_attack TO authenticated;
+GRANT EXECUTE ON FUNCTION rpc_attack.accept_team_invitation_impl(text) TO authenticated;
 
 DO $permission_matrix$
 DECLARE
