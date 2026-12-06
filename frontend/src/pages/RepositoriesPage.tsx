@@ -1,327 +1,175 @@
-import { useMemo, useState, type FormEvent } from "react";
-
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { GitBranch, RefreshCw, Search } from "lucide-react";
+import { useWorkspaceOverview } from "../hooks/useWorkspaceOverview";
+import "./PlatformPages.css";
 
-import {
-  ArrowLeft,
-  Search,
-  RefreshCw,
-  GitBranch,
-  AlertCircle,
-} from "lucide-react";
-
-import RepositoryCard from "../components/github/RepositoryCard";
-import { useGitHubRepositories } from "../hooks/useGitHubRepositories";
-import { useGitHubUsername } from "../hooks/useGitHubUsername";
-import "../styles/RepositoriesPage.css";
+function formatDate(value: string | null): string {
+  if (!value) return "Not synced";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString();
+}
 
 export default function RepositoriesPage() {
-  // Store a username only when the user edits the input.
-  const [usernameDraft, setUsernameDraft] = useState<string | null>(null);
-
-  // Store search and language filter values.
-  const [search, setSearch] = useState("");
-  const [language, setLanguage] = useState("all");
-
-  // Load the username belonging to the signed-in user.
   const {
-    username,
-    loading: profileLoading,
-    saving,
-    error: profileError,
-    saveUsername,
-  } = useGitHubUsername();
-
-  // Use the saved username until the user edits the input.
-  const inputUsername = usernameDraft ?? username;
-
-  // Do not fetch GitHub data before the profile loads.
-  const activeUsername = profileLoading ? "" : username;
-
-  // Fetch public repositories for the saved username.
-  const {
-    profile,
+    teams,
+    teamId,
+    selectWorkspace,
     repositories,
+    activeRepositories,
     loading,
     error,
     refresh,
-  } = useGitHubRepositories(activeUsername);
+  } = useWorkspaceOverview();
+  const [search, setSearch] = useState("");
+  const [visibility, setVisibility] = useState("all");
+  const [status, setStatus] = useState("active");
 
-  // Save the entered username to the current user's profile.
-  async function handleConnect(event: FormEvent<HTMLFormElement>) {
-    // Prevent the browser from reloading the page.
-    event.preventDefault();
-
-    // Remove extra spaces from the username.
-    const cleanUsername = inputUsername.trim();
-
-    // Stop if the username is empty or the profile is busy.
-    if (!cleanUsername || profileLoading || saving) {
-      return;
-    }
-
-    // Save the username to Supabase.
-    const saved = await saveUsername(cleanUsername);
-
-    // Stop if the database update fails.
-    if (!saved) {
-      return;
-    }
-
-    // Keep the saved username in the input.
-    setUsernameDraft(cleanUsername);
-
-    // Reset search and language filters.
-    setSearch("");
-    setLanguage("all");
-
-    // Refresh when the saved username has not changed.
-    if (cleanUsername === username) {
-      refresh();
-    }
-  }
-
-  // Get unique programming languages from repositories.
-  const languages = useMemo(() => {
-    const values = repositories
-      .map((repository) => repository.language)
-      .filter((value): value is string => Boolean(value));
-
-    return [...new Set(values)].sort();
-  }, [repositories]);
-
-  // Filter repositories by name, description, and language.
   const filteredRepositories = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return repositories.filter((repository) => {
-      const query = search.toLowerCase().trim();
-
-      // Match repository name or description.
-      const matchesSearch =
-        repository.name.toLowerCase().includes(query) ||
-        (repository.description || "").toLowerCase().includes(query);
-
-      // Match the selected programming language.
-      const matchesLanguage =
-        language === "all" || repository.language === language;
-
-      return matchesSearch && matchesLanguage;
+      const matchesSearch = !query ||
+        repository.full_name.toLowerCase().includes(query) ||
+        (repository.default_branch ?? "").toLowerCase().includes(query);
+      const matchesVisibility = visibility === "all" ||
+        (visibility === "private" && repository.is_private) ||
+        (visibility === "public" && !repository.is_private);
+      const isActive = repository.active && !repository.archived;
+      const matchesStatus = status === "all" ||
+        (status === "active" && isActive) ||
+        (status === "inactive" && !isActive);
+      return matchesSearch && matchesVisibility && matchesStatus;
     });
-  }, [repositories, search, language]);
-
-  // Combine API and profile errors.
-  const displayError = profileError || error;
-
-  // Track loading for the current profile and GitHub data.
-  const isLoading = profileLoading || loading;
+  }, [repositories, search, visibility, status]);
 
   return (
-    <main className="repositories-page">
-      <div className="repositories-container">
-        {/* Back navigation */}
-        <Link to="/dashboard" className="repositories-back">
-          <ArrowLeft size={17} />
-          Back to dashboard
-        </Link>
+    <main className="platform-page platform-wide">
+      <header className="platform-header">
+        <div>
+          <p className="platform-eyebrow">DEVOPS INSIGHT AI / SOURCE CONTROL</p>
+          <h1>Connected repositories</h1>
+          <p>Repositories granted to this workspace through its GitHub App installation. Private and public repositories use the same authorized source of truth.</p>
+        </div>
+        <Link to="/dashboard">Back to dashboard</Link>
+      </header>
 
-        {/* Page header */}
-        <header className="repositories-header">
-          <div>
-            <span className="repositories-eyebrow">
-              DEVOPS INSIGHT AI
-            </span>
+      <section className="platform-card">
+        <label htmlFor="repositories-team">Workspace</label>
+        <select
+          id="repositories-team"
+          value={teamId}
+          onChange={(event) => selectWorkspace(event.target.value)}
+          disabled={loading || teams.length === 0}
+        >
+          {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+        </select>
+        <div className="platform-actions">
+          <button type="button" className="platform-secondary" onClick={refresh} disabled={loading}>
+            <RefreshCw size={16} /> Refresh
+          </button>
+          <Link to="/integrations">Manage GitHub installation</Link>
+          <Link to="/explore-repositories">Explore public repositories</Link>
+        </div>
+        {error && <p className="platform-error" role="alert">{error}</p>}
+      </section>
 
-            <h1>GitHub Repositories</h1>
-
-            <p>
-              Explore public repositories and monitor your
-              development projects from one workspace.
-            </p>
-          </div>
-
-          <div className="repositories-header-icon">
-            <GitBranch size={27} />
-          </div>
-        </header>
-
-        {/* GitHub username form */}
-        <section className="repositories-connect-panel">
-          <div className="repositories-section-heading">
-            <h2>Explore GitHub repositories</h2>
-
-            <p>
-              Enter a GitHub username to fetch public repositories.
-            </p>
-          </div>
-
-          <form
-            className="repositories-connect-form"
-            onSubmit={handleConnect}
-          >
-            <label
-              htmlFor="github-username"
-              className="repositories-sr-only"
-            >
-              GitHub username
-            </label>
-
-            <input
-              id="github-username"
-              type="text"
-              placeholder="Enter GitHub username"
-              value={inputUsername}
-              onChange={(event) => setUsernameDraft(event.target.value)}
-              disabled={profileLoading || saving}
-              required
-              pattern="[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?"
-              title="Enter a valid GitHub username."
-            />
-
-            {/* Save username and load repositories */}
-            <button type="submit" disabled={isLoading || saving}>
-              {isLoading || saving ? (
-                <RefreshCw size={18} className="repo-spin" />
-              ) : (
-                <GitBranch size={18} />
-              )}
-
-              {saving
-                ? "Saving..."
-                : profileLoading
-                  ? "Loading profile..."
-                  : loading
-                    ? "Loading..."
-                    : "Load repositories"}
-            </button>
-          </form>
-
-          <p className="repositories-hint">
-            Public repositories only. No GitHub token required.
-          </p>
+      {teams.length === 0 && !loading ? (
+        <section className="platform-card">
+          <h2>No workspace available</h2>
+          <p className="platform-muted">Create or join a workspace before connecting repositories.</p>
+          <Link to="/teams">Open workspaces</Link>
         </section>
-
-        {/* Show database or GitHub API errors */}
-        {displayError && (
-          <div className="repositories-error" role="alert">
-            <AlertCircle size={20} />
-            <span>{displayError}</span>
-          </div>
-        )}
-
-        {/* Loading state */}
-        {isLoading && (
-          <div className="repositories-status" role="status">
-            <RefreshCw size={23} className="repo-spin" />
-
-            <p>
-              {profileLoading
-                ? "Loading your profile..."
-                : "Fetching repositories from GitHub..."}
-            </p>
-          </div>
-        )}
-
-        {/* Display GitHub profile and repositories */}
-        {!isLoading && !displayError && profile && (
-          <>
-            <section className="repositories-profile">
-              <img
-                src={profile.avatar_url}
-                alt={`${profile.login}'s GitHub avatar`}
-              />
-
-              <div>
-                <h2>{profile.name || profile.login}</h2>
-
-                <p>@{profile.login}</p>
-
-                <span>
-                  {repositories.length} public repositories loaded
-                </span>
-              </div>
-
-              {/* Refresh GitHub API data */}
-              <button
-                className="repositories-refresh"
-                type="button"
-                onClick={refresh}
-                aria-label="Refresh repositories"
-              >
-                <RefreshCw size={18} />
-              </button>
-            </section>
-
-            {/* Search and language filters */}
-            <section className="repositories-toolbar">
-              <div className="repositories-search">
-                <Search size={18} />
-
-                <input
-                  type="search"
-                  placeholder="Search repositories..."
-                  aria-label="Search repositories"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </div>
-
-              <select
-                aria-label="Filter by language"
-                value={language}
-                onChange={(event) => setLanguage(event.target.value)}
-              >
-                <option value="all">All languages</option>
-
-                {languages.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </section>
-
-            {/* Repository count */}
-            <div className="repositories-results">
-              Showing {filteredRepositories.length} of{" "}
-              {repositories.length} repositories
+      ) : (
+        <section className="platform-card">
+          <div className="platform-run-heading">
+            <div>
+              <h2>Workspace repository inventory</h2>
+              <p className="platform-muted">
+                {loading ? "Loading repository inventory…" : activeRepositories.length + " active of " + repositories.length + " stored repository records"}
+              </p>
             </div>
-
-            {/* Repository cards */}
-            {filteredRepositories.length > 0 ? (
-              <section className="repositories-grid">
-                {filteredRepositories.map((repository) => (
-                  <RepositoryCard
-                    key={repository.id}
-                    repository={repository}
-                  />
-                ))}
-              </section>
-            ) : (
-              <div className="repositories-status">
-                <GitBranch size={28} />
-
-                <h3>No matching repositories</h3>
-
-                <p>
-                  Try another search or language filter.
-                </p>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Initial empty state */}
-        {!isLoading && !displayError && !profile && (
-          <div className="repositories-status">
-            <GitBranch size={32} />
-
-            <h3>Ready to explore GitHub?</h3>
-
-            <p>
-              Enter a username above to get started.
-            </p>
           </div>
-        )}
-      </div>
+
+          <div className="platform-actions">
+            <label className="platform-search">
+              <Search size={16} />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search repository or branch"
+                aria-label="Search connected repositories"
+              />
+            </label>
+            <label>
+              <span className="platform-sr-only">Visibility</span>
+              <select value={visibility} onChange={(event) => setVisibility(event.target.value)} aria-label="Filter by visibility">
+                <option value="all">All visibility</option>
+                <option value="private">Private</option>
+                <option value="public">Public</option>
+              </select>
+            </label>
+            <label>
+              <span className="platform-sr-only">Repository status</span>
+              <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by repository status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive / archived</option>
+                <option value="all">All statuses</option>
+              </select>
+            </label>
+          </div>
+
+          {loading ? (
+            <p className="platform-muted" role="status">Loading connected repositories…</p>
+          ) : filteredRepositories.length === 0 ? (
+            <div className="platform-empty-state">
+              <GitBranch size={24} />
+              <h3>{repositories.length === 0 ? "No connected repositories" : "No matching repositories"}</h3>
+              <p className="platform-muted">
+                {repositories.length === 0
+                  ? "Connect a GitHub App installation and synchronize its repository inventory. Public username lookups do not create workspace connections."
+                  : "Change the search or filters to see other repository records."}
+              </p>
+              {repositories.length === 0 && <Link to="/integrations">Connect GitHub App</Link>}
+            </div>
+          ) : (
+            <div className="platform-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Repository</th>
+                    <th>Visibility</th>
+                    <th>Default branch</th>
+                    <th>Status</th>
+                    <th>Last synchronized</th>
+                    <th>GitHub</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRepositories.map((repository) => {
+                    const isActive = repository.active && !repository.archived;
+                    return (
+                      <tr key={repository.github_repo_id}>
+                        <td><strong>{repository.full_name}</strong></td>
+                        <td>{repository.is_private ? "Private" : "Public"}</td>
+                        <td>{repository.default_branch ?? "—"}</td>
+                        <td>
+                          <span className={"platform-status " + (isActive ? "platform-status-success" : "platform-status-neutral")}>
+                            {repository.archived ? "Archived" : isActive ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                        <td>{formatDate(repository.last_synced_at)}</td>
+                        <td><a href={"https://github.com/" + repository.full_name} target="_blank" rel="noreferrer">Open ↗</a></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="platform-muted">Repository visibility and status come from the synchronized GitHub App installation. This page does not infer access from a public GitHub username.</p>
+        </section>
+      )}
     </main>
   );
 }
