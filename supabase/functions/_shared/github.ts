@@ -218,3 +218,166 @@ export async function githubInstallationRequest<T>(
     nextPage: /rel="next"/i.test(linkHeader),
   };
 }
+
+type GithubAppWebhookDelivery = {
+  id: number;
+  guid: string;
+  delivered_at: string;
+  status: string;
+  status_code: number;
+};
+
+function nextGithubPageUrl(linkHeader: string): string | null {
+  const nextLink = linkHeader.split(",").find((part) => /rel="next"/i.test(part));
+  const match = nextLink?.match(/<([^>]+)>/);
+  return match?.[1] ?? null;
+}
+
+/**
+ * Locate all recent attempts for one GitHub delivery GUID. GitHub lists
+ * deliveries newest-first; scan until the original delivery timestamp is
+ * crossed so a later successful redelivery cannot be missed.
+ */
+export async function findGithubAppWebhookDeliveryId(
+  deliveryGuid: string,
+  receivedAt: string,
+): Promise<number> {
+  const receivedAtMs = Date.parse(receivedAt);
+  if (!Number.isFinite(receivedAtMs)) {
+    throw new HttpError(400, "WEBHOOK_RECEIVED_AT_INVALID", "Webhook timestamp is invalid.");
+  }
+
+  const appJwt = await createGithubAppJwt();
+  const headers = {
+    authorization: "Bearer " + appJwt,
+    accept: "application/vnd.github+json",
+    "x-github-api-version": API_VERSION,
+  };
+  const cutoff = receivedAtMs - 5 * 60 * 1000;
+  const matches: GithubAppWebhookDelivery[] = [];
+  let nextUrl: string | null = API_BASE + "/app/hook/deliveries?per_page=100";
+  let reachedTimeBoundary = false;
+
+  for (let page = 0; page < 100 && nextUrl; page += 1) {
+    const response = await fetchWithRetry(nextUrl, { headers }, {
+      timeoutMs: 15_000,
+      maxRetries: 2,
+    });
+
+    if (!response.ok) {
+      console.error("GitHub webhook delivery lookup failed", {
+        status: response.status,
+        page: page + 1,
+      });
+      throw new HttpError(
+        502,
+        "GITHUB_DELIVERY_LOOKUP_FAILED",
+        "GitHub webhook delivery history could not be loaded.",
+      );
+    }
+
+    const pageData = await response.json() as unknown;
+    if (!Array.isArray(pageData)) {
+      throw new HttpError(
+        502,
+        "GITHUB_DELIVERY_RESPONSE_INVALID",
+        "GitHub returned an invalid webhook delivery list.",
+      );
+    }
+
+    const deliveries = pageData as GithubAppWebhookDelivery[];
+    for (const delivery of deliveries) {
+      if (delivery.guid === deliveryGuid) matches.push(delivery);
+    }
+
+    const oldestDelivery = deliveries[deliveries.length - 1];
+    if (oldestDelivery) {
+      const oldestTimestamp = Date.parse(oldestDelivery.delivered_at);
+      if (!Number.isFinite(oldestTimestamp)) {
+        throw new HttpError(
+          502,
+          "GITHUB_DELIVERY_TIMESTAMP_INVALID",
+          "GitHub returned an invalid webhook delivery timestamp.",
+        );
+      }
+      if (oldestTimestamp < cutoff) {
+        reachedTimeBoundary = true;
+        break;
+      }
+    }
+
+    nextUrl = nextGithubPageUrl(response.headers.get("link") ?? "");
+    if (!nextUrl) reachedTimeBoundary = true;
+  }
+
+  if (!reachedTimeBoundary) {
+    throw new HttpError(
+      503,
+      "GITHUB_DELIVERY_LOOKUP_LIMIT",
+      "GitHub delivery history is too large to search safely in one request.",
+    );
+  }
+
+  if (matches.length === 0) {
+    throw new HttpError(
+      404,
+      "GITHUB_DELIVERY_NOT_FOUND",
+      "The delivery was not found in GitHub's recent delivery history.",
+    );
+  }
+
+  if (matches.some((delivery) =>
+    delivery.status.toLowerCase() === "ok" ||
+    (delivery.status_code >= 200 && delivery.status_code < 300)
+  )) {
+    throw new HttpError(
+      409,
+      "GITHUB_DELIVERY_ALREADY_SUCCEEDED",
+      "GitHub already recorded a successful delivery attempt; replay was not requested.",
+    );
+  }
+
+  matches.sort((left, right) =>
+    Date.parse(right.delivered_at) - Date.parse(left.delivered_at)
+  );
+  return matches[0].id;
+}
+
+/**
+ * Request one GitHub redelivery. This POST is deliberately not retried:
+ * repeating it after a network timeout could create duplicate redelivery jobs.
+ */
+export async function redeliverGithubAppWebhookDelivery(
+  githubDeliveryId: number,
+): Promise<void> {
+  if (!Number.isSafeInteger(githubDeliveryId) || githubDeliveryId <= 0) {
+    throw new HttpError(400, "GITHUB_DELIVERY_ID_INVALID", "GitHub delivery ID is invalid.");
+  }
+
+  const appJwt = await createGithubAppJwt();
+  const response = await fetchWithTimeout(
+    API_BASE + "/app/hook/deliveries/" + githubDeliveryId + "/attempts",
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + appJwt,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": API_VERSION,
+      },
+    },
+    15_000,
+  );
+
+  if (response.status !== 202) {
+    console.error("GitHub webhook redelivery request failed", {
+      status: response.status,
+      githubDeliveryId,
+    });
+    throw new HttpError(
+      502,
+      "GITHUB_REDELIVERY_REQUEST_FAILED",
+      "GitHub did not accept the webhook redelivery request.",
+    );
+  }
+}
+
