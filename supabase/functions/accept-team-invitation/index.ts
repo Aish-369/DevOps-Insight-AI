@@ -41,7 +41,11 @@ function invitationError(code: string): HttpError {
         "This invitation has expired. Ask a team administrator to send a new one.",
       );
     case "RATE_LIMIT_EXCEEDED":
-      return new HttpError(429, code, "Too many requests. Please wait one minute and try again.");
+      return new HttpError(
+        429,
+        code,
+        "Too many requests. Please wait one minute and try again.",
+      );
     case "INVALID_TOKEN":
       return new HttpError(
         400,
