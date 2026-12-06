@@ -116,11 +116,15 @@ Recovery order:
 5. Replay a small, selected delivery first. Confirm webhook deduplication and workflow-run ingestion before increasing volume.
 6. Respect GitHub API `Retry-After` and rate-limit responses. Do not run a bulk replay of the historical backlog without a separately reviewed recovery plan.
 
+The production database does not contain `public.webhook_replay_requests`, and the `replay-github-webhook-delivery` Edge Function is not deployed. PR #44 contains the controlled replay migration/function, but it is not live.
+
+The deployed `sync-github-installation` is version 4 (updated 2026-12-04) and contains the older 6,037-byte `_shared/github.ts` helper without the GitHub rate-limit handling now present in `main` (8,074 bytes). PR #48's rate-limit changes are merged into `main`, but have not been deployed to this Edge Function.
+
 GitHub does not guarantee that failed deliveries will be automatically retried indefinitely. The observed failed/unmatched backlog must not be treated as recovered merely because a later webhook succeeds.
 
 ### 4.2 AI diagnosis
 
-The deployed `analyze-failed-run` function was version 6 and used deterministic `ci-rules-v2` analysis. The optional Cloudflare AI provider and stronger secret-redaction changes exist in source branches but are not deployed. Do not describe the live analyzer as using the optional external AI provider until a controlled deployment and live test confirm it.
+The deployed `analyze-failed-run` function was version 6 (updated 2026-12-04) and used deterministic `ci-rules-v2` analysis. The current source has `ci-rules-v3`, the optional Cloudflare AI fallback, and stronger secret redaction. Those changes are not deployed. Do not describe the live analyzer as using the optional external AI provider until a controlled deployment and live test confirm it.
 
 ### 4.3 Realtime chat
 
@@ -133,6 +137,8 @@ Supabase Free log retention is one day and the Free plan does not include log dr
 PR #44 adds server-generated request correlation IDs and structured error logs in the shared Edge Function HTTP helper. These changes are not yet verified on its latest commit or deployed. Until then, correlate webhook activity using the GitHub delivery ID, function invocation timestamps, and Supabase database/Edge logs.
 
 ## 5. Deployment and change controls
+
+The Vercel production alias currently points to a READY deployment built from commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`. Current `main` is `e0a8d17423aa613c4b87bed0c88915abd7027d20`, 17 commits ahead. The net frontend changes since the production deployment are test files only; the other changed files are Supabase Edge Function/shared backend code. The frontend runtime source is therefore unchanged by those 17 commits, but the deployed backend functions still need controlled deployment. PR preview builds are currently blocked by Vercel's build-rate limit; no paid upgrade was attempted.
 
 - Production database inspection is read-only unless a specific change is approved.
 - Never run `db push`, remote `db reset`, migration repair, or production restore without explicit approval.
