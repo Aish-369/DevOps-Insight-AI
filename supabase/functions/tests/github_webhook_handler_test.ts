@@ -601,7 +601,6 @@ Deno.test("webhook handler does not acknowledge a missing-installation event whe
   });
 });
 
-
 Deno.test("installation deletion deactivates repository mappings", async () => {
   const mock = mockAdmin({
     installationId: 456,
