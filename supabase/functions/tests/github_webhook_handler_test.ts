@@ -154,10 +154,11 @@ interface RepositoryMockConfig {
   failUpdateTables?: string[];
 }
 
-class MockSupabaseQuery implements PromiseLike<{
-  data: unknown;
-  error: { message: string } | null;
-}> {
+class MockSupabaseQuery implements
+  PromiseLike<{
+    data: unknown;
+    error: { message: string } | null;
+  }> {
   private readonly filters: MockFilter[] = [];
 
   constructor(
@@ -458,7 +459,6 @@ Deno.test("repository removal deactivates mapping and blocks later workflow job 
   assertEquals(workflowResponse.status, 500);
   assertEquals(mock.writes.pendingJobs.length, 0);
 });
-
 
 Deno.test("webhook handler does not acknowledge an event when processed status cannot be persisted", async () => {
   const mock = mockAdmin({
