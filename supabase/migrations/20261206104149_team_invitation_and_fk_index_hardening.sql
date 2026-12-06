@@ -271,10 +271,95 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.manage_team_member_impl(
+  p_team_id uuid,
+  p_user_id uuid,
+  p_action text,
+  p_role text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_actor_id uuid := auth.uid();
+  v_actor_role text;
+  v_target_role text;
+  v_rows integer;
+BEGIN
+  IF v_actor_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'AUTH_REQUIRED');
+  END IF;
+  IF p_team_id IS NULL OR p_user_id IS NULL
+     OR p_action NOT IN ('remove', 'set_role') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'INVALID_MEMBER');
+  END IF;
+  IF v_actor_id = p_user_id THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'SELF_MANAGEMENT_BLOCKED');
+  END IF;
+
+  SELECT role INTO v_actor_role
+  FROM public.team_members
+  WHERE team_id = p_team_id AND user_id = v_actor_id
+  FOR UPDATE;
+  IF NOT FOUND OR v_actor_role NOT IN ('owner', 'admin') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'TEAM_ADMIN_REQUIRED');
+  END IF;
+
+  SELECT role INTO v_target_role
+  FROM public.team_members
+  WHERE team_id = p_team_id AND user_id = p_user_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'TEAM_MEMBER_NOT_FOUND');
+  END IF;
+  IF v_target_role = 'owner' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'OWNER_MEMBERSHIP_PROTECTED');
+  END IF;
+  IF v_actor_role = 'admin' AND v_target_role <> 'member' THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'OWNER_PERMISSION_REQUIRED');
+  END IF;
+
+  IF p_action = 'set_role' THEN
+    IF p_role IS NULL OR p_role NOT IN ('member', 'admin') THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'INVALID_ROLE');
+    END IF;
+    IF v_actor_role <> 'owner' AND p_role <> 'member' THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'OWNER_PERMISSION_REQUIRED');
+    END IF;
+
+    UPDATE public.team_members
+    SET role = p_role
+    WHERE team_id = p_team_id AND user_id = p_user_id;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows <> 1 THEN
+      RAISE EXCEPTION 'Membership role update lost its locked target row';
+    END IF;
+    RETURN jsonb_build_object(
+      'ok', true, 'action', 'set_role',
+      'previous_role', v_target_role, 'role', p_role
+    );
+  END IF;
+
+  DELETE FROM public.team_members
+  WHERE team_id = p_team_id AND user_id = p_user_id;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'Membership removal lost its locked target row';
+  END IF;
+  RETURN jsonb_build_object(
+    'ok', true, 'action', 'remove', 'previous_role', v_target_role
+  );
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION private.create_team_invitation_impl(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.manage_team_member_impl(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.accept_team_invitation_impl(text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.revoke_team_invitation_impl(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.create_team_invitation_impl(uuid, text, text, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.manage_team_member_impl(uuid, uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.accept_team_invitation_impl(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.revoke_team_invitation_impl(uuid, uuid) TO authenticated;
 
@@ -294,6 +379,23 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.create_team_invitation(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_team_invitation(uuid, text, text, text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.manage_team_member(
+  p_team_id uuid,
+  p_user_id uuid,
+  p_action text,
+  p_role text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT private.manage_team_member_impl(p_team_id, p_user_id, p_action, p_role);
+$function$;
+
+REVOKE ALL ON FUNCTION public.manage_team_member(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.manage_team_member(uuid, uuid, text, text) TO authenticated;
 
 -- Expose only SECURITY INVOKER RPC wrappers in the PostgREST schema. The
 -- privileged implementations stay in the non-exposed private schema.
