@@ -155,7 +155,8 @@ interface RepositoryMockConfig {
   failUpdateTables?: string[];
 }
 
-class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: string } | null }> {
+class MockSupabaseQuery
+  implements PromiseLike<{ data: unknown; error: { code: string } | null }> {
   private readonly filters: MockFilter[] = [];
   private updated = false;
 
@@ -251,7 +252,8 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
     }
 
     if (this.table === "webhook_events" && this.updated) {
-      const failed = this.config.failUpdateTables?.includes(this.table) ?? false;
+      const failed = this.config.failUpdateTables?.includes(this.table) ??
+        false;
       return Promise.resolve({
         data: failed ? null : { delivery_id: "delivery-persisted" },
         error: failed ? { code: "08006" } : null,
@@ -311,13 +313,17 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
     return Promise.resolve({ data: null, error: null });
   }
 
-  then<TResult1 = { data: unknown; error: { code: string } | null }, TResult2 = never>(
+  then<
+    TResult1 = { data: unknown; error: { code: string } | null },
+    TResult2 = never,
+  >(
     onfulfilled?: (
       value: { data: unknown; error: { code: string } | null },
     ) => TResult1 | PromiseLike<TResult1>,
     onrejected?: (reason: unknown) => TResult2 | PromiseLike<TResult2>,
   ): PromiseLike<TResult1 | TResult2> {
-    const failed = this.updated && (this.config.failUpdateTables?.includes(this.table) ?? false);
+    const failed = this.updated &&
+      (this.config.failUpdateTables?.includes(this.table) ?? false);
     return Promise.resolve({
       data: null,
       error: failed ? { code: "08006" } : null,
@@ -327,7 +333,11 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
 
 function mockAdmin(config: RepositoryMockConfig): {
   client: ReturnType<WebhookHandlerDependencies["createAdminClient"]>;
-  writes: { pendingJobs: unknown[]; pendingUpdates: unknown[]; replayUpdates: unknown[] };
+  writes: {
+    pendingJobs: unknown[];
+    pendingUpdates: unknown[];
+    replayUpdates: unknown[];
+  };
 } {
   const writes = {
     pendingJobs: [] as unknown[],
@@ -385,7 +395,10 @@ Deno.test("workflow_job webhook is processed for its active repository installat
   assertEquals(response.status, 200);
   assertEquals(mock.writes.pendingJobs.length, 1);
   assertEquals(mock.writes.replayUpdates.length, 1);
-  assertEquals((mock.writes.replayUpdates[0] as Record<string, unknown>).status, "processed");
+  assertEquals(
+    (mock.writes.replayUpdates[0] as Record<string, unknown>).status,
+    "processed",
+  );
 });
 
 Deno.test("workflow_job pending duplicate owned by another workspace is not reassigned", async () => {
