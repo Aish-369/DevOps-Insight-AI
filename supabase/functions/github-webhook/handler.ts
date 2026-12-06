@@ -761,10 +761,10 @@ export async function handleGithubWebhook(
         .eq("delivery_id", deliveryId);
       if (processedError) {
         return jsonResponse(
-          request,
-          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
-          503,
-        );
+        request,
+        { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+        503,
+      );
       }
       return jsonResponse(request, { ok: true });
     }
@@ -992,10 +992,10 @@ export async function handleGithubWebhook(
       .eq("delivery_id", deliveryId);
     if (failureStatusError) {
       return jsonResponse(
-          request,
-          { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
-          503,
-        );
+        request,
+        { error: "WEBHOOK_STATUS_PERSIST_FAILED" },
+        503,
+      );
     }
     return jsonResponse(request, { error: "WEBHOOK_PROCESSING_FAILED" }, 500);
   }
