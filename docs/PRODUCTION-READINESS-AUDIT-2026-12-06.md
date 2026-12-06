@@ -246,3 +246,10 @@ All 9,248 failed/unmatched rows have one attempt, are not dead-lettered, and ref
 The oldest unmatched delivery was received at **2026-12-04 16:10:50 UTC**. Its three-day replay cutoff is **2026-12-07 16:10:50 UTC**, approximately **25 hours 8 minutes** after this snapshot. PR #44's replay migration/Edge Function are not deployed, so no replay can be performed safely yet.
 
 Additional verified production gaps: deployed failure analyzer is v6/rules v2 while main is rules v3; main uses deterministic rules with an optional Cloudflare Workers AI provider path, not an OpenAI/Anthropic integration. The deployed version omits that optional provider path. No real workflow run exists to validate diagnosis. The production GitHub installation and repository upsert paths still contain the ownership-conflict behavior addressed in PR #44; no rows currently exist in those tables.
+
+
+### Deployment and active-frontend verification
+
+- Vercel's latest production deployment is `READY` for main SHA `59cd017e`, but project SSO protection is `all_except_custom_domains` and the configured domains are all `.vercel.app`; no custom domain is present. The production app is therefore not publicly accessible to unauthenticated client users.
+- Latest PR-head Vercel checks are failing/blocked. The newest available READY previews are stale: PR #44 preview SHA `5ac1e646` vs head `fe7c9a06`; PR #47 preview SHA `021d2231` vs head `362be82a`; PR #45 preview SHA `998a0527` vs head `e63c60fe`. PR #46 has no preview deployment. Do not use these stale previews as acceptance evidence. No paid upgrade was made.
+- Root `package.json` delegates build/test/lint/typecheck to `frontend`; `frontend/package.json` runs Vite. The duplicate root `src/` tree contains a visible “Workspace settings are coming soon” notice, while the active `frontend/src/pages/TeamsPage.tsx` has functional workspace/member/invitation controls and no such placeholder. The deployment file-tree API is unavailable, so keep the root duplicate as a maintainability finding and do not delete it without a complete build-root verification.
