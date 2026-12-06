@@ -91,7 +91,7 @@ SELECT
     ELSE NULL END,
   now() - (g % 100000) * interval '1 second'
 FROM generate_series(1, 100000) AS g
-WHERE g % 3 <> 0;
+WHERE g % 3 <> 0 OR g < 51;
 
 INSERT INTO public.team_messages
   (id, team_id, sender_id, body, reply_to_message_id, pinned_at, pinned_by, created_at)
@@ -100,14 +100,14 @@ SELECT
   md5('pr45-performance-team-' || (((g - 1) % 50) + 1))::uuid,
   ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid,
   'Synthetic team message ' || g,
-  md5('pr45-performance-message-' || (g - 1))::uuid,
+  md5('pr45-performance-message-' || (g - 50))::uuid,
   CASE WHEN g % 100 = 50 THEN now() ELSE NULL END,
   CASE WHEN g % 100 = 50
     THEN '70000000-0000-0000-0000-000000000050'::uuid
     ELSE NULL END,
   now() - (g % 100000) * interval '1 second'
 FROM generate_series(1, 100000) AS g
-WHERE g % 3 = 0;
+WHERE g % 3 = 0 AND g >= 51;
 
 INSERT INTO public.team_message_reactions
   (message_id, team_id, user_id, emoji)
@@ -245,7 +245,7 @@ WHERE pinned_by = '70000000-0000-0000-0000-000000000050';
 \echo 'Reply target lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT id, team_id
 FROM public.team_messages
-WHERE reply_to_message_id = md5('pr45-performance-message-50000')::uuid;
+WHERE reply_to_message_id = md5('pr45-performance-message-49999')::uuid;
 
 \echo 'Team-message sender lookup'
 EXPLAIN (ANALYZE, BUFFERS, SUMMARY) SELECT id, team_id, created_at
