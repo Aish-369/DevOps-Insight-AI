@@ -56,7 +56,6 @@ export function getExpectedRepositoryCount(
   return hasNextPage ? Number.MAX_SAFE_INTEGER : collectedCount + pageCount;
 }
 
-
 export type RepositoryPageDecision =
   | "complete"
   | "continue"
