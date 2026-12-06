@@ -217,7 +217,12 @@ BEGIN
     FROM pg_proc AS procedure_row
     WHERE procedure_row.oid = 'private.enforce_chat_write_rate_limit()'::regprocedure
       AND procedure_row.prosecdef
-      AND procedure_row.proconfig @> ARRAY['search_path=']
+      AND EXISTS (
+        SELECT 1
+        FROM unnest(procedure_row.proconfig) AS setting(value)
+        WHERE split_part(setting.value, '=', 1) = 'search_path'
+          AND btrim(split_part(setting.value, '=', 2), '"') = ''
+      )
   ) THEN
     RAISE EXCEPTION 'Chat write rate-limit trigger function must be SECURITY DEFINER with an empty search_path';
   END IF;
