@@ -53,7 +53,5 @@ export function getExpectedRepositoryCount(
   ) {
     return reportedTotal;
   }
-  return hasNextPage
-    ? Number.MAX_SAFE_INTEGER
-    : collectedCount + pageCount;
+  return hasNextPage ? Number.MAX_SAFE_INTEGER : collectedCount + pageCount;
 }
