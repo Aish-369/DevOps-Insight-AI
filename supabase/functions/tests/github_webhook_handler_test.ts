@@ -198,7 +198,10 @@ class MockSupabaseQuery
     ) {
       this.config.active = false;
     }
-    if (this.table === "github_installations" && typeof values === "object" && values !== null) {
+    if (
+      this.table === "github_installations" && typeof values === "object" &&
+      values !== null
+    ) {
       if ("suspended_at" in values) {
         this.config.suspendedAt = values.suspended_at as string | null;
       }
