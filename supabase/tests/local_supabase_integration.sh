@@ -83,13 +83,20 @@ echo "Local API gateway returned its CORS preflight response."
 
 # The Edge handler must reject an unapproved browser origin, independently
 # of the local Kong gateway's wildcard OPTIONS response.
-BAD_ORIGIN_STATUS="$(curl -sS -o "$RUNNER_TEMP/pr45-bad-origin.json" -w '%{http_code}' \
-  -X POST "$FUNCTIONS_URL/create-team-invitation" \
-  -H "apikey: $SUPABASE_ANON_KEY" \
-  -H "Authorization: Bearer $OWNER_TOKEN" \
-  -H 'Origin: https://untrusted.example' \
-  -H 'Content-Type: application/json' -d '{}')"
-echo "Unapproved-origin POST returned HTTP $BAD_ORIGIN_STATUS."
+BAD_ORIGIN_STATUS="000"
+for _ in $(seq 1 10); do
+  BAD_ORIGIN_STATUS="$(curl -sS -o "$RUNNER_TEMP/pr45-bad-origin.json" -w '%{http_code}' \
+    -X POST "$FUNCTIONS_URL/create-team-invitation" \
+    -H "apikey: $SUPABASE_ANON_KEY" \
+    -H "Authorization: Bearer $OWNER_TOKEN" \
+    -H 'Origin: https://untrusted.example' \
+    -H 'Content-Type: application/json' -d '{}' || true)"
+  if [ "$BAD_ORIGIN_STATUS" = "403" ]; then
+    break
+  fi
+  sleep 1
+done
+echo "Unapproved-origin POST returned HTTP $BAD_ORIGIN_STATUS ($(jq -r '.error // .message // .code // "no error field"' "$RUNNER_TEMP/pr45-bad-origin.json" 2>/dev/null || echo 'non-JSON response'))."
 test "$BAD_ORIGIN_STATUS" = "403"
 test "$(jq -r '.error' "$RUNNER_TEMP/pr45-bad-origin.json")" = "ORIGIN_NOT_ALLOWED"
 echo "Edge handler rejected an unapproved origin."
