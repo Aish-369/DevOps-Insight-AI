@@ -258,14 +258,18 @@ export function useWorkspaceOverview() {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [teamId, refreshVersion, runLimit]);
+  }, [teamId, runLimit]);
 
   useEffect(() => {
-    void loadData();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadData();
+    });
     return () => {
+      active = false;
       requestSequence.current += 1;
     };
-  }, [loadData]);
+  }, [loadData, refreshVersion]);
 
   const selectWorkspace = useCallback((nextTeamId: string) => {
     setTeamId(nextTeamId);
