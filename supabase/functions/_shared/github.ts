@@ -257,6 +257,7 @@ export async function githubInstallationRequest<T>(
         503,
         "GITHUB_RATE_LIMITED",
         `GitHub API rate limit reached. Retry in approximately ${retryAfterSeconds} seconds.`,
+        retryAfterSeconds,
       );
     }
     console.error("GitHub installation API request failed", {
