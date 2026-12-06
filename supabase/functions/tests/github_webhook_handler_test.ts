@@ -530,7 +530,6 @@ Deno.test("repository removal deactivates mapping and blocks later workflow job 
   assertEquals(mock.writes.pendingJobs.length, 0);
 });
 
-
 Deno.test("webhook handler does not acknowledge an event when processed status cannot be persisted", async () => {
   const mock = mockAdmin({
     installationId: 456,
