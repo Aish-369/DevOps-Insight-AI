@@ -1,8 +1,8 @@
 import { assertEquals } from "@std/assert";
 import {
   getExpectedRepositoryCount,
-  getRepositoryPageDecision,
   getForeignRepositoryIds,
+  getRepositoryPageDecision,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
 
