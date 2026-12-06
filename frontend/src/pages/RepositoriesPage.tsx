@@ -16,7 +16,6 @@ export default function RepositoriesPage() {
     teamId,
     selectWorkspace,
     repositories,
-    activeRepositories,
     activeRepositoryCount,
     totalRepositories,
     loadMoreRepositories,
