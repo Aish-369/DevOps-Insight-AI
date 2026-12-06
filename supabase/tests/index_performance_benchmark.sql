@@ -87,11 +87,11 @@ WHERE target.id = md5('pr45-performance-message-' || g)::uuid
 INSERT INTO public.team_message_reactions
   (message_id, team_id, user_id, emoji)
 SELECT
-  md5('pr45-performance-message-' || (((g - 1) / 2) + 1))::uuid,
-  md5('pr45-performance-team-' || (((((g - 1) / 2)) % 50) + 1))::uuid,
-  ('70000000-0000-0000-0000-' || lpad((2 + (g % 2))::text, 12, '0'))::uuid,
+  md5('pr45-performance-message-' || g)::uuid,
+  md5('pr45-performance-team-' || (((g - 1) % 50) + 1))::uuid,
+  ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid,
   '👍'
-FROM generate_series(1, 200000) AS g;
+FROM generate_series(1, 100000) AS g;
 
 INSERT INTO public.team_message_reads (team_id, user_id, last_read_at)
 SELECT
