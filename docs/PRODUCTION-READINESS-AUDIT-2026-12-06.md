@@ -183,11 +183,11 @@ FIXED IN UNMERGED PR #47: the frontend still writes `team_messages`, `incident_m
 
 Main `fetchWithRetry` respects `Retry-After` for secondary limits but does not use `X-RateLimit-Reset` when GitHub returns `403` with `X-RateLimit-Remaining: 0`. It can spend its short retry budget before the primary reset window and then map the response to a generic `502`, without telling the caller when to retry. PR #44 integrates PR #48's reset-window parsing, actionable `503 GITHUB_RATE_LIMITED` responses and primary/secondary limit tests. The consolidated CI passed; the fix is not merged.
 
-### AUD-19 — HIGH: Vercel public production access is not established
+### AUD-19 — LOW / PARTIALLY VERIFIED: Vercel production-domain access
 
-Read-only Vercel project metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. The configured domains are only Vercel-managed `.vercel.app` hostnames; no custom domain is configured. The current production deployment `dpl_Bau6hsKHA6W8GyBAH8F8D2aMjyXm` is READY for main SHA `59cd017e81887bfef2aa022f0b1d11a02a07e75e`, but the project protection setting means anonymous access to the Vercel-managed production URL is not established and may be gated by Vercel Authentication. The web reader could not verify anonymous access.
+Read-only Vercel metadata reports `ssoProtection.enabled = true` and `deploymentType = all_except_custom_domains`. The project-domain API separately confirms that `dev-ops-insight-ai.vercel.app` is verified and assigned to the Production environment (`production=true`). Vercel documents Standard Protection as protecting previews and generated deployment URLs while leaving domains assigned to Production public. Based on the current metadata, the canonical production alias should therefore be publicly reachable while preview/generated deployment URLs remain protected.
 
-Vercel documents Standard Protection as protecting preview/deployment URLs while leaving the production domain public; All Deployments protection also protects production. The current `all_except_custom_domains` scope is not the Standard Protection setting. Before launch, verify access in a clean unauthenticated browser and, if public SaaS access is intended, request approval to change the project scope to Standard Protection (`prod_deployment_urls_and_all_previews`). This is a Vercel project setting change; no change was made. Standard Protection is available on Hobby, so no paid upgrade is required.
+A clean unauthenticated browser request was not completed, so public reachability remains PARTIALLY VERIFIED. No protection change is indicated by the available evidence; do not change the setting without a separate reason and approval.
 
 ### AUD-18 — LOW: Team Chat presence and typing sender identity is client-controlled
 
