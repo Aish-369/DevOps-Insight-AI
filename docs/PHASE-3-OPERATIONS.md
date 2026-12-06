@@ -71,22 +71,22 @@ These are aggregate counts only; no user email, token, secret or message body wa
 
 ## 4. GitHub App and webhook operations
 
-Current read-only webhook snapshot at 2026-12-06 13:11:22 UTC:
+Current read-only webhook snapshot at 2026-12-06 13:32:15 UTC:
 
 | Event status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 5,583 |
+| failed | `INSTALLATION_NOT_MAPPED` | 7,125 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
-| **Total** | | **6,182** |
+| **Total** | | **7,724** |
 
-The 6,182 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
+The 7,724 event rows reference one distinct installation ID. All have one recorded attempt and `dead = false`. There are zero installation mappings, repositories and workflow runs. The installation-state table has 10 rows: all 10 are expired; zero are consumed and zero are active/unconsumed.
 
 Event breakdown:
-- `workflow_run`: 2,575 failed + 253 unmatched.
-- `workflow_job`: 2,420 failed + 252 unmatched.
-- `push`: 301 failed + 54 unmatched.
-- `pull_request`: 287 failed + 37 unmatched.
+- `workflow_run`: 3,270 failed + 253 unmatched.
+- `workflow_job`: 3,089 failed + 252 unmatched.
+- `push`: 388 failed + 54 unmatched.
+- `pull_request`: 378 failed + 37 unmatched.
 - `installation_repositories`: 2 unmatched.
 - `installation`: 1 processed.
 
