@@ -55,3 +55,23 @@ export function getExpectedRepositoryCount(
   }
   return hasNextPage ? Number.MAX_SAFE_INTEGER : collectedCount + pageCount;
 }
+
+
+export type RepositoryPageDecision =
+  | "complete"
+  | "continue"
+  | "empty_with_next_page"
+  | "page_limit";
+
+/** A repository inventory is complete only when GitHub explicitly has no next page. */
+export function getRepositoryPageDecision(
+  page: number,
+  pageItemCount: number,
+  hasNextPage: boolean,
+  maxPages = 50,
+): RepositoryPageDecision {
+  if (!hasNextPage) return "complete";
+  if (pageItemCount === 0) return "empty_with_next_page";
+  if (page >= maxPages) return "page_limit";
+  return "continue";
+}
