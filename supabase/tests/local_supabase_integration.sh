@@ -89,6 +89,7 @@ BAD_ORIGIN_STATUS="$(curl -sS -o "$RUNNER_TEMP/pr45-bad-origin.json" -w '%{http_
   -H "Authorization: Bearer $OWNER_TOKEN" \
   -H 'Origin: https://untrusted.example' \
   -H 'Content-Type: application/json' -d '{}')"
+echo "Unapproved-origin POST returned HTTP $BAD_ORIGIN_STATUS."
 test "$BAD_ORIGIN_STATUS" = "403"
 test "$(jq -r '.error' "$RUNNER_TEMP/pr45-bad-origin.json")" = "ORIGIN_NOT_ALLOWED"
 echo "Edge handler rejected an unapproved origin."
