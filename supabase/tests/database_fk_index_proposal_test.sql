@@ -1,8 +1,11 @@
 BEGIN;
 
--- Validate both the seven additive FK indexes and the pre-existing indexes
--- whose coverage must not be lost. This is run only against the disposable
--- PostgreSQL service in Database Security CI.
+-- Validate the seven additive FK indexes and pre-existing index coverage.
+-- The incident_messages composite FK declares (github_run_id, team_id), while
+-- its existing query index begins (team_id, github_run_id). Both FK columns
+-- are equality-constrained, so that leading pair covers the FK probe in either
+-- order; the benchmark records the exact FOR KEY SHARE plan. This runs only in
+-- disposable PostgreSQL CI.
 DO $fk_index_coverage$
 DECLARE
   expected record;
@@ -121,5 +124,53 @@ BEGIN
   END LOOP;
 END
 $fk_index_coverage$;
+
+
+-- The FK's declared column order differs from the existing index order.
+-- Verify that both referenced columns are present in the index's first two
+-- key positions; the benchmark below separately confirms the planner uses it
+-- for the exact key-share lookup performed by a parent-row delete.
+DO $composite_fk_coverage$
+DECLARE
+  fk_columns text[];
+  index_columns text[];
+BEGIN
+  SELECT array_agg(a.attname::text ORDER BY key_column.ordinality)
+    INTO fk_columns
+  FROM pg_constraint con
+  CROSS JOIN LATERAL unnest(con.conkey) WITH ORDINALITY
+    AS key_column(attnum, ordinality)
+  JOIN pg_attribute a
+    ON a.attrelid = con.conrelid
+   AND a.attnum = key_column.attnum
+  WHERE con.conrelid = 'public.incident_messages'::regclass
+    AND con.conname = 'incident_messages_workflow_run_fkey';
+
+  SELECT array_agg(a.attname::text ORDER BY key_column.ordinality)
+    INTO index_columns
+  FROM pg_index ix
+  JOIN pg_class idx ON idx.oid = ix.indexrelid
+  CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY
+    AS key_column(attnum, ordinality)
+  JOIN pg_attribute a
+    ON a.attrelid = ix.indrelid
+   AND a.attnum = key_column.attnum
+  WHERE idx.oid = to_regclass('public.incident_messages_team_run_created_idx')
+    AND key_column.ordinality <= ix.indnkeyatts;
+
+  IF fk_columns IS DISTINCT FROM ARRAY['github_run_id','team_id']::text[] THEN
+    RAISE EXCEPTION 'Unexpected incident_messages workflow FK columns: %', fk_columns;
+  END IF;
+  IF index_columns IS NULL
+     OR NOT (
+       index_columns[1:2] @> fk_columns
+       AND fk_columns @> index_columns[1:2]
+     ) THEN
+    RAISE EXCEPTION
+      'Existing incident_messages composite index does not cover FK columns: index %, FK %',
+      index_columns, fk_columns;
+  END IF;
+END
+$composite_fk_coverage$;
 
 ROLLBACK;
