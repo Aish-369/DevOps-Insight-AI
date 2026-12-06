@@ -203,15 +203,15 @@ Do not merge PR #45 until its 155-ahead/2-behind history divergence, historical 
 
 ## 14. Required release gates
 
-- [ ] Review and merge the workspace ownership fixes in PRs #43 and #44 only after reviewing their full diffs and test evidence.
+- [ ] Review the consolidated PR #44 GitHub integration fixes (including source work from PRs #39, #42, #43 and #48); merge only after full diff review and hosted non-production acceptance.
 - [ ] Review PR #45 transactional invitation/member operations, Team Chat metadata hardening, function privileges and FK indexes. Keep it open until migration history and hosted acceptance plans are reconciled.
-- [ ] Review PR #39 retry classification and plan controlled GitHub redelivery after a valid installation mapping exists.
+- [ ] After PR #44 is reviewed/deployed under separate approval and a valid installation mapping exists, plan controlled GitHub redelivery; do not replay the production backlog before that.
 - [ ] Complete a controlled GitHub App callback and prove one installation mapping, repository sync, signed webhook, dedupe and failure analysis.
 - [ ] Reconcile the two Team Chat migration version mismatches without rewriting applied history.
 - [ ] Generate and test the Realtime authorization migration locally; obtain separate approval before disabling production "Allow public access".
 - [ ] Verify live Auth settings and the Owner/Admin/Member matrix with separate test accounts.
-- [ ] Test invitations, revocation races, Team Chat, incident chat, alerts and GitHub callback in browser-level tests.
-- [ ] Test real failure-log ingestion and deterministic diagnosis; verify optional AI remains disabled under the zero-cost policy.
+- [ ] Test invitations, revocation races, Team Chat, incident chat, alerts and GitHub callback in browser-level tests. PR #47's 11 Playwright tests pass, but live Realtime WebSocket acceptance and chat write rate limits remain outstanding.
+- [ ] Test real failure-log ingestion and deterministic diagnosis; verify optional Cloudflare Workers AI remains unconfigured under the zero-cost policy. Deployed analyzer v6 is stale (rules v2 vs main v3).
 - [ ] Verify alert provider and scheduler configuration, then perform a controlled test delivery.
 - [ ] Run representative performance tests and a backup/restore drill.
 - [ ] Verify branch protection, Vercel root directory, security headers, responsive behavior and accessibility.
