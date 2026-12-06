@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import {
+  TEAM_CHAT_HISTORY_LIMIT,
+  mergeRecentMessages,
+  toChronologicalMessages,
+} from "../lib/teamChatMessages";
 import "./IncidentChatPage.css";
 
 type IncidentRun = {
@@ -26,15 +31,6 @@ type IncidentMessage = {
 };
 
 const MESSAGE_LIMIT = 4000;
-const HISTORY_LIMIT = 100;
-
-function mergeMessage(current: IncidentMessage[], incoming: IncidentMessage) {
-  if (current.some((message) => message.id === incoming.id)) return current;
-  return [...current, incoming].sort(
-    (left, right) => new Date(left.created_at).getTime() - new Date(right.created_at).getTime(),
-  );
-}
-
 function formatMessageTime(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -65,11 +61,12 @@ export default function IncidentChatPage() {
       .select("id,team_id,github_run_id,sender_id,body,created_at")
       .eq("team_id", teamId)
       .eq("github_run_id", runId)
-      .order("created_at", { ascending: true })
-      .limit(HISTORY_LIMIT);
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(TEAM_CHAT_HISTORY_LIMIT);
 
     if (messagesError) throw messagesError;
-    setMessages((data ?? []) as IncidentMessage[]);
+    setMessages(toChronologicalMessages((data ?? []) as IncidentMessage[]));
   }, [teamId, runId, validRunId]);
 
   useEffect(() => {
@@ -121,7 +118,7 @@ export default function IncidentChatPage() {
         setRepositoryName(repositoryRow?.full_name ?? "Repository " + runRow.github_repo_id);
 
         channel = supabase
-          .channel("incident-chat-" + teamId + "-" + runId)
+          .channel("incident-chat-" + teamId + "-" + runId, { config: { private: true } })
           .on(
             "postgres_changes",
             {
@@ -137,7 +134,7 @@ export default function IncidentChatPage() {
                 incoming.team_id === teamId &&
                 Number(incoming.github_run_id) === runId
               ) {
-                setMessages((current) => mergeMessage(current, incoming));
+                setMessages((current) => mergeRecentMessages(current, incoming));
               }
             },
           )
@@ -189,7 +186,7 @@ export default function IncidentChatPage() {
         .single();
 
       if (insertError) throw insertError;
-      setMessages((current) => mergeMessage(current, data as IncidentMessage));
+      setMessages((current) => mergeRecentMessages(current, data as IncidentMessage));
       setDraft("");
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Message could not be sent.");
