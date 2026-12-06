@@ -57,8 +57,8 @@ VALUES
   ('32000000-0000-0000-0000-000000000006', '31000000-0000-0000-0000-000000000001', 'unverified-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('6',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000007', '31000000-0000-0000-0000-000000000001', 'escalation-invite-test@example.test', 'admin', '30000000-0000-0000-0000-000000000002', 'pending', now() + interval '1 day', repeat('7',64), NULL, NULL),
   ('32000000-0000-0000-0000-000000000008', '31000000-0000-0000-0000-000000000001', 'rollback-invite-test@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('8',64), NULL, NULL),
-  ('32000000-0000-0000-0000-000000000009', '31000000-0000-0000-0000-000000000001', 'owner-admin-pending@example.test', 'admin', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('9',64), NULL, NULL),
-  ('32000000-0000-0000-0000-000000000010', '31000000-0000-0000-0000-000000000001', 'owner-member-pending@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('a',64), NULL, NULL);
+  ('32000000-0000-0000-0000-000000000009', '31000000-0000-0000-0000-000000000001', 'owner-admin-pending@example.test', 'admin', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('d',64), NULL, NULL),
+  ('32000000-0000-0000-0000-000000000010', '31000000-0000-0000-0000-000000000001', 'owner-member-pending@example.test', 'member', '30000000-0000-0000-0000-000000000001', 'pending', now() + interval '1 day', repeat('e',64), NULL, NULL);
 
 INSERT INTO public.team_members(team_id, user_id, role)
 VALUES ('31000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000006', 'member');
