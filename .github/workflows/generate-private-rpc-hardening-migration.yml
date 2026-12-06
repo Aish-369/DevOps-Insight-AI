@@ -40,7 +40,7 @@ jobs:
           for migration_name in \
             private_rpc_privilege_audit_hardening \
             team_chat_message_metadata_hardening \
-            private_function_default_privileges
+            private_function_default_privileges \
             public_function_default_privileges_hardening
           do
             proposal="supabase/proposals/${migration_name}.sql"
