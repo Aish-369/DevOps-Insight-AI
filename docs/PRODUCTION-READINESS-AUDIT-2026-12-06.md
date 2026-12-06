@@ -46,11 +46,11 @@ Read-only grouped counts from `public.webhook_events`:
 
 | Status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 7,776 |
+| failed | `INSTALLATION_NOT_MAPPED` | 8,263 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 8,375 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 8,862 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Realtime authorization
 
@@ -64,7 +64,7 @@ Total: 8,375 (snapshot observed at 2026-12-06 13:43:20 UTC). No installation map
 
 - Leaked-password protection disabled (WARN); documented Supabase Free-plan limitation.
 - Eight unindexed foreign-key findings.
-- 28 unused-index notices.
+- 27 unused-index notices.
 - One multiple-permissive-policy warning for `teams` SELECT (`teams_select_member` and `teams_select_owner`).
 - `private.api_rate_limits` RLS-without-policy informational notice; no client grants were found.
 
@@ -81,14 +81,14 @@ Read-only `get_edge_function` source retrieval was compared with the checked-in 
 ### Webhook event breakdown
 
 At the 2026-12-06 13:43:20 UTC snapshot, failed/unmatched events were:
-- `workflow_run`: 3,560 failed + 253 unmatched
-- `workflow_job`: 3,371 failed + 252 unmatched
-- `push`: 424 failed + 54 unmatched
-- `pull_request`: 421 failed + 37 unmatched
+- `workflow_run`: 3,759 failed + 253 unmatched
+- `workflow_job`: 3,567 failed + 252 unmatched
+- `push`: 463 failed + 54 unmatched
+- `pull_request`: 474 failed + 37 unmatched
 - `installation_repositories`: 2 unmatched
 - `installation`: 1 processed
 
-All 8,375 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 13:42 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates. PR #39 changes only `INSTALLATION_NOT_MAPPED` unmatched deliveries to retryable and adds an explicit owner/admin replay endpoint; it is not deployed. GitHub does not automatically retry failed webhook deliveries, so an operator must request redelivery after installation ownership is repaired. No production replay was triggered.
+All 8,862 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 13:42 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates. PR #39 changes only `INSTALLATION_NOT_MAPPED` unmatched deliveries to retryable and adds an explicit owner/admin replay endpoint; it is not deployed. GitHub does not automatically retry failed webhook deliveries, so an operator must request redelivery after installation ownership is repaired. No production replay was triggered.
 
 ## 2. Findings
 
@@ -105,7 +105,7 @@ A preflight SELECT followed by an upsert is not atomic. Concurrent requests from
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 8,374 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 adds retry classification and an owner/admin-only, single-delivery replay API with idempotency, audit logging, a three-day age limit, an eight-attempt cap and a two-minute active-request cooldown. It remains unmerged and cannot run until a valid installation mapping exists. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 8,861 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 adds retry classification and an owner/admin-only, single-delivery replay API with idempotency, audit logging, a three-day age limit, an eight-attempt cap and a two-minute active-request cooldown. It remains unmerged and cannot run until a valid installation mapping exists. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
@@ -202,7 +202,7 @@ The private-channel proposal restricts access to workspace members, but the curr
 | Database | Checked-in migration sequence applied to disposable PostgreSQL; RLS/privilege SQL tests passed | VERIFIED for that fixture; not production acceptance |
 | Auth | Auth callback and protected-route code exists; live signup/verification/reset/expiry/logout acceptance not performed | PARTIALLY VERIFIED |
 | RBAC / workspace isolation | RLS and role helper tests exist; live role matrix not performed; AUD-01 and AUD-12 remain | PARTIALLY VERIFIED |
-| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 8,374 failed/unmatched deliveries | BLOCKED |
+| GitHub App / webhooks | HMAC implementation and unit tests exist; zero installation mappings, 10 expired callback states, AUD-13 and AUD-14, and 8,861 failed/unmatched deliveries | BLOCKED |
 | AI diagnostics | Deterministic rules, bounded log handling, redaction and optional provider code exist; no live failing workflow tested | PARTIALLY VERIFIED |
 | Alerts / scheduler | Zero channels/rules/sent alerts; no scheduled run found for the audited main SHA; provider/scheduler configuration and actual delivery not verified | NOT VERIFIED |
 | Vercel | Exact main SHA deployment READY; PR #45 preview rate-limited | VERIFIED for main deployment only |
@@ -225,3 +225,22 @@ The private-channel proposal restricts access to workspace members, but the curr
 This audit used GitHub read APIs, Vercel deployment metadata, Supabase project/function/migration/advisor inventory and read-only SQL SELECT queries. No production DDL/DML, migration, Auth configuration, secret read/change, Edge deployment, webhook replay, alert dispatch, resource deletion, merge or production deployment occurred.
 
 **Final baseline status: NOT PRODUCTION READY.** See `docs/PRODUCTION-READINESS-REGISTER.md` for the current release gate.
+
+
+## Updated live evidence — 2026-12-06 14:49 UTC
+
+A fresh read-only snapshot supersedes the earlier 13:43 UTC counts:
+
+| Event type | Failed | Unmatched | Processed |
+|---|---:|---:|---:|
+| `workflow_run` | 3,759 | 253 | 0 |
+| `workflow_job` | 3,567 | 252 | 0 |
+| `push` | 463 | 54 | 0 |
+| `pull_request` | 474 | 37 | 0 |
+| `installation_repositories` | 0 | 2 | 0 |
+| `installation` | 0 | 0 | 1 |
+| **Total** | **8,263** | **598** | **1** |
+
+All 8,861 failed/unmatched rows have one attempt, are not dead-lettered, and refer to one distinct installation ID. The hosted `github_installations`, `team_repositories` and `workflow_runs` tables remain empty; ten callback states are expired and zero are active. The backlog is still growing while the installation is unmapped.
+
+Additional verified production gaps: the deployed failure analyzer is v6/rules v2 while main is rules v3; the current analyzer uses deterministic rules with an optional Cloudflare Workers AI provider path, not an OpenAI/Anthropic integration. The deployed version omits that optional provider path. No real workflow run exists to validate diagnosis. The production GitHub installation and repository upsert paths still contain the ownership-conflict behavior addressed in PR #44; no rows currently exist in those tables.
