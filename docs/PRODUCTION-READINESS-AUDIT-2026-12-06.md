@@ -11,7 +11,7 @@
 
 The existing application is a React 19 / TypeScript 6 / Vite 8 frontend backed by Supabase Auth, PostgreSQL, RLS and Deno Edge Functions. GitHub App installation and webhooks provide repository/workflow ingestion. Failure diagnostics are deterministic log rules by default, with an optional Cloudflare Workers AI fallback when explicitly configured. Email and Telegram alerts are optional integrations.
 
-The current main commit builds, passes its three GitHub Actions quality workflows, and has a READY Vercel production deployment. The Supabase project is ACTIVE_HEALTHY and all 11 Edge Functions report ACTIVE.
+The current main commit builds, passes its three GitHub Actions quality workflows, and has a READY Vercel production deployment. Read-only hosted function source retrieval also confirmed that the analyzer deployment is stale relative to main. The Supabase project is ACTIVE_HEALTHY and all 11 Edge Functions report ACTIVE.
 
 **Release decision: NOT PRODUCTION READY.** Main contains verified multi-workspace ownership race patterns; hosted GitHub ingestion is not accepted and has a large installation-mapping backlog; hosted migration history does not align by filename with two repository migrations; and live authentication, authorization, provider and user-flow acceptance remains incomplete.
 
@@ -46,11 +46,11 @@ Read-only grouped counts from `public.webhook_events`:
 
 | Status | Error | Count |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,501 |
+| failed | `INSTALLATION_NOT_MAPPED` | 4,554 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
-Total: 5,100. No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
+Total: 5,153. No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
 ### Advisor findings
 
@@ -59,6 +59,28 @@ Total: 5,100. No installation mapping, repository sync or workflow run exists in
 - 28 unused-index notices.
 - One multiple-permissive-policy warning for `teams` SELECT (`teams_select_member` and `teams_select_owner`).
 - `private.api_rate_limits` RLS-without-policy informational notice; no client grants were found.
+
+### Deployed Edge Function source parity
+
+Read-only `get_edge_function` source retrieval was compared with the checked-in `main` entrypoints:
+
+- 10 of 11 deployed function entrypoint files are byte-identical to main.
+- The deployed `github-webhook` handler differs only in six relative import paths introduced by function packaging; its `webhook-delivery.ts`, `webhook-security.ts`, `auth.ts`, `http.ts` and `rate-limit.ts` shared files are byte-identical to main.
+- `complete-github-installation` v5 (updated 2026-12-05), `sync-github-installation` v4 (updated 2026-12-04), and `github-webhook` v5 (updated 2026-12-05) match the audited main implementation. The ownership race patterns are therefore present in the hosted functions, not merely in an unmerged source branch.
+- `analyze-failed-run` v6 (updated 2026-12-04) is stale: hosted source uses `ci-rules-v2` and does not include the optional AI provider. Main uses `ci-rules-v3` and includes the optional provider. Production diagnosis behavior therefore does not match current main.
+- Supabase function metadata does not provide a Git commit SHA; the source-file comparison above is the available parity evidence.
+
+### Webhook event breakdown
+
+At the same 2026-12-06 12:36 UTC snapshot, failed/unmatched events were:
+- `workflow_run`: 2,141 failed + 253 unmatched
+- `workflow_job`: 2,001 failed + 252 unmatched
+- `push`: 221 failed + 54 unmatched
+- `pull_request`: 191 failed + 37 unmatched
+- `installation_repositories`: 2 unmatched
+- `installation`: 1 processed
+
+All 5,153 records have one recorded attempt; all are `dead = false`; all webhook rows reference one distinct installation ID. Failed records span 2026-12-05 16:33 UTC through 2026-12-06 12:36 UTC. The unmatched records span 2026-12-04 16:10 UTC through 2026-12-05 15:02 UTC. On main, `unmatched` deliveries are terminal duplicates; PR #39 changes the missing-installation unmatched case to retryable. The current code returns 503 for new missing-mapping events so GitHub can redeliver them.
 
 ## 2. Findings
 
@@ -69,13 +91,13 @@ Total: 5,100. No installation mapping, repository sync or workflow run exists in
 - `supabase/functions/sync-github-installation/index.ts`: preflights repository ownership, then upserts using global `github_repo_id`.
 - `supabase/functions/github-webhook/handler.ts`: workflow-run and workflow-job upserts use global GitHub IDs as conflict targets.
 
-A preflight SELECT followed by an upsert is not atomic. Concurrent requests from different workspaces can pass the preflight check and later overwrite the existing row's `team_id`. This is a multi-tenant isolation risk.
+A preflight SELECT followed by an upsert is not atomic. Concurrent requests from different workspaces can pass the preflight check and later overwrite the existing row's `team_id`. This is a multi-tenant isolation risk. Source-file comparison confirmed the deployed `complete-github-installation`, `sync-github-installation` and `github-webhook` functions contain the same patterns as main.
 
 **Existing proposed remediation:** PR #43 changes installation persistence to atomic ownership-preserving behavior. PR #44 changes repository/run/job conflict handling and adds regression coverage. Both remain open and unmerged. Their tests and full diffs still require review; do not claim main is fixed.
 
 ### AUD-02 — HIGH: GitHub integration has not passed live acceptance
 
-There are no hosted GitHub installation mappings, repositories or workflow runs. The 5,099 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
+There are no hosted GitHub installation mappings, repositories or workflow runs. There is one distinct installation ID in webhook events; 10 callback-state rows are expired and none were consumed. The 5,152 failed/unmatched webhook deliveries are all associated with `INSTALLATION_NOT_MAPPED`. PR #39 improves retry classification for eligible unmatched deliveries, but retry logic cannot replace a valid GitHub App installation. A controlled installation, repository sync, valid signed webhook, duplicate replay test and failure-log analysis test remain required.
 
 ### AUD-03 — HIGH: hosted migration history is not aligned with repository filenames
 
@@ -103,13 +125,13 @@ There are 30 paired source files under root `src/` and `frontend/src/`; 17 pairs
 
 ### AUD-07 — MEDIUM: optional AI provider configuration is not verified
 
-The default analyzer is deterministic. `supabase/functions/_shared/optional-ai-provider.ts` can call Cloudflare Workers AI only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are all configured. Secret values were not read. Leave this integration unconfigured unless its current quota, billing and payment-method requirements are explicitly confirmed to satisfy the zero-cost constraint.
+The current main analyzer is deterministic by default and can call Cloudflare Workers AI only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are all configured. Secret values were not read. The deployed `analyze-failed-run` v6 does not contain this optional provider, so no live provider invocation was established. Leave this integration unconfigured unless its current quota, billing and payment-method requirements are explicitly confirmed to satisfy the zero-cost constraint.
 
-### AUD-08 — LOW: readiness documentation was stale
+### AUD-08 — MEDIUM: deployed failure analyzer is behind main\n\nHosted `analyze-failed-run` v6 was updated 2026-12-04 and still uses `ci-rules-v2`; current main uses `ci-rules-v3` and has the optional AI provider integration. The deployed file does not match main. This creates inconsistent diagnosis behavior and means the latest source changes are not live. Deploy only after review and separate explicit production approval.\n\n### AUD-09 — LOW: readiness documentation was stale
 
 Several docs still described ten migrations and old zero-row/backlog counts. This audit branch refreshes the register and configuration/operations snapshots; production state remains unchanged.
 
-### AUD-09 — LOW / ACCEPTED: leaked-password protection is disabled
+### AUD-10 — LOW / ACCEPTED: leaked-password protection is disabled
 
 Supabase Advisor reports this warning. Current Free-plan constraints are documented; no paid upgrade is authorized or required for this audit.
 
