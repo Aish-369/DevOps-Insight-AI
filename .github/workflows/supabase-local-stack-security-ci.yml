@@ -57,8 +57,8 @@ jobs:
           echo $! > "$RUNNER_TEMP/functions-serve.pid"
           ready=false
           for _ in $(seq 1 120); do
-            status="$(curl -sS -o /dev/null -w '%{http_code}' "$FUNCTIONS_URL/accept-team-invitation" || true)"
-            if [ "$status" != "000" ]; then
+            status="$(curl -sS -o /dev/null -w '%{http_code}' -X OPTIONS "$FUNCTIONS_URL/accept-team-invitation" -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' || true)"
+            if [ "$status" = "200" ]; then
               ready=true
               break
             fi
@@ -70,7 +70,11 @@ jobs:
           fi
 
       - name: Verify real Auth JWT, PostgREST RPC, private schema denial and Edge lifecycle
-        run: bash supabase/tests/local_supabase_integration.sh
+        run: |
+          if ! bash supabase/tests/local_supabase_integration.sh; then
+            cat "$RUNNER_TEMP/functions-serve.log"
+            exit 1
+          fi
 
       - name: Stop disposable Supabase stack
         if: always()
