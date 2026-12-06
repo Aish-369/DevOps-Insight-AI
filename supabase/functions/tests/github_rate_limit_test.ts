@@ -2,7 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { getGithubRateLimitRetryAfterSeconds } from "../_shared/github.ts";
 import { fetchWithRetry } from "../_shared/http.ts";
 
-Deno.test("primary GitHub rate limit uses x-ratelimit-reset", async () => {
+Deno.test("primary GitHub rate limit uses x-ratelimit-reset", () => {
   const resetAt = Math.ceil(Date.now() / 1_000) + 60;
   const response = new Response("{}", {
     status: 403,
@@ -49,15 +49,15 @@ Deno.test("primary rate limit does not burn retries before reset window", async 
     "https://api.github.com/repos/example/project",
     {},
     { maxRetries: 2 },
-    async () => {
+    () => {
       calls += 1;
-      return new Response("{}", {
+      return Promise.resolve(new Response("{}", {
         status: 403,
         headers: {
           "x-ratelimit-remaining": "0",
           "x-ratelimit-reset": String(resetAt),
         },
-      });
+      }));
     },
   );
 
