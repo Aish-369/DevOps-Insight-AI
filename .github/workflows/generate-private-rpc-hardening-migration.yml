@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: security-follow-up-migrations-${{ github.ref }}
+  group: pr45-migration-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
