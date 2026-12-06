@@ -66,7 +66,7 @@ BEGIN
         expected.index_name, expected.is_unique, actual_unique;
     END IF;
 
-    SELECT array_agg(a.attname ORDER BY key_column.ordinality)
+    SELECT array_agg(a.attname::text ORDER BY key_column.ordinality)
       INTO actual_columns
     FROM pg_index ix
     CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS key_column(attnum, ordinality)
@@ -102,7 +102,7 @@ BEGIN
       AND other_ix.indnkeyatts = cardinality(expected.columns)
       AND other_am.amname = 'btree'
       AND (
-        SELECT array_agg(a.attname ORDER BY key_column.ordinality)
+        SELECT array_agg(a.attname::text ORDER BY key_column.ordinality)
         FROM unnest(other_ix.indkey) WITH ORDINALITY AS key_column(attnum, ordinality)
         JOIN pg_attribute a
           ON a.attrelid = other_ix.indrelid
