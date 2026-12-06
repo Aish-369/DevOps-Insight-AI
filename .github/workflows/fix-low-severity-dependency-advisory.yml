@@ -1,0 +1,63 @@
+name: Fix low-severity frontend dependency advisory
+
+on:
+  push:
+    branches:
+      - review/database-hardening-and-index-coverage
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pr45-low-dependency-fix
+  cancel-in-progress: false
+
+jobs:
+  fix-lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: review/database-hardening-and-index-coverage
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          package-manager-cache: false
+
+      - name: Apply compatible lockfile-only security updates
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm audit fix --package-lock-only --ignore-scripts
+          npm audit --audit-level=low
+          npm ci
+          npm audit --audit-level=low
+          npm test
+          npm run lint
+          npm run typecheck
+          npm run build
+
+      - name: Commit only the reviewed frontend lockfile
+        run: |
+          set -euo pipefail
+          changed="$(git status --short)"
+          if [ -z "$changed" ]; then
+            echo "No lockfile changes were required."
+            exit 0
+          fi
+          unexpected="$(git status --short | awk '$2 != "frontend/package-lock.json" { print }')"
+          if [ -n "$unexpected" ]; then
+            echo "::error::Unexpected files changed during npm audit fix:"
+            printf '%s\n' "$unexpected"
+            exit 1
+          fi
+          git diff --check
+          git add frontend/package-lock.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "fix: update vulnerable minimatch lockfile dependency"
+          git push origin "HEAD:refs/heads/review/database-hardening-and-index-coverage"
