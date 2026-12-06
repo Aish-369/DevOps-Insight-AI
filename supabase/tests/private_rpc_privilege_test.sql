@@ -99,6 +99,18 @@ BEGIN
     RAISE EXCEPTION 'Postgres global default privileges still grant EXECUTE to untrusted roles';
   END IF;
 
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) a
+    WHERE d.defaclrole = 'postgres'::regrole
+      AND d.defaclobjtype = 'f'
+      AND d.defaclnamespace = 'public'::regnamespace
+      AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole)
+      AND a.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Public-schema default privileges still grant EXECUTE to client roles';
+  END IF;
   IF has_schema_privilege('anon', 'private', 'USAGE')
      OR has_schema_privilege('service_role', 'private', 'USAGE')
      OR NOT has_schema_privilege('authenticated', 'private', 'USAGE') THEN
