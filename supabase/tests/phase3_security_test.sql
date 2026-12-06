@@ -427,7 +427,7 @@ BEGIN
     WHERE team_id = '10000000-0000-0000-0000-000000000001'
       AND actor_user_id = '00000000-0000-0000-0000-000000000001'
       AND event_type = 'webhook.delivery.replay_requested'
-      AND target_id = '00000000-0000-4000-8000-000000000101'
+      AND details->>'delivery_id' = '00000000-0000-4000-8000-000000000101'
   ) THEN
     RAISE EXCEPTION 'Webhook replay request was not recorded in the team audit log';
   END IF;
