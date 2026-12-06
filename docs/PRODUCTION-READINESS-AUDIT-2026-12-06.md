@@ -52,6 +52,14 @@ Read-only grouped counts from `public.webhook_events`:
 
 Total: 5,153. No installation mapping, repository sync or workflow run exists in the hosted project. No event was replayed, deleted or modified.
 
+### Realtime authorization
+
+- `realtime.messages` is a partitioned table with RLS enabled, but the hosted project has no policies on the `realtime` schema.
+- `TeamChatPage.tsx` joins `team-chat-<team UUID>` as a public channel (no `config.private: true`) and uses Broadcast for typing plus Presence for online-user metadata. `IncidentChatPage.tsx` also uses a public channel, but only for Postgres Changes.
+- Supabase's current Realtime documentation says public channels skip RLS authorization when the project's "Allow public access" setting is enabled (the default); anyone holding the publishable/anon key can subscribe and broadcast on a public topic. The current project's Realtime setting was not exposed by the connector and is **NOT VERIFIED**.
+- Postgres Changes on `team_messages` and `incident_messages` still apply the tables' RLS policies, so this finding does **not** establish that message bodies are publicly readable. The confirmed concern is public presence/typing metadata and the ability to inject fake presence/typing if a topic is known.
+- Required remediation: authorize team topics through RLS policies on `realtime.messages`, set client channels to `private: true`, and disable "Allow public access" in Realtime Settings. The setting change requires separate approval. Realtime schema is locked down; do not ALTER the table or create objects in the `realtime` schema. RLS policies on `realtime.messages` remain supported.
+
 ### Advisor findings
 
 - Leaked-password protection disabled (WARN); documented Supabase Free-plan limitation.
@@ -135,7 +143,7 @@ Hosted `analyze-failed-run` v6 was updated 2026-12-04 and still uses `ci-rules-v
 
 Several docs still described ten migrations and old zero-row/backlog counts. This audit branch refreshes the register and configuration/operations snapshots; production state remains unchanged.
 
-### AUD-10 — LOW / ACCEPTED: leaked-password protection is disabled
+### AUD-10 — LOW / ACCEPTED: leaked-password protection is disabled\n\n### AUD-11 — MEDIUM: Team Chat Realtime presence/typing is not authorized\n\nThe current Team Chat uses a public Realtime channel for presence and typing; `realtime.messages` has RLS enabled but no policies. The project-level Allow public access setting is not available through the connector; Supabase defaults it to enabled. This is a conditional exposure of presence/typing metadata and spoofing, not evidence of message-body leakage. Add team-membership policies, use private channels and disable public access before production acceptance. Do not modify the Realtime schema itself.
 
 Supabase Advisor reports this warning. Current Free-plan constraints are documented; no paid upgrade is authorized or required for this audit.
 
