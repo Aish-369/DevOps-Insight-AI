@@ -215,6 +215,8 @@ Deno.serve(async (request: Request) => {
       .from("github_installations")
       .select("team_id")
       .eq("installation_id", event.installation_id)
+      .is("deleted_at", null)
+      .is("suspended_at", null)
       .maybeSingle();
 
     if (installationError) {
