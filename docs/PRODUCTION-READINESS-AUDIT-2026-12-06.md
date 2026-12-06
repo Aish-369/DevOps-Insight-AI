@@ -169,7 +169,7 @@ The hosted `team_messages_update_own` RLS policy verifies that the sender is the
 
 ### AUD-16 — MEDIUM: Team Chat loads the oldest 100 messages and grows without a bounded window
 
-Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, so a workspace with more than 100 messages initially sees the oldest 100 rather than the most recent history. Realtime inserts are merged without a cap, and initial reaction/read-receipt queries are not scoped to the visible message window. PR #47 integrates PR #41's newest-first query, bounded 100-message window, scoped reactions/read receipts and debounced typing broadcasts with private Realtime channels. Its latest CI passed 3/3; the fix is not merged.
+Main `TeamChatPage.tsx` queries messages in ascending order with `limit(100)`, so a workspace with more than 100 messages initially sees the oldest 100 rather than the most recent history. Realtime inserts are merged without a cap, and initial reaction/read-receipt queries are not scoped to the visible message window. PR #47 integrates PR #41's newest-first query, bounded 100-message window, scoped reactions/read receipts, debounced typing broadcasts, private Realtime channels and database-side chat write throttles. Its latest CI passed 3/3 (89 Deno tests, 11 Playwright tests and PostgreSQL Realtime/rate-limit assertions); the fix is not merged.
 
 ### AUD-17 — LOW: GitHub integration actions were shown to members despite server-side denial
 
