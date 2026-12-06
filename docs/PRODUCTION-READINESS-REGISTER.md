@@ -97,8 +97,11 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-09 | LOW | Readiness docs contained stale migration and webhook counts. | Updated on the documentation branch. |
 | AUD-10 | LOW / ACCEPTED | Supabase leaked-password protection is disabled on the Free plan. | Documented plan limitation; no paid upgrade authorized. |
 | AUD-11 | MEDIUM | Team Chat uses a public Realtime channel for presence/typing; `realtime.messages` has no policies and project-level public access setting is unverified. | Add membership-scoped Realtime policies, use private channels, and obtain separate approval to disable public access before production. |
+| AUD-12 | HIGH | Invitation acceptance and revocation are separate non-transactional operations; a concurrent revoke can race with membership insertion. | PR #45 adds row-locked transactional RPCs and concurrency tests; not deployed. |
+| AUD-13 | MEDIUM | GitHub installation callback consumes one-time state before mapping persistence; a database failure can make the callback non-retryable. | PR #43 releases the claimed state on persistence failure; not deployed. |
+| AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions; not deployed. |
 
-No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers plus a MEDIUM Realtime authorization gap remain.
+No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers plus the MEDIUM callback, webhook-persistence and Realtime gaps remain.
 
 ## Test and deployment evidence
 
