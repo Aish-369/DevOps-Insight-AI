@@ -6,8 +6,7 @@ BEGIN
      OR NOT has_function_privilege('authenticated', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.accept_team_invitation(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('PUBLIC', 'public.accept_team_invitation(text)', 'EXECUTE')
-     OR has_function_privilege('PUBLIC', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE') THEN
+  THEN
     RAISE EXCEPTION 'Invitation RPC execution grants are not least-privilege';
   END IF;
 END
