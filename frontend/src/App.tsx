@@ -11,6 +11,7 @@ import AccountSettingsPage from "./pages/AccountSettingsPage";
 // Import application pages.
 import DashboardPage from "./pages/DashboardPage";
 import RepositoriesPage from "./pages/RepositoriesPage";
+import ExploreRepositoriesPage from "./pages/ExploreRepositoriesPage";
 import PipelinesPage from "./pages/PipelinesPage";
 import ActivityAuditPage from "./pages/ActivityAuditPage";
 import TeamsPage from "./pages/TeamsPage";
@@ -59,6 +60,11 @@ export default function App() {
       <Route
         path="/repositories"
         element={<ProtectedRoute><RepositoriesPage /></ProtectedRoute>}
+      />
+
+      <Route
+        path="/explore-repositories"
+        element={<ProtectedRoute><ExploreRepositoriesPage /></ProtectedRoute>}
       />
 
       <Route
