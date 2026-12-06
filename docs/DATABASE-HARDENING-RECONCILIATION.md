@@ -60,7 +60,7 @@ All three timestamped files were created by the pinned Supabase CLI workflow usi
 
 Supabase CLI version: **2.122.1**. Setup action pinned to `supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13`.
 
-The first migration is a one-shot schema migration and must be applied once through migration history. The second and third migrations use replace/revoke/grant/trigger-recreation operations and are re-applied in disposable CI to verify their forward-fix idempotency. No migration has been applied to production.
+The first migration is a one-shot schema migration and must be applied once through migration history. The second and third migrations use replace/revoke/grant/trigger-recreation operations and are re-applied in disposable CI to verify their forward-fix idempotency. The fourth migration changes default privileges and schema grants; it is safe to reapply in disposable CI. No migration has been applied to production.
 
 ## 4. Invitation, membership and RPC security
 
