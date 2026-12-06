@@ -112,10 +112,10 @@ export default function WorkflowRunsPage() {
         { data: analysisRows, error: analysisError },
       ] = await Promise.all([
         supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at", { count: "exact" })
-          .eq("team_id", selectedTeamId).order("github_updated_at", { ascending: false }).limit(runLimit),
+          .eq("team_id", selectedTeamId).order("github_updated_at", { ascending: false, nullsFirst: false }).limit(runLimit),
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
         supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
-          .eq("team_id", selectedTeamId).order("started_at", { ascending: false }).limit(Math.min(runLimit * 5, 5000)),
+          .eq("team_id", selectedTeamId).order("started_at", { ascending: false, nullsFirst: false }).limit(Math.min(runLimit * 5, 5000)),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(Math.min(runLimit, 500)),
       ]);
