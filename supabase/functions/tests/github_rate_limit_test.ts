@@ -68,7 +68,9 @@ Deno.test("primary rate limit does not burn retries before reset window", async 
 });
 
 Deno.test("GitHub rate-limit errors expose Retry-After to API clients", async () => {
-  const request = new Request("https://app.example.test/functions/v1/sync-github-installation");
+  const request = new Request(
+    "https://app.example.test/functions/v1/sync-github-installation",
+  );
   const response = handleError(
     request,
     new HttpError(
@@ -81,6 +83,9 @@ Deno.test("GitHub rate-limit errors expose Retry-After to API clients", async ()
 
   assertEquals(response.status, 503);
   assertEquals(response.headers.get("retry-after"), "60");
-  assertEquals(response.headers.get("access-control-expose-headers"), "retry-after");
+  assertEquals(
+    response.headers.get("access-control-expose-headers"),
+    "retry-after",
+  );
   assertEquals((await response.json()).retry_after_seconds, 60);
 });
