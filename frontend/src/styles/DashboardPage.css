@@ -437,3 +437,116 @@
     flex-direction: column;
   }
 }
+
+.dashboard-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.dashboard-workspace-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.dashboard-workspace-controls label {
+  color: #777f94;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dashboard-workspace-controls select {
+  min-width: 170px;
+  max-width: 240px;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid #dfe3ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #292d43;
+  font: inherit;
+}
+
+.dashboard-workspace-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #dfe3ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #6657ce;
+  cursor: pointer;
+}
+
+.dashboard-workspace-controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.dashboard-error {
+  margin: 0 0 20px;
+  padding: 12px 15px;
+  border: 1px solid #f1c7ce;
+  border-radius: 12px;
+  background: #fff5f6;
+  color: #a83249;
+  font-size: 14px;
+}
+
+.dashboard-run-status {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #f1f2f6;
+  color: #626a7d;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.dashboard-run-status.success {
+  background: #e9f8f0;
+  color: #247c53;
+}
+
+.dashboard-run-status.failure {
+  background: #fff0f1;
+  color: #b33c50;
+}
+
+.dashboard-run-status.running {
+  background: #edf5ff;
+  color: #326eae;
+}
+
+@media (max-width: 900px) {
+  .dashboard-header-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-workspace-controls {
+    width: 100%;
+  }
+
+  .dashboard-workspace-controls select {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-workspace-controls {
+    align-items: stretch;
+  }
+
+  .dashboard-workspace-controls label {
+    display: none;
+  }
+}

@@ -14,3 +14,9 @@ export function canManageTeamMember(actorRole, targetRole, isSelf = false) {
   if (actorRole === "Owner") return true;
   return actorRole === "Admin" && targetRole === "Member";
 }
+
+
+export function canManageWorkspace(role) {
+  const normalizedRole = typeof role === "string" ? role.toLowerCase() : "";
+  return normalizedRole === "owner" || normalizedRole === "admin";
+}

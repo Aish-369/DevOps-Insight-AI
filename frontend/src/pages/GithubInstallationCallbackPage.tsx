@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { getGithubSyncOutcome } from "../lib/githubSyncOutcome.js";
 import { supabase } from "../lib/supabase";
 import "./PlatformPages.css";
 
@@ -52,15 +53,16 @@ export default function GithubInstallationCallbackPage() {
       const syncResult = await supabase.functions.invoke("sync-github-installation", {
         body: { team_id: data.team_id, installation_id: installationId },
       });
-      if (syncResult.error) {
+      const syncOutcome = getGithubSyncOutcome(syncResult.data);
+      if (syncResult.error || !syncOutcome.complete) {
         return {
           status: "partial",
-          message: "GitHub is connected, but repository sync did not finish. Open Integrations and retry the sync.",
+          message: "GitHub is connected, but repository synchronization was incomplete. Open Integrations and retry the sync before relying on the repository list.",
         };
       }
       return {
         status: "success",
-        message: "GitHub App connected and " + String(syncResult.data?.repository_count ?? 0) + " repositories synced.",
+        message: "GitHub App connected and " + String(syncOutcome.repositoryCount) + " repositories synced.",
       };
     }
 

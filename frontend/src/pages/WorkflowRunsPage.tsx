@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -57,6 +57,8 @@ export default function WorkflowRunsPage() {
   const [teamId, setTeamId] = useState("");
   const [currentUserId, setCurrentUserId] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
+  const [totalRuns, setTotalRuns] = useState(0);
+  const [runLimit, setRunLimit] = useState(100);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
@@ -64,6 +66,7 @@ export default function WorkflowRunsPage() {
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const lastLoadedTeamId = useRef<string | null>(null);
   const repositoryNames = useMemo(
     () => new Map(repositories.map((repository) => [repository.github_repo_id, repository.full_name])),
     [repositories],
@@ -74,7 +77,16 @@ export default function WorkflowRunsPage() {
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
+      if (authError || !authData.user) {
+        setTeams([]);
+        setRuns([]);
+        setTotalRuns(0);
+        setRepositories([]);
+        setJobs([]);
+        setAnalyses([]);
+        lastLoadedTeamId.current = null;
+        throw new Error("Your sign-in session has expired.");
+      }
       setCurrentUserId(authData.user.id);
 
       const [{ data: teamRows, error: teamsError }, { data: membershipRows, error: membershipError }] = await Promise.all([
@@ -93,9 +105,18 @@ export default function WorkflowRunsPage() {
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
       setTeamId(selectedTeamId);
+      if (lastLoadedTeamId.current !== selectedTeamId) {
+        lastLoadedTeamId.current = selectedTeamId || null;
+        setRuns([]);
+        setTotalRuns(0);
+        setRepositories([]);
+        setJobs([]);
+        setAnalyses([]);
+      }
 
       if (!selectedTeamId) {
         setRuns([]);
+        setTotalRuns(0);
         setRepositories([]);
         setJobs([]);
         setAnalyses([]);
@@ -103,24 +124,25 @@ export default function WorkflowRunsPage() {
       }
 
       const [
-        { data: runRows, error: runsError },
+        { data: runRows, error: runsError, count: runCount },
         { data: repositoryRows, error: repositoryError },
         { data: jobRows, error: jobsError },
         { data: analysisRows, error: analysisError },
       ] = await Promise.all([
-        supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
-          .eq("team_id", selectedTeamId).order("run_started_at", { ascending: false }).limit(100),
+        supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at", { count: "exact" })
+          .eq("team_id", selectedTeamId).order("github_updated_at", { ascending: false, nullsFirst: false }).limit(runLimit),
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
         supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
-          .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
+          .eq("team_id", selectedTeamId).order("started_at", { ascending: false, nullsFirst: false }).limit(Math.min(runLimit * 5, 5000)),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,created_at")
-          .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
+          .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(Math.min(runLimit, 500)),
       ]);
       if (runsError) throw runsError;
       if (repositoryError) throw repositoryError;
       if (jobsError) throw jobsError;
       if (analysisError) throw analysisError;
       setRuns((runRows ?? []) as Run[]);
+      setTotalRuns(runCount ?? 0);
       setRepositories((repositoryRows ?? []) as Repository[]);
       setJobs((jobRows ?? []) as Job[]);
       setAnalyses((analysisRows ?? []) as Analysis[]);
@@ -129,7 +151,7 @@ export default function WorkflowRunsPage() {
     } finally {
       setLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, runLimit]);
 
   useEffect(() => {
     let active = true;
@@ -177,7 +199,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setTeamId(nextId); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setTeamId(nextId); setRunLimit(100); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
@@ -190,6 +212,7 @@ export default function WorkflowRunsPage() {
       </section>
       <section className="platform-card">
         <h2><Workflow size={18} /> Recent workflow activity</h2>
+        <p className="platform-muted">Showing {runs.length} of {totalRuns} stored runs for this workspace.</p>
         {loading ? <p role="status">Loading workflow runs…</p> : runs.length === 0 ? (
           <p className="platform-muted">No workflow runs have been received for this workspace yet. Connect a GitHub App installation and configure its webhook. When a workflow fails, use Discuss incident on that run to open its private team chat.</p>
         ) : runs.map((run) => {
@@ -290,6 +313,16 @@ export default function WorkflowRunsPage() {
             </article>
           );
         })}
+        {runs.length < totalRuns && runLimit < 1000 && (
+          <div className="platform-actions">
+            <button type="button" className="platform-secondary" onClick={() => setRunLimit((value) => Math.min(value + 100, 1000))} disabled={loading}>
+              Load 100 more runs
+            </button>
+          </div>
+        )}
+        {runs.length < totalRuns && runLimit >= 1000 && (
+          <p className="platform-muted">The 1,000-run display limit has been reached. Narrow the workspace or use Pipelines filters.</p>
+        )}
       </section>
       <p className="platform-muted">Diagnostics use deterministic log signatures, not a hosted AI model. Treat suggestions as hypotheses and review the linked logs and evidence before acting.</p>
     </main>

@@ -11,10 +11,11 @@
     "preview": "vite preview",
     "security:check": "node scripts/check-vite-security.mjs",
     "test:foundation": "node scripts/test-foundation-utils.mjs",
-    "test": "npm run test:foundation && npm run test:workspace-selection && npm run test:team-permissions",
+    "test": "npm run test:foundation && npm run test:workspace-selection && npm run test:team-permissions && npm run test:github-sync-outcome",
     "test:workspace-selection": "node scripts/test-workspace-selection.mjs",
     "test:e2e": "playwright test",
-    "test:team-permissions": "node scripts/test-team-permissions.mjs"
+    "test:team-permissions": "node scripts/test-team-permissions.mjs",
+    "test:github-sync-outcome": "node scripts/test-github-sync-outcome.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

@@ -108,7 +108,7 @@ export default function LoginPage() {
                 <div className="platform-line short-line" />
                 <div className="platform-status">
                   <span />
-                  All systems ready
+                  Workflow monitoring
                 </div>
               </div>
             </div>
