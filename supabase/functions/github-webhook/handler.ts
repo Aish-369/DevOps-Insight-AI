@@ -783,7 +783,11 @@ export async function handleGithubWebhook(
         .eq("delivery_id", deliveryId)
         .eq("attempts", disposition.attempts);
       if (deadLetterError) {
-        return jsonResponse(request, { error: "WEBHOOK_DEAD_LETTER_SAVE_FAILED" }, 500);
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_DEAD_LETTER_SAVE_FAILED" },
+          500,
+        );
       }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
@@ -803,7 +807,11 @@ export async function handleGithubWebhook(
       .select("delivery_id")
       .maybeSingle();
     if (retryError) {
-      return jsonResponse(request, { error: "WEBHOOK_RETRY_CLAIM_FAILED" }, 500);
+      return jsonResponse(
+        request,
+        { error: "WEBHOOK_RETRY_CLAIM_FAILED" },
+        500,
+      );
     }
     if (!retryClaim) {
       return jsonResponse(request, {
@@ -1062,18 +1070,20 @@ export async function handleGithubWebhook(
 
     const { error: deliveryUpdateError } = await admin
       .from("webhook_events")
-      .update(permanentOwnershipConflict
-        ? {
-          status: "unmatched",
-          dead: false,
-          last_error: failureCode,
-        }
-        : {
-          status: "failed",
-          attempts: deliveryAttempt,
-          dead: deliveryAttempt >= 8,
-          last_error: failureCode,
-        })
+      .update(
+        permanentOwnershipConflict
+          ? {
+            status: "unmatched",
+            dead: false,
+            last_error: failureCode,
+          }
+          : {
+            status: "failed",
+            attempts: deliveryAttempt,
+            dead: deliveryAttempt >= 8,
+            last_error: failureCode,
+          },
+      )
       .eq("delivery_id", deliveryId);
 
     if (deliveryUpdateError) {
@@ -1081,7 +1091,11 @@ export async function handleGithubWebhook(
         deliveryId,
         code: deliveryUpdateError.code,
       });
-      return jsonResponse(request, { error: "WEBHOOK_STATUS_SAVE_FAILED" }, 500);
+      return jsonResponse(
+        request,
+        { error: "WEBHOOK_STATUS_SAVE_FAILED" },
+        500,
+      );
     }
 
     if (permanentOwnershipConflict) {
