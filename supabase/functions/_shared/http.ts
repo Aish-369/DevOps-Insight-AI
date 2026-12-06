@@ -283,10 +283,19 @@ export async function fetchWithRetry(
     const retryAfterDate = retryAfter === null
       ? Number.NaN
       : Date.parse(retryAfter);
+    const resetHeader = response.headers.get("x-ratelimit-reset");
+    const resetEpoch = resetHeader === null ? Number.NaN : Number(resetHeader);
+    const primaryRateLimitDelayMs = response.status === 403 &&
+        response.headers.get("x-ratelimit-remaining") === "0" &&
+        Number.isFinite(resetEpoch) && resetEpoch > 0
+      ? Math.max(0, resetEpoch * 1_000 - Date.now())
+      : Number.NaN;
     const delayMs = Number.isFinite(retryAfterSeconds)
-      ? retryAfterSeconds * 1_000
+      ? Math.max(0, retryAfterSeconds * 1_000)
       : Number.isFinite(retryAfterDate)
       ? Math.max(0, retryAfterDate - Date.now())
+      : Number.isFinite(primaryRateLimitDelayMs)
+      ? primaryRateLimitDelayMs
       : 250 * (2 ** attempt);
 
     // Do not violate a provider's longer Retry-After window inside a short-lived function.
