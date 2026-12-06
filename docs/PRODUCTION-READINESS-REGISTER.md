@@ -17,7 +17,7 @@ This register separates source-code/CI verification, hosted deployment, and real
 - Current main GitHub Actions checks passed: Frontend quality gates, Deno Edge Function checks, and PostgreSQL RLS/privilege integration tests (3/3).
 - Vercel Hobby production deployment for the exact main commit above is `READY`; production alias: https://dev-ops-insight-ai.vercel.app. Deployment record: https://vercel.com/aishwarya-pawar-s-projects/dev-ops-insight-ai/Bau6hsKHA6W8GyBAH8F8D2aMjyXm.
 - PR #45 remains open, draft, and unmerged. Its six GitHub Actions checks passed on head `be4d8a53790b5f0939637f6364b643c8aafa7d98`; its Vercel preview check failed with a provider build-rate-limit/upgrade message. No paid upgrade was made.
-- Open work relevant to production readiness: PRs #39, #40, #41, #42, #43, #44, and #45. None is treated as merged merely because its checks passed.
+- Open work relevant to production readiness: PRs #39 through #47. None is treated as merged merely because its checks passed.
 
 ### Hosted Supabase inventory — read-only
 
@@ -47,11 +47,11 @@ This register separates source-code/CI verification, hosted deployment, and real
 
 ### GitHub integration and webhook state
 
-The live webhook table currently contains 5,153 records:
+The live webhook table contained 5,576 records at 2026-12-06 12:59:30 UTC:
 
 | Status | Last error | Records |
 |---|---|---:|
-| failed | `INSTALLATION_NOT_MAPPED` | 4,554 |
+| failed | `INSTALLATION_NOT_MAPPED` | 4,977 |
 | unmatched | `INSTALLATION_NOT_MAPPED` | 598 |
 | processed | none | 1 |
 
@@ -86,7 +86,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | ID | Severity | Finding | Current disposition |
 |---|---|---|---|
 | AUD-01 | HIGH | Installation, repository, workflow-run and workflow-job ownership updates use check-then-upsert/global-ID conflict patterns. These patterns were confirmed in deployed Edge Function source. | PR #43 and PR #44 contain proposed fixes and tests; both remain open and unmerged. |
-| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,152 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
+| AUD-02 | HIGH | GitHub ingestion is not operationally accepted: 5,575 deliveries are failed/unmatched due to missing installation mapping; no installation, repository, or workflow run exists. | Requires a controlled GitHub App installation and live acceptance. PR #39 improves retry classification but cannot create the missing installation mapping. |
 | AUD-03 | HIGH | Hosted migration versions and checked-in Team Chat migration filenames differ. | BLOCKED pending safe reconciliation. Never blindly push or rewrite history. |
 | AUD-04 | MEDIUM | Eight unindexed-FK advisor findings, 28 unused-index notices, and one multiple-permissive-policy warning remain. | PR #45 proposes additive indexes. No production migration or index deletion has occurred. |
 | AUD-05 | MEDIUM | All Edge Functions disable gateway JWT verification. | This is intentional only because handlers perform their own authentication. Per-function negative tests and live acceptance remain incomplete. |
@@ -122,7 +122,7 @@ No CRITICAL vulnerability was confirmed in this baseline review. This is not a s
 - Owner/admin/member API authorization and cross-workspace denial with separate live accounts.
 - GitHub App callback/installation on a controlled test repository.
 - Invalid webhook signature rejection and valid signed event persistence/deduplication in the hosted project.
-- Recovery of the 5,152 failed/unmatched deliveries.
+- Recovery of the 5,575 failed/unmatched deliveries.
 - End-to-end failure-log retrieval, secret redaction, deterministic diagnosis, unknown-case handling, and any optional AI provider configuration.
 - Alert scheduler secrets/configuration, actual dispatch, email/Telegram verification and provider delivery.
 - Browser-level Team Chat multi-user behavior and private Realtime authorization against production.
