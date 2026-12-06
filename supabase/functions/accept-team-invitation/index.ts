@@ -6,7 +6,7 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, writeAudit } from "../_shared/auth.ts";
+import { requireAuth } from "../_shared/auth.ts";
 import { sha256Hex } from "../_shared/security.ts";
 
 interface AcceptInvitationResult {
@@ -40,6 +40,8 @@ function invitationError(code: string): HttpError {
         code,
         "This invitation has expired. Ask a team administrator to send a new one.",
       );
+    case "RATE_LIMIT_EXCEEDED":
+      return new HttpError(429, code, "Too many requests. Please wait one minute and try again.");
     case "INVALID_TOKEN":
       return new HttpError(
         400,
@@ -110,16 +112,6 @@ Deno.serve(async (request: Request) => {
     const result = data as AcceptInvitationResult | null;
     if (!result?.ok || !result.team_id || !result.role) {
       throw invitationError(result?.code ?? "INVITATION_NOT_AVAILABLE");
-    }
-
-    if (!result.already_accepted) {
-      await writeAudit(
-        context.admin,
-        result.team_id,
-        context.user.id,
-        "team.invitation.accepted",
-        { invitation_id: result.invitation_id },
-      );
     }
 
     return jsonResponse(request, {
