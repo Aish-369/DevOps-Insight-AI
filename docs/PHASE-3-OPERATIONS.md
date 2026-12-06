@@ -15,7 +15,7 @@
 - All 11 deployed Supabase Edge Functions report `ACTIVE`; all have gateway `verify_jwt = false` and rely on application-level bearer/JWT validation, GitHub webhook HMAC validation, or scheduler-secret validation.
 - Main GitHub Actions: Frontend CI, Edge Functions CI and Database Security CI passed 3/3.
 - Main contains the known ownership and transaction risks described in `docs/PRODUCTION-READINESS-AUDIT-2026-12-06.md`.
-- PRs #39–#46 are open and unmerged. Their changes are not live until reviewed and merged; production deployments require separate approval.
+- PRs #39–#47 are open and unmerged. Their changes are not live until reviewed and merged; production deployments require separate approval.
 - Vercel preview builds for PRs #45 and #46 were blocked by a provider build-rate-limit/upgrade message. No paid upgrade was made.
 
 The production deployment being READY proves that Vercel completed a deployment; it does not prove the application flows, GitHub ingestion, alert delivery, AI analysis, backup/restore or mobile/accessibility behavior have passed live acceptance.
