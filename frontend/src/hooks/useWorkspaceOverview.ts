@@ -67,6 +67,8 @@ type WorkspaceData = {
   runs: WorkspaceRun[];
   analyses: WorkspaceAnalysis[];
   alerts: WorkspaceAlert[];
+  totalRepositories: number;
+  activeRepositoryCount: number;
   totalRuns: number;
   completedRuns: number;
   successfulRuns: number;
@@ -81,6 +83,8 @@ const EMPTY_DATA: WorkspaceData = {
   runs: [],
   analyses: [],
   alerts: [],
+  totalRepositories: 0,
+  activeRepositoryCount: 0,
   totalRuns: 0,
   completedRuns: 0,
   successfulRuns: 0,
@@ -97,6 +101,7 @@ export function useWorkspaceOverview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [runLimit, setRunLimit] = useState(100);
+  const [repositoryLimit, setRepositoryLimit] = useState(100);
   const requestSequence = useRef(0);
   const loadedTeamId = useRef<string | null>(null);
 
@@ -157,6 +162,7 @@ export function useWorkspaceOverview() {
 
       const [
         repositoryResult,
+        activeRepositoryCountResult,
         installationResult,
         runResult,
         totalRunResult,
@@ -168,9 +174,15 @@ export function useWorkspaceOverview() {
         analysisResult,
       ] = await Promise.all([
         supabase.from("team_repositories")
-          .select("github_repo_id,full_name,default_branch,is_private,archived,active,last_synced_at")
+          .select("github_repo_id,full_name,default_branch,is_private,archived,active,last_synced_at", { count: "exact" })
           .eq("team_id", selectedTeamId)
-          .order("full_name", { ascending: true }),
+          .order("full_name", { ascending: true })
+          .limit(repositoryLimit),
+        supabase.from("team_repositories")
+          .select("github_repo_id", { count: "exact", head: true })
+          .eq("team_id", selectedTeamId)
+          .eq("active", true)
+          .eq("archived", false),
         supabase.from("github_installations")
           .select("installation_id,account_login,account_type,repository_selection,suspended_at,deleted_at,last_reconciled_at")
           .eq("team_id", selectedTeamId)
@@ -216,6 +228,7 @@ export function useWorkspaceOverview() {
 
       const queryError = [
         repositoryResult.error,
+        activeRepositoryCountResult.error,
         installationResult.error,
         runResult.error,
         totalRunResult.error,
@@ -241,6 +254,8 @@ export function useWorkspaceOverview() {
 
       setData({
         repositories: (repositoryResult.data ?? []) as WorkspaceRepository[],
+        totalRepositories: repositoryResult.count ?? 0,
+        activeRepositoryCount: activeRepositoryCountResult.count ?? 0,
         installations: (installationResult.data ?? []) as WorkspaceInstallation[],
         runs,
         analyses: (analysisResult.data ?? []) as WorkspaceAnalysis[],
@@ -265,7 +280,7 @@ export function useWorkspaceOverview() {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, [teamId, runLimit]);
+  }, [teamId, runLimit, repositoryLimit]);
 
   useEffect(() => {
     let active = true;
@@ -281,6 +296,7 @@ export function useWorkspaceOverview() {
   const selectWorkspace = useCallback((nextTeamId: string) => {
     setTeamId(nextTeamId);
     setRunLimit(100);
+    setRepositoryLimit(100);
     saveActiveWorkspaceId(currentUserId, nextTeamId || null);
   }, [currentUserId]);
 
@@ -290,6 +306,10 @@ export function useWorkspaceOverview() {
 
   const loadMoreRuns = useCallback(() => {
     setRunLimit((value) => Math.min(value + 100, 1000));
+  }, []);
+
+  const loadMoreRepositories = useCallback(() => {
+    setRepositoryLimit((value) => Math.min(value + 100, 1000));
   }, []);
 
   const selectedTeam = teams.find((team) => team.id === teamId) ?? null;
@@ -313,6 +333,10 @@ export function useWorkspaceOverview() {
     loading,
     error,
     repositories: data.repositories,
+    totalRepositories: data.totalRepositories,
+    activeRepositoryCount: data.activeRepositoryCount,
+    loadMoreRepositories,
+    hasMoreRepositories: data.repositories.length < data.totalRepositories && repositoryLimit < 1000,
     activeRepositories,
     installations: data.installations,
     activeInstallations,
