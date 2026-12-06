@@ -34,3 +34,26 @@ export function getStaleRepositoryIds(
     ),
   ].sort((left, right) => left - right);
 }
+
+/**
+ * Keep paging when GitHub omits total_count but advertises another page.
+ * Treating the first page length as the total would incorrectly deactivate
+ * repositories that only appear on later pages.
+ */
+export function getExpectedRepositoryCount(
+  reportedTotal: unknown,
+  collectedCount: number,
+  pageCount: number,
+  hasNextPage: boolean,
+): number {
+  if (
+    typeof reportedTotal === "number" &&
+    Number.isSafeInteger(reportedTotal) &&
+    reportedTotal >= 0
+  ) {
+    return reportedTotal;
+  }
+  return hasNextPage
+    ? Number.MAX_SAFE_INTEGER
+    : collectedCount + pageCount;
+}
