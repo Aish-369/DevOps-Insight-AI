@@ -81,7 +81,7 @@ BEGIN
     IF FOUND THEN
       RETURN jsonb_build_object(
         'ok', true, 'team_id', v_invitation.team_id,
-        'role', v_existing_role, 'already_accepted', true
+        'role', v_existing_role, 'invitation_id', v_invitation.id, 'already_accepted', true
       );
     END IF;
     RETURN jsonb_build_object('ok', false, 'code', 'INVITATION_ALREADY_USED');
@@ -138,7 +138,7 @@ BEGIN
 
   RETURN jsonb_build_object(
     'ok', true, 'team_id', v_invitation.team_id,
-    'role', v_existing_role, 'already_accepted', false
+    'role', v_existing_role, 'invitation_id', v_invitation.id, 'already_accepted', false
   );
 END;
 $function$;
