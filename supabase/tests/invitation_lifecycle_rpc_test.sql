@@ -2,7 +2,11 @@ BEGIN;
 
 DO $rpc_grants$
 BEGIN
-  IF NOT has_function_privilege('authenticated', 'public.accept_team_invitation(text)', 'EXECUTE')
+  IF NOT has_function_privilege('authenticated', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.accept_team_invitation(text)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.accept_team_invitation(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
@@ -51,6 +55,45 @@ VALUES
 INSERT INTO public.team_members(team_id, user_id, role)
 VALUES ('31000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000006', 'member');
 
+
+-- Creation derives invited_by from auth.uid() and enforces the live inviter role.
+DO $create_authorization$
+DECLARE result jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000001', true);
+  result := public.create_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    'new-admin-invite@example.test', 'admin', repeat('9',64)
+  );
+  IF result->>'ok' <> 'true' THEN RAISE EXCEPTION 'Owner admin invitation failed: %', result; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.team_invitations
+    WHERE id = (result->>'invitation_id')::uuid
+      AND invited_by = '30000000-0000-0000-0000-000000000001'
+      AND role = 'admin'
+      AND expires_at BETWEEN now() + interval '6 days 23 hours' AND now() + interval '7 days 1 hour'
+  ) THEN RAISE EXCEPTION 'Invitation creator, role or server expiry was not derived correctly'; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000002', true);
+  result := public.create_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    'new-member-invite@example.test', 'member', repeat('a',64)
+  );
+  IF result->>'ok' <> 'true' THEN RAISE EXCEPTION 'Admin member invitation failed: %', result; END IF;
+  result := public.create_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    'admin-escalation@example.test', 'admin', repeat('b',64)
+  );
+  IF result->>'code' <> 'ROLE_ESCALATION_DENIED' THEN RAISE EXCEPTION 'Admin role escalation was not rejected: %', result; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000003', true);
+  result := public.create_team_invitation(
+    '31000000-0000-0000-0000-000000000001',
+    'member-cannot-invite@example.test', 'member', repeat('c',64)
+  );
+  IF result->>'code' <> 'TEAM_ACCESS_DENIED' THEN RAISE EXCEPTION 'Member invitation creation was not rejected: %', result; END IF;
+END
+$create_authorization$;
 
 -- Valid acceptance creates exactly one membership and consumes the invitation.
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-0000-0000-000000000003', true);
