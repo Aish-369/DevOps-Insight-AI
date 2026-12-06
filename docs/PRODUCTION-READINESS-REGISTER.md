@@ -102,7 +102,7 @@ There are zero hosted GitHub installation mappings, zero repositories, and zero 
 | AUD-14 | MEDIUM | Webhook status-update PostgREST errors are ignored in main; a handler can acknowledge HTTP 200 without persisting processed state. | PR #44 adds checked status transitions; not deployed. |
 | AUD-15 | MEDIUM | Team Chat message updates do not make workspace/reply/pin metadata immutable; direct PostgREST updates can move own messages across workspaces or spoof pin attribution. | PR #45 adds a metadata-guard trigger and stricter grants; not deployed. |
 
-No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant and operational blockers plus the MEDIUM callback, webhook-persistence and Realtime gaps remain.
+No CRITICAL vulnerability was confirmed in this baseline review. This is not a statement that the application is production safe; HIGH multi-tenant, invitation-race and operational blockers plus MEDIUM callback, webhook-persistence, Team Chat metadata and Realtime gaps remain.
 
 ## Test and deployment evidence
 
