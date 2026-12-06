@@ -81,7 +81,9 @@ Deno.test("valid GitHub total count remains authoritative", () => {
   );
 });
 
-Deno.test("pagination follows next links even when total_count is already reached", () => {
+Deno.test(
+  "pagination follows next links even when total_count is already reached",
+  () => {
   assertEquals(getRepositoryPageDecision(1, 100, true), "continue");
 });
 
