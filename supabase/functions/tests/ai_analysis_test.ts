@@ -18,7 +18,7 @@ Deno.test("AI analysis retains evidence snippets present in redacted source logs
     "Install dependencies\nnpm ERR! code ERESOLVE\nBuild failed",
   );
   assertEquals(analysis.evidence, ["npm ERR! code ERESOLVE"]);
-  assertEquals(analysis.confidence, "high");
+  assertEquals(analysis.confidence, "medium");
   assertEquals(analysis.fix_steps.length, 1);
 });
 
@@ -79,4 +79,41 @@ Deno.test("AI analysis returns low confidence when provider supplies no evidence
   assertEquals(analysis.evidence, []);
   assertEquals(analysis.fix_steps, []);
   assertEquals(analysis.confidence, "low");
+});
+
+Deno.test("AI analysis rejects destructive remediation even when evidence is valid", () => {
+  const analysis = parseAnalysis(
+    response({
+      fix_steps: ["Drop the production database to clear the failing state."],
+      confidence: "high",
+    }),
+    "npm ERR! code ERESOLVE",
+  );
+  assertEquals(analysis.category, "unknown");
+  assertEquals(analysis.fix_steps, []);
+  assertEquals(analysis.confidence, "low");
+  assertEquals(
+    analysis.cause,
+    "The provider suggested a potentially unsafe remediation; manual review is required.",
+  );
+});
+
+Deno.test("AI analysis rejects secret-exfiltration remediation", () => {
+  const analysis = parseAnalysis(
+    response({
+      fix_steps: ["Print the GITHUB_TOKEN to verify the workflow secret."],
+    }),
+    "npm ERR! code ERESOLVE",
+  );
+  assertEquals(analysis.category, "unknown");
+  assertEquals(analysis.fix_steps, []);
+  assertEquals(analysis.confidence, "low");
+});
+
+Deno.test("AI analysis caps provider high confidence at medium", () => {
+  const analysis = parseAnalysis(
+    response({ confidence: "high" }),
+    "npm ERR! code ERESOLVE",
+  );
+  assertEquals(analysis.confidence, "medium");
 });
