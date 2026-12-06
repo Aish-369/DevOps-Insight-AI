@@ -101,6 +101,39 @@ import { fetchWithRetry, fetchWithTimeout, HttpError } from "./http.ts";
 const API_BASE = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 
+/** Return the upstream wait window for GitHub primary/secondary rate limits. */
+export function getGithubRateLimitRetryAfterSeconds(
+  response: Response,
+): number | null {
+  const isRateLimited = response.status === 429 ||
+    (response.status === 403 &&
+      (response.headers.has("retry-after") ||
+        response.headers.get("x-ratelimit-remaining") === "0"));
+  if (!isRateLimited) return null;
+
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter !== null) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(1, Math.ceil(seconds));
+    const retryDate = Date.parse(retryAfter);
+    if (Number.isFinite(retryDate)) {
+      return Math.max(1, Math.ceil((retryDate - Date.now()) / 1_000));
+    }
+  }
+
+  const resetHeader = response.headers.get("x-ratelimit-reset");
+  const resetEpoch = resetHeader === null ? Number.NaN : Number(resetHeader);
+  if (
+    response.status === 403 &&
+    response.headers.get("x-ratelimit-remaining") === "0" &&
+    Number.isFinite(resetEpoch) &&
+    resetEpoch > 0
+  ) {
+    return Math.max(1, Math.ceil(resetEpoch - Date.now() / 1_000));
+  }
+  return null;
+}
+
 function requiredEnv(name: string): string {
   const value = Deno.env.get(name)?.trim();
   if (!value) {
@@ -153,6 +186,19 @@ export async function githubAppRequest<T>(
     : await fetchWithTimeout(API_BASE + path, requestInit, 15_000);
 
   if (!response.ok) {
+    const retryAfterSeconds = getGithubRateLimitRetryAfterSeconds(response);
+    if (retryAfterSeconds !== null) {
+      console.warn("GitHub App API rate limit reached", {
+        path,
+        retryAfterSeconds,
+      });
+      throw new HttpError(
+        503,
+        "GITHUB_RATE_LIMITED",
+        `GitHub API rate limit reached. Retry in approximately ${retryAfterSeconds} seconds.`,
+        retryAfterSeconds,
+      );
+    }
     console.error("GitHub App API request failed", {
       path,
       status: response.status,
@@ -201,6 +247,19 @@ export async function githubInstallationRequest<T>(
   });
 
   if (!response.ok) {
+    const retryAfterSeconds = getGithubRateLimitRetryAfterSeconds(response);
+    if (retryAfterSeconds !== null) {
+      console.warn("GitHub installation API rate limit reached", {
+        path,
+        retryAfterSeconds,
+      });
+      throw new HttpError(
+        503,
+        "GITHUB_RATE_LIMITED",
+        `GitHub API rate limit reached. Retry in approximately ${retryAfterSeconds} seconds.`,
+        retryAfterSeconds,
+      );
+    }
     console.error("GitHub installation API request failed", {
       path,
       status: response.status,

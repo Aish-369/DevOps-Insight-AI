@@ -87,6 +87,7 @@ export class HttpError extends Error {
     public readonly status: number,
     public readonly code: string,
     message: string,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "HttpError";
@@ -95,11 +96,22 @@ export class HttpError extends Error {
 
 export function handleError(request: Request, error: unknown): Response {
   if (error instanceof HttpError) {
-    return jsonResponse(
+    const body: Record<string, unknown> = {
+      error: error.code,
+      message: error.message,
+    };
+    const response = jsonResponse(
       request,
-      { error: error.code, message: error.message },
+      error.retryAfterSeconds === undefined
+        ? body
+        : { ...body, retry_after_seconds: error.retryAfterSeconds },
       error.status,
     );
+    if (error.retryAfterSeconds !== undefined) {
+      response.headers.set("retry-after", String(error.retryAfterSeconds));
+      response.headers.set("access-control-expose-headers", "retry-after");
+    }
+    return response;
   }
   // Do not send database/provider response bodies or stack traces to browsers.
   return jsonResponse(
@@ -283,10 +295,19 @@ export async function fetchWithRetry(
     const retryAfterDate = retryAfter === null
       ? Number.NaN
       : Date.parse(retryAfter);
+    const resetHeader = response.headers.get("x-ratelimit-reset");
+    const resetEpoch = resetHeader === null ? Number.NaN : Number(resetHeader);
+    const primaryRateLimitDelayMs = response.status === 403 &&
+        response.headers.get("x-ratelimit-remaining") === "0" &&
+        Number.isFinite(resetEpoch) && resetEpoch > 0
+      ? Math.max(0, resetEpoch * 1_000 - Date.now())
+      : Number.NaN;
     const delayMs = Number.isFinite(retryAfterSeconds)
-      ? retryAfterSeconds * 1_000
+      ? Math.max(0, retryAfterSeconds * 1_000)
       : Number.isFinite(retryAfterDate)
       ? Math.max(0, retryAfterDate - Date.now())
+      : Number.isFinite(primaryRateLimitDelayMs)
+      ? primaryRateLimitDelayMs
       : 250 * (2 ** attempt);
 
     // Do not violate a provider's longer Retry-After window inside a short-lived function.
