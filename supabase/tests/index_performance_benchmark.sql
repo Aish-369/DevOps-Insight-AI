@@ -65,6 +65,14 @@ SELECT
   now() - (g % 100000) * interval '1 second'
 FROM generate_series(1, 100000) AS g;
 
+-- The metadata trigger requires the pin actor to equal auth.uid(). Use a
+-- deterministic authenticated test actor and pin only rows authored by it.
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '70000000-0000-0000-0000-000000000050',
+  false
+);
+
 INSERT INTO public.team_messages
   (id, team_id, sender_id, body, pinned_at, pinned_by, created_at)
 SELECT
@@ -72,9 +80,9 @@ SELECT
   md5('pr45-performance-team-' || (((g - 1) % 50) + 1))::uuid,
   ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid,
   'Synthetic team message ' || g,
-  CASE WHEN g % 10 = 0 THEN now() ELSE NULL END,
-  CASE WHEN g % 10 = 0
-    THEN ('70000000-0000-0000-0000-' || lpad((((g - 1) % 100) + 1)::text, 12, '0'))::uuid
+  CASE WHEN g % 100 = 50 THEN now() ELSE NULL END,
+  CASE WHEN g % 100 = 50
+    THEN '70000000-0000-0000-0000-000000000050'::uuid
     ELSE NULL END,
   now() - (g % 100000) * interval '1 second'
 FROM generate_series(1, 100000) AS g;
