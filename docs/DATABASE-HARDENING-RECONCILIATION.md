@@ -55,11 +55,10 @@ All five timestamped files were created by the pinned Supabase CLI workflow usin
 | Migration | CLI generation evidence | Content |
 |---|---|---|
 | `20261206104149_team_invitation_and_fk_index_hardening.sql` | Actions run `47639806423` | Seven FK indexes and invitation/member transactional RPCs |
-| `20261206110658_private_rpc_privilege_audit_hardening.sql` | Actions run `47642031819`; CLI generation succeeded, but that workflow run later failed on an unsupported follow-up dispatch command which has since been removed | Private RPC privilege boundary, DB rate limiting and atomic audit |
+| `20261206110658_private_rpc_privilege_audit_hardening.sql` | Actions run `47642031819`; the CLI created and committed the file, then that run failed because the CI workflows did not yet expose `workflow_dispatch`; the dispatch triggers were subsequently added and the final CI runs passed | Private RPC privilege boundary, DB rate limiting and atomic audit |
 | `20261206113053_team_chat_message_metadata_hardening.sql` | Actions run `47644184362` | Team Chat column grants and metadata validation trigger |
 | `20261206113442_private_function_default_privileges.sql` | Actions run `47644526812` | Default-deny function EXECUTE for future postgres functions; revoke private schema USAGE from anon/service_role |
 | `20261206114350_public_function_default_privileges_hardening.sql` | Actions run `47645330126` | Revokes default EXECUTE grants to PUBLIC, anon, authenticated and service_role for future postgres-owned functions in public |
-| `20261206114350_public_function_default_privileges_hardening.sql` | Actions run `47645330126` | Revoke default EXECUTE for future public functions from PUBLIC/anon/authenticated/service_role |
 
 Supabase CLI version: **2.122.1**. Setup action pinned to `supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13`.
 
