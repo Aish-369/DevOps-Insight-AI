@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
   getExpectedRepositoryCount,
+  getRepositoryPageDecision,
   getForeignRepositoryIds,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
@@ -78,4 +79,18 @@ Deno.test("valid GitHub total count remains authoritative", () => {
     getExpectedRepositoryCount(237, 100, 100, true),
     237,
   );
+});
+
+
+Deno.test("pagination follows next links even when total_count is already reached", () => {
+  assertEquals(getRepositoryPageDecision(1, 100, true), "continue");
+});
+
+Deno.test("empty page with a next link is incomplete, never a complete inventory", () => {
+  assertEquals(getRepositoryPageDecision(2, 0, true), "empty_with_next_page");
+});
+
+Deno.test("repository inventory completes only when GitHub has no next page", () => {
+  assertEquals(getRepositoryPageDecision(3, 37, false), "complete");
+  assertEquals(getRepositoryPageDecision(50, 100, true), "page_limit");
 });
