@@ -9,6 +9,59 @@ import {
 import { requireAuth, writeAudit } from "../_shared/auth.ts";
 import { sha256Hex } from "../_shared/security.ts";
 
+interface AcceptInvitationResult {
+  ok: boolean;
+  code?: string;
+  team_id?: string;
+  role?: string;
+  already_accepted?: boolean;
+}
+
+function invitationError(code: string): HttpError {
+  switch (code) {
+    case "AUTH_REQUIRED":
+      return new HttpError(401, code, "Please sign in and try again.");
+    case "VERIFIED_EMAIL_REQUIRED":
+      return new HttpError(
+        403,
+        code,
+        "Sign in with a verified email address to accept this invitation.",
+      );
+    case "INVITATION_EMAIL_MISMATCH":
+      return new HttpError(
+        403,
+        code,
+        "Sign in with the email address that received this invitation.",
+      );
+    case "INVITATION_EXPIRED":
+      return new HttpError(
+        410,
+        code,
+        "This invitation has expired. Ask a team administrator to send a new one.",
+      );
+    case "INVALID_TOKEN":
+      return new HttpError(
+        400,
+        code,
+        "The invitation link is invalid or expired.",
+      );
+    case "INVITATION_NOT_FOUND":
+    case "INVITATION_NOT_PENDING":
+    case "INVITATION_ALREADY_USED":
+      return new HttpError(
+        409,
+        code,
+        "This invitation is invalid, expired, revoked or already used.",
+      );
+    default:
+      return new HttpError(
+        403,
+        code || "INVITATION_NOT_AVAILABLE",
+        "This invitation cannot be accepted.",
+      );
+  }
+}
+
 Deno.serve(async (request: Request) => {
   const options = preflight(request);
   if (options) return options;
@@ -33,141 +86,46 @@ Deno.serve(async (request: Request) => {
         "The invitation link is invalid or expired.",
       );
     }
-    if (!context.user.email || !context.user.email_confirmed_at) {
-      throw new HttpError(
-        403,
-        "VERIFIED_EMAIL_REQUIRED",
-        "Sign in with a verified email address to accept this invitation.",
-      );
-    }
 
+    // The JWT-scoped client is essential: auth.uid() in the SECURITY DEFINER
+    // RPC must come from the verified caller JWT, never from request JSON.
     const tokenHash = await sha256Hex(token);
-    const { data: invitation, error: lookupError } = await context.admin
-      .from("team_invitations")
-      .select("id,team_id,email,role,status,expires_at,accepted_at,revoked_at")
-      .eq("token_hash", tokenHash)
-      .maybeSingle();
-
-    if (
-      lookupError || !invitation || invitation.status !== "pending" ||
-      invitation.accepted_at || invitation.revoked_at
-    ) {
-      throw new HttpError(
-        404,
-        "INVITATION_NOT_AVAILABLE",
-        "The invitation link is invalid, expired or already used.",
-      );
-    }
-    if (Date.parse(invitation.expires_at) <= Date.now()) {
-      await context.admin.from("team_invitations").update({ status: "expired" })
-        .eq("id", invitation.id).eq("status", "pending");
-      throw new HttpError(
-        410,
-        "INVITATION_EXPIRED",
-        "This invitation has expired. Ask a team administrator to send a new one.",
-      );
-    }
-    if (
-      String(invitation.email).toLowerCase() !==
-        context.user.email.toLowerCase()
-    ) {
-      throw new HttpError(
-        403,
-        "INVITATION_EMAIL_MISMATCH",
-        "Sign in with the email address that received this invitation.",
-      );
-    }
-
-    const { data: existingMembership, error: memberLookupError } = await context
-      .admin
-      .from("team_members")
-      .select("role")
-      .eq("team_id", invitation.team_id)
-      .eq("user_id", context.user.id)
-      .maybeSingle();
-    if (memberLookupError) {
+    const { data, error } = await context.userClient.rpc(
+      "accept_team_invitation",
+      { p_token_hash: tokenHash },
+    );
+    if (error) {
+      console.error("Invitation acceptance RPC failed", {
+        code: error.code,
+        message: error.message,
+      });
       throw new HttpError(
         500,
-        "MEMBERSHIP_LOOKUP_FAILED",
-        "Team membership could not be checked.",
+        "INVITATION_ACCEPT_FAILED",
+        "Your invitation could not be accepted. Please try again.",
       );
     }
 
-    let assignedRole = String(invitation.role);
-    if (existingMembership) {
-      assignedRole = String(existingMembership.role);
-    } else {
-      const { error: insertMemberError } = await context.admin.from(
-        "team_members",
-      ).insert({
-        team_id: invitation.team_id,
-        user_id: context.user.id,
-        role: assignedRole,
-      });
-      if (insertMemberError && insertMemberError.code !== "23505") {
-        throw new HttpError(
-          500,
-          "MEMBERSHIP_CREATE_FAILED",
-          "Your team membership could not be created.",
-        );
-      }
-      if (insertMemberError?.code === "23505") {
-        const { data: racedMembership } = await context.admin
-          .from("team_members")
-          .select("role")
-          .eq("team_id", invitation.team_id)
-          .eq("user_id", context.user.id)
-          .maybeSingle();
-        if (!racedMembership) {
-          throw new HttpError(
-            500,
-            "MEMBERSHIP_CREATE_FAILED",
-            "Your team membership could not be verified.",
-          );
-        }
-        assignedRole = String(racedMembership.role);
-      }
+    const result = data as AcceptInvitationResult | null;
+    if (!result?.ok || !result.team_id || !result.role) {
+      throw invitationError(result?.code ?? "INVITATION_NOT_AVAILABLE");
     }
 
-    const { data: accepted, error: acceptError } = await context.admin
-      .from("team_invitations")
-      .update({ status: "accepted", accepted_at: new Date().toISOString() })
-      .eq("id", invitation.id)
-      .eq("status", "pending")
-      .is("accepted_at", null)
-      .select("id")
-      .maybeSingle();
-
-    if (acceptError || !accepted) {
-      // Membership insert is idempotent. A retry can complete the invitation state transition.
-      const { data: current } = await context.admin
-        .from("team_invitations")
-        .select("status,accepted_at")
-        .eq("id", invitation.id)
-        .maybeSingle();
-      if (current?.status !== "accepted" || !current.accepted_at) {
-        throw new HttpError(
-          409,
-          "INVITATION_ALREADY_USED",
-          "This invitation has already been accepted or revoked.",
-        );
-      }
+    if (!result.already_accepted) {
+      await writeAudit(
+        context.admin,
+        result.team_id,
+        context.user.id,
+        "team.invitation.accepted",
+        {},
+      );
     }
-
-    await writeAudit(
-      context.admin,
-      invitation.team_id,
-      context.user.id,
-      "team.invitation.accepted",
-      {
-        invitation_id: invitation.id,
-      },
-    );
 
     return jsonResponse(request, {
       ok: true,
-      team_id: invitation.team_id,
-      role: assignedRole,
+      team_id: result.team_id,
+      role: result.role,
+      already_accepted: Boolean(result.already_accepted),
     });
   } catch (error) {
     return handleError(request, error);
