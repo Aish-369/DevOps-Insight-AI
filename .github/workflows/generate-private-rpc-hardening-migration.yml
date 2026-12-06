@@ -1,4 +1,4 @@
-name: Generate private RPC hardening migration
+name: Generate security follow-up migrations
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: private-rpc-migration-${{ github.ref }}
+  group: security-follow-up-migrations-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -31,28 +31,39 @@ jobs:
         with:
           version: 2.122.1
 
-      - name: Generate timestamp using Supabase CLI and commit proposal
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Generate timestamped migrations using Supabase CLI and commit proposals
         run: |
           set -euo pipefail
-          migration_name="private_rpc_privilege_audit_hardening"
-          proposal="supabase/proposals/private_rpc_privilege_audit_hardening.sql"
-          test -f "$proposal"
-          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+          supabase --version
+          generated=()
 
-          if [ -z "$migration_file" ]; then
-            supabase --version
-            supabase migration new "$migration_name"
+          for migration_name in \
+            private_rpc_privilege_audit_hardening \
+            team_chat_message_metadata_hardening
+          do
+            proposal="supabase/proposals/${migration_name}.sql"
+            test -f "$proposal"
             migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
-            test -n "$migration_file"
-            cp "$proposal" "$migration_file"
-            git diff --check
-            git add "$migration_file"
+
+            if [ -z "$migration_file" ]; then
+              supabase migration new "$migration_name"
+              migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+              test -n "$migration_file"
+              cp "$proposal" "$migration_file"
+              git add "$migration_file"
+              generated+=("$migration_file")
+            else
+              echo "CLI-generated migration already exists: $migration_file"
+            fi
+          done
+
+          if [ "${#generated[@]}" -gt 0 ]; then
+            git diff --cached --check
+            printf 'Generated migration: %s\n' "${generated[@]}"
             git -c user.name="github-actions[bot]" \
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                commit -m "db: restrict private RPC execution and enforce audit limits"
+                commit -m "db: generate forward security hardening migrations"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           else
-            echo "CLI-generated migration already exists: $migration_file"
+            echo "No new migration files required."
           fi
