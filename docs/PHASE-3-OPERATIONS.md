@@ -113,3 +113,8 @@ After deployment, verify:
 The private `api_rate_limits` table now has RLS enabled. Direct `anon` and `authenticated` table privileges remain revoked; `service_role` retains the required server-side privileges and bypass-RLS access. The migration is covered by the PostgreSQL security integration test.
 
 Do not mark production readiness until these live integration checks pass and the final GitHub Actions runs are green. See [Production Configuration and Acceptance](./PRODUCTION-CONFIGURATION.md) and [Production Readiness Register](./PRODUCTION-READINESS-REGISTER.md) for the current launch checklist.
+
+
+## Realtime authorization gate (2026-12-06)
+
+The hosted `realtime.messages` table has RLS enabled but no policies. `TeamChatPage` uses a public channel for typing Broadcast and Presence. Supabase defaults "Allow public access" to enabled, but the project's actual setting is not verified. Before production acceptance, add team-membership policies on `realtime.messages`, switch Team Chat (and incident channels if made private) to `private: true`, and obtain separate approval to disable public access. Do not ALTER the Realtime schema; Supabase locks it down and still permits RLS policy changes.
