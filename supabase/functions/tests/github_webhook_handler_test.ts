@@ -154,10 +154,11 @@ interface RepositoryMockConfig {
   failUpdateTables?: string[];
 }
 
-class MockSupabaseQuery implements PromiseLike<{
-  data: unknown;
-  error: { message: string } | null;
-}> {
+class MockSupabaseQuery implements
+  PromiseLike<{
+    data: unknown;
+    error: { message: string } | null;
+  }> {
   private readonly filters: MockFilter[] = [];
 
   constructor(
