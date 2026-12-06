@@ -28,7 +28,7 @@ export default function TeamChatPage(){
       const {data:memberships,error:membershipError}=await supabase.from("team_members").select("team_id,joined_at,teams(name)").eq("user_id",authData.user.id).order("joined_at",{ascending:true});if(membershipError)throw membershipError;
       const preferred=readActiveWorkspaceId(authData.user.id);const membership=(memberships??[]).find(item=>item.team_id===preferred)??memberships?.[0];if(!membership)throw new Error("You are not a member of a workspace yet. Create or join a workspace to use team chat.");
       const id=membership.team_id;const related=Array.isArray(membership.teams)?membership.teams[0]:membership.teams;if(!active)return;setTeamId(id);setTeamName(related?.name??"Workspace");
-      channel=supabase.channel("team-chat-"+id,{config:{presence:{key:authData.user.id},broadcast:{self:false}}})
+      channel=supabase.channel("team-chat-"+id,{config:{private:true,presence:{key:authData.user.id},broadcast:{self:false}}})
         .on("postgres_changes",{event:"*",schema:"public",table:"team_messages",filter:"team_id=eq."+id},payload=>{if(!active)return;if(payload.eventType==="INSERT")setMessages(cur=>mergeMessages(cur,payload.new as TeamMessage));else if(payload.eventType==="UPDATE")setMessages(cur=>mergeMessages(cur,payload.new as TeamMessage));else if(payload.eventType==="DELETE")setMessages(cur=>cur.filter(m=>m.id!==(payload.old as TeamMessage).id));})
         .on("postgres_changes",{event:"*",schema:"public",table:"team_message_reactions",filter:"team_id=eq."+id},()=>{void loadExtras(id);})
         .on("postgres_changes",{event:"*",schema:"public",table:"team_message_reads",filter:"team_id=eq."+id},()=>{void loadExtras(id);})
