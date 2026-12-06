@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { canManageWorkspace } from "../lib/teamPermissions.js";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import "./PlatformPages.css";
 
-type Team = { id: string; name: string };
+type Team = { id: string; name: string; role: string };
 type Installation = {
   installation_id: number;
   team_id: string;
@@ -37,6 +38,9 @@ export default function IntegrationsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const selectedTeam = teams.find((team) => team.id === teamId);
+  const canManage = !loading && canManageWorkspace(selectedTeam?.role);
+
   const activeInstallations = useMemo(
     () => installations.filter((item) => item.team_id === teamId && !item.deleted_at),
     [installations, teamId],
@@ -50,10 +54,21 @@ export default function IntegrationsPage() {
       if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
       setUserId(authData.user.id);
 
-      const { data: teamRows, error: teamsError } = await supabase
-        .from("teams").select("id,name").order("created_at", { ascending: true });
+      const [
+        { data: teamRows, error: teamsError },
+        { data: membershipRows, error: membershipError },
+      ] = await Promise.all([
+        supabase.from("teams").select("id,name").order("created_at", { ascending: true }),
+        supabase.from("team_members").select("team_id,role").eq("user_id", authData.user.id),
+      ]);
       if (teamsError) throw teamsError;
-      const loadedTeams = (teamRows ?? []) as Team[];
+      if (membershipError) throw membershipError;
+      const roles = new Map((membershipRows ?? []).map((membership) => [membership.team_id, String(membership.role)]));
+      const loadedTeams = (teamRows ?? []).map((team) => ({
+        id: team.id,
+        name: team.name,
+        role: roles.get(team.id) ?? "member",
+      }));
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
       setTeams(loadedTeams);
@@ -96,6 +111,10 @@ export default function IntegrationsPage() {
 
   async function connectGithub() {
     if (!teamId) return;
+    if (!canManage) {
+      setError("Only workspace owners and admins can connect a GitHub App installation.");
+      return;
+    }
     // GitHub App Setup URL is pinned to the production origin. Starting from a
     // Vercel preview would create a state on a different browser origin and
     // lose the preview auth session when GitHub returns to production.
@@ -129,6 +148,10 @@ export default function IntegrationsPage() {
   }
 
   async function syncInstallation(installationId: number) {
+    if (!canManage) {
+      setError("Only workspace owners and admins can sync GitHub repositories.");
+      return;
+    }
     setSyncing(installationId);
     setError("");
     setNotice("");
@@ -160,18 +183,23 @@ export default function IntegrationsPage() {
 
       <section className="platform-card">
         <label htmlFor="integration-team">Workspace</label>
-        <select id="integration-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setTeamId(nextId); saveActiveWorkspaceId(userId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="integration-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setLoading(true); setTeamId(nextId); saveActiveWorkspaceId(userId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
-          <button type="button" onClick={() => void connectGithub()} disabled={!teamId || connecting || loading}>
-            <GitBranch size={16} />
-            {connecting ? "Opening GitHub…" : "Connect GitHub App"}
-          </button>
+          {canManage && (
+            <button type="button" onClick={() => void connectGithub()} disabled={!teamId || connecting || loading}>
+              <GitBranch size={16} />
+              {connecting ? "Opening GitHub…" : "Connect GitHub App"}
+            </button>
+          )}
           <button type="button" className="platform-secondary" onClick={() => void loadData()} disabled={loading}>
             <RefreshCw size={16} /> Refresh
           </button>
         </div>
+        {!loading && teamId && !canManage && (
+          <p className="platform-muted">You can view connected installations and repositories. Only workspace owners and admins can connect or sync GitHub.</p>
+        )}
         {error && <p className="platform-error" role="alert">{error}</p>}
         {notice && <p className="platform-success" role="status">{notice}</p>}
       </section>
@@ -188,9 +216,11 @@ export default function IntegrationsPage() {
               {installation.suspended_at && <p className="platform-error">Installation is suspended.</p>}
               <small>Last synced: {installation.last_reconciled_at ? new Date(installation.last_reconciled_at).toLocaleString() : "Not yet synced"}</small>
             </div>
-            <button type="button" onClick={() => void syncInstallation(installation.installation_id)} disabled={syncing === installation.installation_id || Boolean(installation.suspended_at)}>
-              <RefreshCw size={15} /> {syncing === installation.installation_id ? "Syncing…" : "Sync repositories"}
-            </button>
+            {canManage && (
+              <button type="button" onClick={() => void syncInstallation(installation.installation_id)} disabled={syncing === installation.installation_id || Boolean(installation.suspended_at)}>
+                <RefreshCw size={15} /> {syncing === installation.installation_id ? "Syncing…" : "Sync repositories"}
+              </button>
+            )}
           </article>
         ))}
       </section>
