@@ -43,7 +43,9 @@ export async function analyzeWithOptionalProvider(
   const logPayload = redactedLogs.slice(-MAX_PROMPT_LOG_CHARS);
   let logBoundary: string;
   do {
-    logBoundary = `UNTRUSTED_WORKFLOW_LOGS_${crypto.randomUUID().replaceAll("-", "")}`;
+    logBoundary = `UNTRUSTED_WORKFLOW_LOGS_${
+      crypto.randomUUID().replaceAll("-", "")
+    }`;
   } while (logPayload.includes(logBoundary));
 
   const userPrompt = [
