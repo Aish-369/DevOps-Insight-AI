@@ -165,6 +165,7 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
     private readonly writes: {
       pendingJobs: unknown[];
       pendingUpdates: unknown[];
+      replayUpdates: unknown[];
     },
   ) {}
 
@@ -195,6 +196,9 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: { code: s
     }
     if (this.table === "pending_workflow_jobs") {
       this.writes.pendingUpdates.push(values);
+    }
+    if (this.table === "webhook_replay_requests") {
+      this.writes.replayUpdates.push(values);
     }
     return this;
   }
@@ -328,6 +332,7 @@ function mockAdmin(config: RepositoryMockConfig): {
   const writes = {
     pendingJobs: [] as unknown[],
     pendingUpdates: [] as unknown[],
+    replayUpdates: [] as unknown[],
   };
   const client = {
     from(table: string) {
@@ -379,6 +384,8 @@ Deno.test("workflow_job webhook is processed for its active repository installat
   );
   assertEquals(response.status, 200);
   assertEquals(mock.writes.pendingJobs.length, 1);
+  assertEquals(mock.writes.replayUpdates.length, 1);
+  assertEquals((mock.writes.replayUpdates[0] as Record<string, unknown>).status, "processed");
 });
 
 Deno.test("workflow_job pending duplicate owned by another workspace is not reassigned", async () => {
