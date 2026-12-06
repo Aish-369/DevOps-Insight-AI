@@ -2,11 +2,88 @@ import { assertEquals, assertRejects } from "@std/assert";
 import {
   fetchWithRetry,
   fetchWithTimeout,
+  handleError,
   HttpError,
+  jsonResponse,
   isAllowedOrigin,
   readJsonObject,
   readResponseBytes,
 } from "../_shared/http.ts";
+
+Deno.test("jsonResponse exposes a stable server-generated request ID", async () => {
+  const request = new Request("https://example.test/functions/v1/check");
+  const first = jsonResponse(request, { ok: true });
+  const firstId = first.headers.get("x-request-id");
+
+  assertEquals(Boolean(firstId && /^[0-9a-f-]{36}$/.test(firstId)), true);
+  assertEquals(
+    first.headers.get("access-control-expose-headers"),
+    "x-request-id",
+  );
+  assertEquals(await first.json(), { ok: true });
+
+  const second = jsonResponse(request, { ok: true });
+  assertEquals(second.headers.get("x-request-id"), firstId);
+});
+
+Deno.test("handleError hides internal 5xx messages and returns correlation ID", async () => {
+  const request = new Request("https://example.test/functions/v1/check");
+  const response = handleError(
+    request,
+    new HttpError(
+      500,
+      "DATABASE_FAILURE",
+      "postgres://service:sensitive-db-password@db.example.test/app",
+    ),
+  );
+  const body = await response.json();
+
+  assertEquals(response.status, 500);
+  assertEquals(body.error, "DATABASE_FAILURE");
+  assertEquals(
+    body.message,
+    "The request could not be completed. Please try again.",
+  );
+  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(JSON.stringify(body).includes("sensitive-db-password"), false);
+});
+
+Deno.test("handleError preserves safe client errors and exposes retry metadata", async () => {
+  const request = new Request("https://example.test/functions/v1/check");
+  const response = handleError(
+    request,
+    new HttpError(429, "RATE_LIMITED", "Please retry later.", 30),
+  );
+  const body = await response.json();
+
+  assertEquals(response.status, 429);
+  assertEquals(body.message, "Please retry later.");
+  assertEquals(body.retry_after_seconds, 30);
+  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(response.headers.get("retry-after"), "30");
+  assertEquals(
+    response.headers.get("access-control-expose-headers"),
+    "retry-after, x-request-id",
+  );
+});
+
+Deno.test("handleError never returns unexpected error messages to clients", async () => {
+  const request = new Request("https://example.test/functions/v1/check");
+  const response = handleError(
+    request,
+    new Error("private provider token=do-not-return-this"),
+  );
+  const body = await response.json();
+
+  assertEquals(response.status, 500);
+  assertEquals(body.error, "INTERNAL_ERROR");
+  assertEquals(
+    body.message,
+    "The request could not be completed. Please try again.",
+  );
+  assertEquals(body.request_id, response.headers.get("x-request-id"));
+  assertEquals(JSON.stringify(body).includes("do-not-return-this"), false);
+});
 
 Deno.test("readJsonObject parses a bounded JSON object", async () => {
   const request = new Request("https://example.test", {
