@@ -61,11 +61,17 @@ In Supabase Authentication URL configuration, verify:
 
 Test signup, email confirmation, login, logout and password recovery with a controlled account.
 
-## 5. Deployed Edge Function source parity
+## 5. Realtime authorization requirement
+
+The hosted `realtime.messages` partitioned table already has RLS enabled but no policies. `TeamChatPage` currently joins a public channel for Broadcast typing and Presence. Supabase documents that public channels skip RLS checks when "Allow public access" is enabled (the default); the current project setting is not available from the connector. Postgres Changes remain protected by the source table's RLS, so the confirmed concern is presence/typing metadata and spoofing, not message-body exposure.
+
+Before production acceptance, add membership-scoped RLS policies on `realtime.messages`, set client channels to `private: true`, and disable "Allow public access" in Realtime Settings. This setting change requires separate approval. Do not ALTER the Realtime schema or re-enable RLS; the table is already RLS-enabled and the Realtime schema is locked down.
+
+## 6. Deployed Edge Function source parity
 
 Read-only source comparison found 10 of 11 deployed entrypoints byte-identical to main. The webhook handler differs only by package-relative import paths; shared webhook helpers match. The deployed installation callback, repository sync and webhook functions therefore contain the ownership race patterns described in PRs #43 and #44. The deployed failure analyzer v6 is stale: it uses `ci-rules-v2` and lacks the optional AI provider included by current main (`ci-rules-v3`).
 
-## 6. Current live acceptance blockers (read-only snapshot, 2026-12-06)
+## 7. Current live acceptance blockers (read-only snapshot, 2026-12-06)
 
 - All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.
 - Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID appears in webhook events; ten callback states are expired and unconsumed), zero repositories and zero workflow runs.
@@ -74,7 +80,7 @@ Read-only source comparison found 10 of 11 deployed entrypoints byte-identical t
 - Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.
 - The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.
 
-## 7. Live acceptance checklist
+## 8. Live acceptance checklist
 
 Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
 
@@ -89,7 +95,7 @@ Use a non-production test repository and controlled accounts. Do not use custome
 9. Confirm Auth redirects and browser flows on the production origin.
 10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
 
-## 8. Zero-cost and safety constraints
+## 9. Zero-cost and safety constraints
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
 - Default failure analysis uses deterministic local rules, not an LLM. An optional Cloudflare Workers AI fallback exists only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are configured. Keep those settings unset unless the provider's current cost, quota and payment requirements are confirmed to satisfy the strict zero-cost policy.
