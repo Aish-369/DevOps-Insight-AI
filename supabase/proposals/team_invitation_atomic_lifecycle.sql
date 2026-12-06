@@ -2,7 +2,7 @@
 -- Apply only to the disposable PostgreSQL service used by Database Security CI.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.accept_team_invitation(p_token_hash text)
+CREATE OR REPLACE FUNCTION private.accept_team_invitation_impl(p_token_hash text)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -107,7 +107,7 @@ BEGIN
 END;
 $function$;
 
-CREATE OR REPLACE FUNCTION public.revoke_team_invitation(
+CREATE OR REPLACE FUNCTION private.revoke_team_invitation_impl(
   p_team_id uuid,
   p_invitation_id uuid
 )
@@ -164,6 +164,34 @@ BEGIN
 
   RETURN jsonb_build_object('ok', true, 'already_revoked', false);
 END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.accept_team_invitation_impl(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.revoke_team_invitation_impl(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.accept_team_invitation_impl(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION private.revoke_team_invitation_impl(uuid, uuid) TO authenticated;
+
+-- Expose only SECURITY INVOKER RPC wrappers in the PostgREST schema. The
+-- privileged implementations stay in the non-exposed private schema.
+CREATE OR REPLACE FUNCTION public.accept_team_invitation(p_token_hash text)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT private.accept_team_invitation_impl(p_token_hash);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.revoke_team_invitation(
+  p_team_id uuid,
+  p_invitation_id uuid
+)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT private.revoke_team_invitation_impl(p_team_id, p_invitation_id);
 $function$;
 
 REVOKE ALL ON FUNCTION public.accept_team_invitation(text) FROM PUBLIC, anon, authenticated;
