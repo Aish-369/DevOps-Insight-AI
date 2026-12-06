@@ -154,6 +154,8 @@ Email/Telegram providers are optional and may have provider-specific free quotas
 - Main Team Chat loads the oldest 100 messages and merges realtime inserts without a bounded window. PR #41 fixes the latest-100 window and scopes extras; it is open and unmerged.
 - PR #45 adds immutable Team Chat metadata checks and stricter grants; it is open and unmerged.
 
+The private-channel policy in PR #47 limits channel access to workspace members, but presence keys and typing `user_id` values remain client-supplied. A malicious member can spoof another member's online/typing indicator inside that workspace. This is low-severity UI metadata spoofing, not message-body or cross-workspace data exposure.
+
 ## 10. Frontend, CI/CD and deployment
 
 - A static source scan of 18 page files found no `href="#"` placeholder links, TODO/FIXME markers or explicit mock/fake-data labels. This does not replace browser-level click testing.
