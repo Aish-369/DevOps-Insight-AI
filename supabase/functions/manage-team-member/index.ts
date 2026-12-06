@@ -31,10 +31,8 @@ function memberManagementError(code: string): HttpError {
       "A member can be assigned only the member or admin role. Ownership transfer is a separate action.",
     SELF_MANAGEMENT_BLOCKED:
       "You cannot change or remove your own membership here.",
-    TEAM_MEMBER_NOT_FOUND:
-      "The team member was not found.",
-    INVALID_MEMBER:
-      "A valid team, member and action are required.",
+    TEAM_MEMBER_NOT_FOUND: "The team member was not found.",
+    INVALID_MEMBER: "A valid team, member and action are required.",
   };
   const status = code === "TEAM_MEMBER_NOT_FOUND"
     ? 404
