@@ -34,12 +34,13 @@ Deno.test("webhook status persistence succeeds when the database update succeeds
 
 Deno.test("webhook status persistence fails closed when the database update fails", async () => {
   await assertRejects(
-    () => updateWebhookEvent(
-      fakeAdmin({ code: "08006" }),
-      "delivery-1",
-      { status: "processed" },
-      "WEBHOOK_STATUS_SAVE_FAILED",
-    ),
+    () =>
+      updateWebhookEvent(
+        fakeAdmin({ code: "08006" }),
+        "delivery-1",
+        { status: "processed" },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      ),
     HttpError,
     "Webhook delivery status could not be saved.",
   );
