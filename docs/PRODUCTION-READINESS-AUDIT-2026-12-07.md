@@ -140,3 +140,54 @@ The oldest unmatched delivery is approaching the three-day replay age limit used
 ## Audit limitations
 
 This audit used read-only repository, CI, Vercel, Supabase inventory, catalog, policy, and aggregate SQL access. It did not inspect secret values, change provider settings, perform a live GitHub installation, replay webhook deliveries, modify database objects, deploy Edge Functions, or perform browser-authenticated production tests.
+
+
+## Superseding live snapshot — 2026-12-07 14:22 UTC
+
+This section supersedes earlier webhook counts and adds checks performed after the initial audit.
+
+### GitHub integration — current blocker
+
+A fresh read-only SQL snapshot reports:
+
+| Status | Rows | Error |
+|---|---:|---|
+| failed | 10,960 | `INSTALLATION_NOT_MAPPED` |
+| unmatched | 598 | `INSTALLATION_NOT_MAPPED` |
+| processed | 1 | — |
+| processing | 0 | — |
+| **Total** | **11,559** | |
+
+- All 11,559 records reference one installation ID: `189071137`.
+- `github_installations`: 0; `team_repositories`: 0; `workflow_runs`: 0.
+- `github_installation_states`: 0 active/unconsumed, 10 expired/unconsumed, 0 consumed.
+- Oldest unmatched delivery: **2026-12-04 16:10:50 UTC**. Its three-day age cutoff is **2026-12-07 16:10:50 UTC**. At this snapshot, approximately 1 hour 48 minutes remained. The 598 unmatched records are not replayable until a correct installation-to-workspace mapping exists and the controlled replay code is deployed.
+- No event was replayed, edited, or marked processed.
+
+### New current-main remediation PRs
+
+Three new draft PRs were created from the exact current main SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`:
+
+- [PR #52 — private workspace Realtime channels](https://github.com/Aish-369/DevOps-Insight-AI/pull/52): Team Chat and Incident Chat channels set private, workspace authorization policies, chat write-rate-limit migration and disposable PostgreSQL regression tests.
+- [PR #53 — request correlation and safe Edge Function errors](https://github.com/Aish-369/DevOps-Insight-AI/pull/53): server-generated request IDs, safe 5xx messages/logging, Retry-After header coverage.
+- [PR #54 — AI log prompt isolation and remediation validation](https://github.com/Aish-369/DevOps-Insight-AI/pull/54): untrusted log delimiters, unsafe-remediation rejection, confidence cap and expanded credential redaction.
+
+At the time of this snapshot, all three PRs report **3/3 GitHub CI workflows passing** (Frontend, Edge Functions, Database Security) and a successful Vercel check. They are still open/draft and none is merged or deployed to production. PR #52's disposable SQL tests do not replace live Realtime WebSocket acceptance.
+
+### Latest Supabase advisor findings
+
+- Security: leaked-password protection remains disabled (Free-plan limitation). The informational RLS-without-policy finding on `private.api_rate_limits` has no `anon` or `authenticated` table grants; inspected grants are limited to `postgres` and `service_role`.
+- Performance: 8 unindexed-FK notices, 27 unused-index notices, and 1 multiple-permissive-policy notice on `public.teams` SELECT.
+- Health: no lints reported.
+- The multiple-permissive SELECT policies are `teams_select_member` and `teams_select_owner`. No production policy was changed.
+
+### Vercel public-access gate
+
+- Production deployment remains **READY** for main SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
+- Vercel project SSO protection is enabled with `deploymentType=all_except_custom_domains`.
+- The project has only its `.vercel.app` production domain configured; no custom domain is attached. Public anonymous access to the production alias is therefore **NOT VERIFIED and likely protected by Vercel Authentication**.
+- No Vercel protection setting was changed. Making the production site public requires explicit approval of that production setting change.
+
+### Updated decision
+
+**NOT PRODUCTION READY.** The current-main code PRs have passing CI, but the live GitHub installation mapping remains absent, 11,559 webhook records are failed/unmatched/processed, private Realtime has not been deployed or WebSocket-tested, and public production access is not established.
