@@ -150,16 +150,27 @@ interface RepositoryMockConfig {
   repositoryInstallationId: number;
   teamId: string;
   active: boolean;
+  suspendedAt?: string | null;
+  deletedAt?: string | null;
   duplicateStatus?: string;
+  pendingJobTeamId?: string;
+  failUpdateTables?: string[];
 }
 
-class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
+class MockSupabaseQuery
+  implements PromiseLike<{ data: unknown; error: { code: string } | null }> {
   private readonly filters: MockFilter[] = [];
+  private updated = false;
 
   constructor(
     private readonly table: string,
     private readonly config: RepositoryMockConfig,
-    private readonly writes: { pendingJobs: unknown[] },
+    private readonly writes: {
+      pendingJobs: unknown[];
+      pendingUpdates: unknown[];
+      replayUpdates: unknown[];
+      webhookEventUpdates: unknown[];
+    },
   ) {}
 
   select(_columns: string): this {
@@ -177,6 +188,7 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
   }
 
   update(values: unknown): this {
+    this.updated = true;
     if (
       this.table === "team_repositories" &&
       typeof values === "object" &&
@@ -185,6 +197,26 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
       values.active === false
     ) {
       this.config.active = false;
+    }
+    if (
+      this.table === "github_installations" && typeof values === "object" &&
+      values !== null
+    ) {
+      if ("suspended_at" in values) {
+        this.config.suspendedAt = values.suspended_at as string | null;
+      }
+      if ("deleted_at" in values) {
+        this.config.deletedAt = values.deleted_at as string | null;
+      }
+    }
+    if (this.table === "webhook_events") {
+      this.writes.webhookEventUpdates.push(values);
+    }
+    if (this.table === "pending_workflow_jobs") {
+      this.writes.pendingUpdates.push(values);
+    }
+    if (this.table === "webhook_replay_requests") {
+      this.writes.replayUpdates.push(values);
     }
     return this;
   }
@@ -212,7 +244,7 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
     return Promise.resolve({ error: null });
   }
 
-  maybeSingle(): Promise<{ data: unknown; error: null }> {
+  maybeSingle(): Promise<{ data: unknown; error: { code: string } | null }> {
     const matches = (expected: MockFilter[]) =>
       expected.every((filter) =>
         this.filters.some((actual) =>
@@ -230,7 +262,27 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
           attempts: 1,
           processing_started_at: null,
           dead: false,
+          last_error: null,
         },
+        error: null,
+      });
+    }
+
+    if (this.table === "webhook_events" && this.updated) {
+      const failed = this.config.failUpdateTables?.includes(this.table) ??
+        false;
+      return Promise.resolve({
+        data: failed ? null : { delivery_id: "delivery-persisted" },
+        error: failed ? { code: "08006" } : null,
+      });
+    }
+
+    if (
+      this.table === "pending_workflow_jobs" &&
+      matches([{ column: "github_job_id", value: 789 }])
+    ) {
+      return Promise.resolve({
+        data: { team_id: this.config.pendingJobTeamId ?? this.config.teamId },
         error: null,
       });
     }
@@ -240,12 +292,14 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
       matches([
         { column: "installation_id", value: this.config.installationId },
         { column: "deleted_at", value: null },
-      ])
+      ]) &&
+      !this.config.deletedAt
     ) {
       return Promise.resolve({
         data: {
           installation_id: this.config.installationId,
           team_id: this.config.teamId,
+          suspended_at: this.config.suspendedAt ?? null,
         },
         error: null,
       });
@@ -278,24 +332,40 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
     return Promise.resolve({ data: null, error: null });
   }
 
-  then<TResult1 = { data: unknown; error: null }, TResult2 = never>(
+  then<
+    TResult1 = { data: unknown; error: { code: string } | null },
+    TResult2 = never,
+  >(
     onfulfilled?: (
-      value: { data: unknown; error: null },
+      value: { data: unknown; error: { code: string } | null },
     ) => TResult1 | PromiseLike<TResult1>,
     onrejected?: (reason: unknown) => TResult2 | PromiseLike<TResult2>,
   ): PromiseLike<TResult1 | TResult2> {
-    return Promise.resolve({ data: null, error: null }).then(
-      onfulfilled,
-      onrejected,
-    );
+    const failed = this.updated &&
+      (this.config.failUpdateTables?.includes(this.table) ?? false);
+    return Promise.resolve({
+      data: null,
+      error: failed ? { code: "08006" } : null,
+    }).then(onfulfilled, onrejected);
   }
 }
 
 function mockAdmin(config: RepositoryMockConfig): {
   client: ReturnType<WebhookHandlerDependencies["createAdminClient"]>;
-  writes: { pendingJobs: unknown[] };
+  config: RepositoryMockConfig;
+  writes: {
+    pendingJobs: unknown[];
+    pendingUpdates: unknown[];
+    replayUpdates: unknown[];
+    webhookEventUpdates: unknown[];
+  };
 } {
-  const writes = { pendingJobs: [] as unknown[] };
+  const writes = {
+    pendingJobs: [] as unknown[],
+    pendingUpdates: [] as unknown[],
+    replayUpdates: [] as unknown[],
+    webhookEventUpdates: [] as unknown[],
+  };
   const client = {
     from(table: string) {
       return new MockSupabaseQuery(table, config, writes);
@@ -305,6 +375,7 @@ function mockAdmin(config: RepositoryMockConfig): {
     client: client as unknown as ReturnType<
       WebhookHandlerDependencies["createAdminClient"]
     >,
+    config,
     writes,
   };
 }
@@ -346,6 +417,39 @@ Deno.test("workflow_job webhook is processed for its active repository installat
   );
   assertEquals(response.status, 200);
   assertEquals(mock.writes.pendingJobs.length, 1);
+  assertEquals(mock.writes.replayUpdates.length, 1);
+  assertEquals(
+    (mock.writes.replayUpdates[0] as Record<string, unknown>).status,
+    "processed",
+  );
+});
+
+Deno.test("workflow_job pending duplicate owned by another workspace is not reassigned", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    pendingJobTeamId: "team-b",
+  });
+  const req = await request(
+    workflowJobPayload(456, 123),
+    "workflow_job",
+    "delivery-pending-job-owned-by-another-team",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(await responseBody(response), {
+    ok: true,
+    unmatched: true,
+    reason: "WORKFLOW_JOB_ALREADY_LINKED",
+  });
+  assertEquals(mock.writes.pendingJobs.length, 1);
+  assertEquals(mock.writes.pendingUpdates.length, 0);
 });
 
 Deno.test("workflow_job webhook rejects an inactive repository mapping", async () => {
@@ -448,3 +552,164 @@ Deno.test("repository removal deactivates mapping and blocks later workflow job 
   assertEquals(workflowResponse.status, 500);
   assertEquals(mock.writes.pendingJobs.length, 0);
 });
+
+Deno.test("webhook handler does not acknowledge an event when processed status cannot be persisted", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    failUpdateTables: ["webhook_events"],
+  });
+  const req = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "created" }),
+    "installation",
+    "delivery-status-write-failure",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 500);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_STATUS_SAVE_FAILED",
+  });
+});
+
+Deno.test("webhook handler does not acknowledge a missing-installation event when unmatched status cannot be persisted", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    failUpdateTables: ["webhook_events"],
+  });
+  const req = await request(
+    JSON.stringify({ workflow_job: { id: 789, run_id: 987 } }),
+    "workflow_job",
+    "delivery-unmatched-status-write-failure",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 500);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_STATUS_SAVE_FAILED",
+  });
+});
+
+Deno.test("installation deletion deactivates repository mappings", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+  });
+  const req = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "deleted" }),
+    "installation",
+    "delivery-installation-deleted",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(mock.config.active, false);
+  assertEquals(typeof mock.config.deletedAt, "string");
+});
+
+Deno.test("installation suspension deactivates mappings until a complete sync", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+  });
+  const suspendRequest = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "suspend" }),
+    "installation",
+    "delivery-installation-suspend",
+  );
+  const suspendResponse = await handleGithubWebhook(
+    suspendRequest,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(suspendResponse.status, 200);
+  assertEquals(mock.config.active, false);
+  assertEquals(typeof mock.config.suspendedAt, "string");
+
+  const unsuspendRequest = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "unsuspend" }),
+    "installation",
+    "delivery-installation-unsuspend",
+  );
+  const unsuspendResponse = await handleGithubWebhook(
+    unsuspendRequest,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(unsuspendResponse.status, 200);
+  assertEquals(mock.config.suspendedAt, null);
+  assertEquals(
+    mock.config.active,
+    false,
+    "unsuspending must not reactivate repositories before a complete sync",
+  );
+});
+
+Deno.test("workflow events from suspended installations remain retryable and are not ingested", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: false,
+    suspendedAt: "2026-12-06T00:00:00.000Z",
+  });
+  const req = await request(
+    workflowJobPayload(456, 123),
+    "workflow_job",
+    "delivery-workflow-job-suspended-installation",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 503);
+  assertEquals(await responseBody(response), {
+    error: "INSTALLATION_SUSPENDED_RETRY",
+  });
+  assertEquals(mock.writes.pendingJobs.length, 0);
+  assertEquals(
+    (mock.writes.webhookEventUpdates[0] as Record<string, unknown>).last_error,
+    "INSTALLATION_SUSPENDED",
+  );
+});
+
+Deno.test("installation creation preserves existing repository mappings", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+  });
+  const req = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "created" }),
+    "installation",
+    "delivery-installation-created",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(mock.config.active, true);
+});
+
+// End of webhook handler test suite.
