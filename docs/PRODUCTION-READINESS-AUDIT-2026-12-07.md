@@ -55,7 +55,7 @@ Duplicate/overlap findings from actual patch comparison:
 ## 4. CI and deployment evidence
 
 - PR heads #44–#50: Frontend, Edge Functions and Database Security workflows completed successfully on the inspected heads. PR #45 additionally passed Supabase Local Stack Security CI. These branches are old-base; Vercel checks showed build-rate-limit failures.
-- PR heads #51–#56: Frontend, Edge Functions and Database Security workflows completed successfully; Vercel status checks were successful.
+- PR heads #52–#56: Frontend, Edge Functions and Database Security workflows completed successfully; Vercel status checks were successful. PR #57 also passed all three GitHub CI suites and its Vercel check. PR #51's previous head passed all three suites, but its latest documentation-only commits are still awaiting their final CI/Vercel checks.
 - These CI results are automated code/fixture evidence. They do not prove authenticated production browser behavior, a real GitHub App callback, live webhook ingestion, hosted Realtime authorization, or tenant isolation.
 - Latest inspected production deployment: `dpl_ABs9W4f9h1uq8HPTeu23rgkFge4c`, state READY, target production, source `main` SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
 - No PR remediation has been merged into main or deployed to production.
@@ -71,7 +71,7 @@ Duplicate/overlap findings from actual patch comparison:
 - **Team Chat metadata integrity gap (confirmed):** authenticated currently has table-level UPDATE/DELETE on `public.team_messages` and column UPDATE privileges for `team_id`, `sender_id`, `created_at`, `pinned_by` and `body`. RLS restricts updates to the sender's own row and requires membership in the resulting team, but it does not restrict those columns. The hosted table has no user-defined validation trigger. A user who belongs to multiple workspaces can therefore attempt to move their own message between those workspaces or alter timestamps/pin attribution; reply references also lack a same-team trigger check. PR #45's column-level grants and metadata validation trigger address this but are not deployed. Treat this as a P0 Team Chat integrity blocker.
 - Supabase Advisor reports leaked-password protection disabled (known Free-plan limitation) and multiple permissive SELECT policies on `public.teams` (`teams_select_member`, `teams_select_owner`). Do not pay to upgrade or enable billing. Do not remove the owner policy without a tested replacement for workspace creation's INSERT ... RETURNING behavior.
 - The current hosted catalog shows SECURITY DEFINER functions using an empty search_path for the inspected functions. A complete per-function argument/ACL review and real anon/authenticated/service_role execution matrix remains outstanding.
-- No storage buckets were present in the earlier read-only audit; no storage feature is claimed as accepted.
+- Storage bucket inventory was not verified in this pass; no storage feature is claimed as accepted.
 - PR #45's proposed invitation/member RPC hardening, default function privileges, chat metadata protection and FK indexes are not deployed. CI fixtures are not hosted acceptance.
 
 ## 6. Live GitHub integration and webhook backlog
@@ -116,7 +116,7 @@ Latest webhook state query:
 ## 8. Prioritized task register
 
 ### P0 — release blockers
-1. Integrate migrations in timestamp/dependency order: PR #55's controlled-replay migration (09:30 UTC version) before PR #45's five hardening migrations (10:41–11:43), then PR #52's Realtime migration (13:00). Reconcile every branch to current main and rerun CI; do not merge stale branches blindly.
+1. Integrate migrations in timestamp/dependency order: PR #55's controlled-replay migration (09:30 version timestamp) before PR #45's five hardening migrations (10:41–11:43), then PR #52's Realtime migration (13:00 version timestamp). Reconcile every branch to current main and rerun CI; do not merge stale branches blindly.
 2. Apply PR #45's reviewed Team Chat metadata column-grant/trigger hardening before production Team Chat writes. Test same-workspace replies, pin attribution and attempted cross-workspace message moves.
 3. Reconcile hosted/repository migration versions, especially the two Team Chat migration pairs. Preserve hosted history; do not blindly push.
 4. Integrate independent current-main fixes #53 (request IDs), #54 (AI safety), #56 (auth) and #57 (stale workspace request guard) after reviewing overlapping files; rerun all checks.
