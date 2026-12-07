@@ -154,12 +154,13 @@ export default function WorkflowRunsPage() {
 
   useEffect(() => {
     let active = true;
+    const sequence = requestSequence.current;
     queueMicrotask(() => {
       if (active) void loadData();
     });
     return () => {
       active = false;
-      requestSequence.current.invalidate();
+      sequence.invalidate();
     };
   }, [loadData]);
 
