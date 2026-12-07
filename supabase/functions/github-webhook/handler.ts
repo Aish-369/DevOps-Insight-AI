@@ -64,6 +64,28 @@ async function repositoryBelongsToTeam(
   );
 }
 
+export async function updateWebhookEvent(
+  admin: AdminClient,
+  deliveryId: string,
+  values: Record<string, unknown>,
+  errorCode: string,
+): Promise<void> {
+  const { data, error } = await admin
+    .from("webhook_events")
+    .update(values)
+    .eq("delivery_id", deliveryId)
+    .select("delivery_id")
+    .maybeSingle();
+  // A zero-row update is not a persisted state transition.
+  if (error || !data) {
+    throw new HttpError(
+      500,
+      errorCode,
+      "Webhook delivery status could not be saved.",
+    );
+  }
+}
+
 async function queueAlerts(
   admin: AdminClient,
   teamId: string,
@@ -169,9 +191,16 @@ async function saveWorkflowJob(
       : null,
     started_at: stringAt(job, "started_at"),
     completed_at: stringAt(job, "completed_at"),
-  }, { onConflict: "github_job_id" });
+  }, { onConflict: "github_job_id,team_id" });
 
   if (error) {
+    if (error.code === "23505") {
+      throw new HttpError(
+        409,
+        "WORKFLOW_JOB_ALREADY_LINKED",
+        "This GitHub Actions job is already associated with another workspace.",
+      );
+    }
     throw new HttpError(
       500,
       "WORKFLOW_JOB_SAVE_FAILED",
@@ -355,9 +384,16 @@ async function processWorkflowRun(
     run_started_at: stringAt(run, "run_started_at"),
     completed_at: stringAt(run, "completed_at"),
     github_updated_at: githubUpdatedAt,
-  }, { onConflict: "github_run_id" });
+  }, { onConflict: "github_run_id,team_id" });
 
   if (error) {
+    if (error.code === "23505") {
+      throw new HttpError(
+        409,
+        "WORKFLOW_RUN_ALREADY_LINKED",
+        "This GitHub workflow run is already associated with another workspace.",
+      );
+    }
     throw new HttpError(
       500,
       "WORKFLOW_RUN_SAVE_FAILED",
@@ -375,8 +411,15 @@ async function processWorkflowRun(
       conclusion,
       completed_at: stringAt(run, "completed_at"),
       github_updated_at: githubUpdatedAt,
-    }, { onConflict: "github_run_id,run_attempt" });
+    }, { onConflict: "github_run_id,run_attempt,team_id" });
   if (attemptError) {
+    if (attemptError.code === "23505") {
+      throw new HttpError(
+        409,
+        "WORKFLOW_RUN_ALREADY_LINKED",
+        "This GitHub workflow attempt is already associated with another workspace.",
+      );
+    }
     throw new HttpError(
       500,
       "WORKFLOW_ATTEMPT_SAVE_FAILED",
@@ -443,28 +486,75 @@ async function processWorkflowJob(
   const failedStep = steps.find((step) =>
     isObject(step) && step.conclusion === "failure"
   );
-  const { error: pendingError } = await admin
+  const pendingJob = {
+    github_job_id: jobId,
+    team_id: teamId,
+    github_run_id: runId,
+    name: stringAt(job, "name") ?? "GitHub Actions job",
+    status: stringAt(job, "status"),
+    conclusion: stringAt(job, "conclusion"),
+    failed_step_name: isObject(failedStep)
+      ? stringAt(failedStep, "name")
+      : null,
+    started_at: stringAt(job, "started_at"),
+    completed_at: stringAt(job, "completed_at"),
+    source_delivery_id: deliveryId,
+    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+  const { error: pendingInsertError } = await admin
     .from("pending_workflow_jobs")
-    .upsert({
-      github_job_id: jobId,
-      team_id: teamId,
-      github_run_id: runId,
-      name: stringAt(job, "name") ?? "GitHub Actions job",
-      status: stringAt(job, "status"),
-      conclusion: stringAt(job, "conclusion"),
-      failed_step_name: isObject(failedStep)
-        ? stringAt(failedStep, "name")
-        : null,
-      started_at: stringAt(job, "started_at"),
-      completed_at: stringAt(job, "completed_at"),
-      source_delivery_id: deliveryId,
-      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    }, { onConflict: "github_job_id" });
-  if (pendingError) {
+    .upsert(pendingJob, {
+      onConflict: "github_job_id",
+      ignoreDuplicates: true,
+    });
+  if (pendingInsertError) {
     throw new HttpError(
       500,
       "PENDING_WORKFLOW_JOB_SAVE_FAILED",
       "The out-of-order workflow job could not be queued.",
+    );
+  }
+
+  const { data: persistedPendingJob, error: pendingLookupError } = await admin
+    .from("pending_workflow_jobs")
+    .select("team_id")
+    .eq("github_job_id", jobId)
+    .maybeSingle();
+  if (pendingLookupError || !persistedPendingJob) {
+    throw new HttpError(
+      500,
+      "PENDING_WORKFLOW_JOB_LOOKUP_FAILED",
+      "The out-of-order workflow job ownership could not be verified.",
+    );
+  }
+  if (persistedPendingJob.team_id !== teamId) {
+    throw new HttpError(
+      409,
+      "WORKFLOW_JOB_ALREADY_LINKED",
+      "This GitHub Actions job is already associated with another workspace.",
+    );
+  }
+
+  const { error: pendingUpdateError } = await admin
+    .from("pending_workflow_jobs")
+    .update({
+      github_run_id: pendingJob.github_run_id,
+      name: pendingJob.name,
+      status: pendingJob.status,
+      conclusion: pendingJob.conclusion,
+      failed_step_name: pendingJob.failed_step_name,
+      started_at: pendingJob.started_at,
+      completed_at: pendingJob.completed_at,
+      source_delivery_id: pendingJob.source_delivery_id,
+      expires_at: pendingJob.expires_at,
+    })
+    .eq("github_job_id", jobId)
+    .eq("team_id", teamId);
+  if (pendingUpdateError) {
+    throw new HttpError(
+      500,
+      "PENDING_WORKFLOW_JOB_SAVE_FAILED",
+      "The out-of-order workflow job could not be refreshed.",
     );
   }
 
@@ -666,7 +756,7 @@ export async function handleGithubWebhook(
   if (deliveryError?.code === "23505") {
     const { data: existingDelivery, error: lookupError } = await admin
       .from("webhook_events")
-      .select("status,attempts,processing_started_at,dead")
+      .select("status,attempts,processing_started_at,dead,last_error")
       .eq("delivery_id", deliveryId)
       .maybeSingle();
     if (lookupError || !existingDelivery) {
@@ -691,10 +781,17 @@ export async function handleGithubWebhook(
       });
     }
     if (disposition.kind === "dead_letter") {
-      await admin.from("webhook_events")
+      const { error: deadLetterError } = await admin.from("webhook_events")
         .update({ dead: true })
         .eq("delivery_id", deliveryId)
         .eq("attempts", disposition.attempts);
+      if (deadLetterError) {
+        return jsonResponse(
+          request,
+          { error: "WEBHOOK_DEAD_LETTER_SAVE_FAILED" },
+          500,
+        );
+      }
       return jsonResponse(request, { ok: true, dead_lettered: true });
     }
 
@@ -712,7 +809,14 @@ export async function handleGithubWebhook(
       .eq("attempts", disposition.attempts - 1)
       .select("delivery_id")
       .maybeSingle();
-    if (retryError || !retryClaim) {
+    if (retryError) {
+      return jsonResponse(
+        request,
+        { error: "WEBHOOK_RETRY_CLAIM_FAILED" },
+        500,
+      );
+    }
+    if (!retryClaim) {
       return jsonResponse(request, {
         ok: true,
         duplicate: true,
@@ -730,10 +834,11 @@ export async function handleGithubWebhook(
         installationId &&
         (action === "deleted" || action === "suspend" || action === "unsuspend")
       ) {
+        const changedAt = new Date().toISOString();
         const changes = action === "deleted"
-          ? { deleted_at: new Date().toISOString() }
+          ? { deleted_at: changedAt }
           : action === "suspend"
-          ? { suspended_at: new Date().toISOString() }
+          ? { suspended_at: changedAt }
           : { suspended_at: null };
         const { error } = await admin.from("github_installations").update(
           changes,
@@ -745,25 +850,47 @@ export async function handleGithubWebhook(
             "Installation status could not be updated.",
           );
         }
+
+        // A suspended or deleted installation no longer authorizes repository
+        // ingestion. Keep historical runs, but deactivate its live mappings.
+        // Unsuspending requires a complete repository sync before reactivation.
+        if (action === "deleted" || action === "suspend") {
+          const { error: repositoryError } = await admin
+            .from("team_repositories")
+            .update({ active: false })
+            .eq("installation_id", installationId)
+            .eq("active", true);
+          if (repositoryError) {
+            throw new HttpError(
+              500,
+              "INSTALLATION_REPOSITORY_DEACTIVATION_FAILED",
+              "Repositories for the inactive GitHub installation could not be deactivated.",
+            );
+          }
+        }
       }
-      await admin.from("webhook_events").update({
-        status: "processed",
-        processed_at: new Date().toISOString(),
-      }).eq("delivery_id", deliveryId);
+      await updateWebhookEvent(
+        admin,
+        deliveryId,
+        { status: "processed", processed_at: new Date().toISOString() },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      );
       return jsonResponse(request, { ok: true });
     }
 
     if (!installationId) {
-      await admin.from("webhook_events").update({
-        status: "unmatched",
-        last_error: "INSTALLATION_ID_MISSING",
-      }).eq("delivery_id", deliveryId);
+      await updateWebhookEvent(
+        admin,
+        deliveryId,
+        { status: "unmatched", last_error: "INSTALLATION_ID_MISSING" },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      );
       return jsonResponse(request, { ok: true, unmatched: true });
     }
 
     const { data: installation, error: installationError } = await admin
       .from("github_installations")
-      .select("installation_id,team_id")
+      .select("installation_id,team_id,suspended_at")
       .eq("installation_id", installationId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -776,18 +903,42 @@ export async function handleGithubWebhook(
       );
     }
     if (!installation) {
-      // The GitHub App can deliver installation_repositories/workflow events
-      // before the browser callback finishes creating the team mapping. Do not
-      // terminally acknowledge this delivery: return 503 so GitHub retries it.
-      // The duplicate-delivery path treats failed rows as retryable.
-      await admin.from("webhook_events").update({
-        status: "failed",
-        attempts: deliveryAttempt,
-        last_error: "INSTALLATION_NOT_MAPPED",
-      }).eq("delivery_id", deliveryId);
+      // The GitHub App can deliver repository/workflow events before the
+      // browser callback creates the workspace installation mapping. Do not
+      // acknowledge an event that cannot be assigned safely. GitHub records
+      // this non-2xx delivery as failed; it does not automatically redeliver.
+      // The controlled replay endpoint can redeliver it after mapping exists.
+      await updateWebhookEvent(
+        admin,
+        deliveryId,
+        {
+          status: "failed",
+          attempts: deliveryAttempt,
+          last_error: "INSTALLATION_NOT_MAPPED",
+        },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      );
       return jsonResponse(
         request,
         { error: "INSTALLATION_NOT_MAPPED_RETRY" },
+        503,
+      );
+    }
+
+    if (installation.suspended_at) {
+      await updateWebhookEvent(
+        admin,
+        deliveryId,
+        {
+          status: "failed",
+          attempts: deliveryAttempt,
+          last_error: "INSTALLATION_SUSPENDED",
+        },
+        "WEBHOOK_STATUS_SAVE_FAILED",
+      );
+      return jsonResponse(
+        request,
+        { error: "INSTALLATION_SUSPENDED_RETRY" },
         503,
       );
     }
@@ -838,8 +989,15 @@ export async function handleGithubWebhook(
       });
       if (addedRows.length > 0) {
         const { error } = await admin.from("team_repositories")
-          .upsert(addedRows, { onConflict: "github_repo_id" });
+          .upsert(addedRows, { onConflict: "github_repo_id,team_id" });
         if (error) {
+          if (error.code === "23505") {
+            throw new HttpError(
+              409,
+              "REPOSITORY_ALREADY_LINKED",
+              "A GitHub repository is already associated with another workspace.",
+            );
+          }
           throw new HttpError(
             500,
             "GITHUB_REPOSITORY_ADD_FAILED",
@@ -929,22 +1087,80 @@ export async function handleGithubWebhook(
       );
     }
 
-    await admin.from("webhook_events")
+    const { error: replayStatusError } = await admin
+      .from("webhook_replay_requests")
       .update({
+        status: "processed",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("delivery_id", deliveryId)
+      .in("status", ["requested", "accepted"]);
+    if (replayStatusError) {
+      throw new HttpError(
+        503,
+        "WEBHOOK_REPLAY_STATUS_SAVE_FAILED",
+        "Webhook replay status could not be saved.",
+      );
+    }
+
+    await updateWebhookEvent(
+      admin,
+      deliveryId,
+      {
         status: "processed",
         processed_at: new Date().toISOString(),
         last_error: null,
-      })
-      .eq("delivery_id", deliveryId);
+      },
+      "WEBHOOK_STATUS_SAVE_FAILED",
+    );
 
     return jsonResponse(request, { ok: true });
   } catch (error) {
-    await admin.from("webhook_events").update({
-      status: "failed",
-      attempts: deliveryAttempt,
-      dead: deliveryAttempt >= 8,
-      last_error: error instanceof HttpError ? error.code : "PROCESSING_FAILED",
-    }).eq("delivery_id", deliveryId);
+    const failureCode = error instanceof HttpError
+      ? error.code
+      : "PROCESSING_FAILED";
+    const permanentOwnershipConflict = [
+      "REPOSITORY_ALREADY_LINKED",
+      "WORKFLOW_RUN_ALREADY_LINKED",
+      "WORKFLOW_JOB_ALREADY_LINKED",
+    ].includes(failureCode);
+
+    const { error: deliveryUpdateError } = await admin
+      .from("webhook_events")
+      .update(
+        permanentOwnershipConflict
+          ? {
+            status: "unmatched",
+            dead: false,
+            last_error: failureCode,
+          }
+          : {
+            status: "failed",
+            attempts: deliveryAttempt,
+            dead: deliveryAttempt >= 8,
+            last_error: failureCode,
+          },
+      )
+      .eq("delivery_id", deliveryId);
+
+    if (deliveryUpdateError) {
+      console.error("Webhook delivery failure state could not be saved", {
+        deliveryId,
+        code: deliveryUpdateError.code,
+      });
+      return jsonResponse(
+        request,
+        { error: "WEBHOOK_STATUS_SAVE_FAILED" },
+        500,
+      );
+    }
+
+    if (permanentOwnershipConflict) {
+      return jsonResponse(
+        request,
+        { ok: true, unmatched: true, reason: failureCode },
+      );
+    }
     return jsonResponse(request, { error: "WEBHOOK_PROCESSING_FAILED" }, 500);
   }
 }
