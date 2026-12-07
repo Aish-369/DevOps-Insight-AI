@@ -16,6 +16,7 @@ const { validateSupabaseUrl } = await importTs("../src/lib/validateSupabaseUrl.t
 const { getErrorMessage } = await importTs("../src/lib/errorMessage.ts");
 const { isAuthSessionMissingError } = await importTs("../src/lib/isAuthSessionMissingError.ts");
 const { getSafeInternalPath } = await importTs("../src/lib/getSafeInternalPath.ts");
+const { createRequestSequence } = await importTs("../src/lib/requestSequence.ts");
 
 assert.equal(validateSupabasePublishableKey("sb_publishable_example_public_key"), "sb_publishable_example_public_key");
 const jwt = (role) => `header.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.signature`;
@@ -45,6 +46,14 @@ assert.equal(getSafeInternalPath("/unknown-route", "https://app.example"), "/das
 assert.equal(getSafeInternalPath("/teams", "https://app.example", "/login"), "/teams");
 const githubInstallCallback = "/integrations/github/callback?installation_id=12345&setup_action=install&state=" + "a".repeat(64);
 assert.equal(getSafeInternalPath(githubInstallCallback, "https://app.example"), githubInstallCallback);
+const sequence = createRequestSequence();
+const firstRequest = sequence.start();
+assert.equal(sequence.isCurrent(firstRequest), true);
+const secondRequest = sequence.start();
+assert.equal(sequence.isCurrent(firstRequest), false);
+assert.equal(sequence.isCurrent(secondRequest), true);
+sequence.invalidate();
+assert.equal(sequence.isCurrent(secondRequest), false);
 assert.equal(isPatchedViteVersion("8.3.7"), true);
 assert.equal(isPatchedViteVersion("8.3.8"), true);
 assert.equal(isPatchedViteVersion("8.3.8+build.1"), true);
@@ -52,4 +61,4 @@ assert.equal(isPatchedViteVersion("8.3.6"), false);
 assert.equal(isPatchedViteVersion("8.3.7-beta.1"), false);
 assert.equal(isPatchedViteVersion("8.3.8-rc.0"), false);
 assert.equal(isPatchedViteVersion("not-a-version"), false);
-console.log("Foundation utility tests passed (29 assertions).");
+console.log("Foundation utility tests passed (33 assertions).");
