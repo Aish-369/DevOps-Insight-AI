@@ -40,6 +40,7 @@ Current-main PRs #51–#56 use the exact current main base SHA above. Their late
 | [#54](https://github.com/Aish-369/DevOps-Insight-AI/pull/54) | AI prompt isolation, unsafe-output filtering and secret redaction | Current-main remediation; draft |
 | [#55](https://github.com/Aish-369/DevOps-Insight-AI/pull/55) | Installation ownership, repository sync and controlled webhook replay | Current-main remediation; draft; migration/function not deployed |
 | [#56](https://github.com/Aish-369/DevOps-Insight-AI/pull/56) | Canonical auth origin and login redirect/session handling | Ready for review; not merged or deployed |
+| [#57](https://github.com/Aish-369/DevOps-Insight-AI/pull/57) | Workflow Runs stale-workspace request invalidation | Ready for review; Frontend, Edge Functions, Database Security CI and Vercel checks pass; not merged |
 
 Duplicate/overlap findings from actual patch comparison:
 
