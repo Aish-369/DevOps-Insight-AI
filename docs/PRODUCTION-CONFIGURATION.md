@@ -1,12 +1,12 @@
 # Production Configuration and Acceptance
 
-Last updated: 2026-12-04  
+Last updated: 2026-12-06  
 Application: https://dev-ops-insight-ai.vercel.app  
 Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. All ten expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY at main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e`, and main-branch Frontend, Database Security and Edge Functions CI passed. All 11 Supabase Edge Functions report ACTIVE, but the deployed `github-webhook` is operationally failing: at 2026-12-06 13:15:12 UTC the webhook table contained 6,517 records (5,914 failed, 598 unmatched, 1 processed), with zero installation mappings. Function logs showed 5,904 HTTP 503 webhook requests in the preceding 24 hours. No `complete-github-installation` invocation was observed; the most recent installation-link creation was on 2026-12-05 14:42 UTC. 12 migration records are applied in the hosted database. Two Team Chat migration version identifiers differ from the checked-in filenames; do not run `supabase db push` until the source/history alignment is reconciled. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
@@ -25,7 +25,9 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
-The hosted database has ten applied migrations, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+The hosted database has 12 applied migration records, including `20261204140926_allow_owner_to_select_new_workspace` and two Team Chat migrations whose hosted version IDs differ from repository filenames. Do not reapply any recorded migration or run `supabase db push` until this discrepancy is reconciled. The owner SELECT migration which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.
+
+The internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 
@@ -48,6 +50,8 @@ Create or use a GitHub App owned by the project owner. Configure:
 - Repository permissions: Metadata **Read-only** and Actions **Read-only** for repository listing and workflow log access. Do not grant write permissions unless a later reviewed feature explicitly requires them.
 - Store App ID, App slug and generated private key in Supabase as `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, and `GITHUB_APP_PRIVATE_KEY`.
 
+**Required GitHub App Setup URL:** `https://dev-ops-insight-ai.vercel.app/integrations/github/callback`. This frontend callback route is registered in the application router. GitHub must redirect a completed installation to this exact URL with `installation_id`, `setup_action` and the one-time `state` query parameter. The callback page then invokes the `complete-github-installation` Edge Function. Hosted logs currently show no invocation of that function, so verify the GitHub App's Setup URL in its settings before attempting another installation. A valid callback must create one row in `public.github_installations` for the authorized workspace.
+
 Install the App only on a controlled test repository first. Complete the app installation flow from the application and verify repository sync before connecting production repositories.
 
 ## 4. Auth redirect settings
@@ -59,7 +63,26 @@ In Supabase Authentication URL configuration, verify:
 
 Test signup, email confirmation, login, logout and password recovery with a controlled account.
 
-## 5. Live acceptance checklist
+## 5. Realtime authorization requirement
+
+The hosted `realtime.messages` partitioned table already has RLS enabled but no policies. `TeamChatPage` currently joins a public channel for Broadcast typing and Presence. Supabase documents that public channels skip RLS checks when "Allow public access" is enabled (the default); the current project setting is not available from the connector. Postgres Changes remain protected by the source table's RLS, so the confirmed concern is presence/typing metadata and spoofing, not message-body exposure.
+
+PR #47 proposes membership-scoped RLS policies on `realtime.messages` and `private: true` channels. Its initial SQL suite passed; an added anon-role test exposed a missing schema-USAGE grant in the disposable fixture, which was corrected; latest PR #47 head passed all three CI workflows. A full Realtime WebSocket join remains unverified; PR #47 is not merged/deployed. Before production acceptance, verify the policy behavior through a local Realtime WebSocket test and disable "Allow public access" in Realtime Settings. This setting change requires separate approval. Do not ALTER the Realtime schema or re-enable RLS; the table is already RLS-enabled and the Realtime schema is locked down.
+
+## 6. Deployed Edge Function source parity
+
+Read-only source comparison found 10 of 11 deployed entrypoints byte-identical to main. The webhook handler differs only by package-relative import paths; shared webhook helpers match. The deployed installation callback, repository sync and webhook functions therefore contain the ownership race patterns described in PRs #43 and #44. The deployed failure analyzer v6 is stale: it uses `ci-rules-v2` and lacks the optional AI provider included by current main (`ci-rules-v3`).
+
+## 7. Current live acceptance blockers (read-only snapshot, 2026-12-06)
+
+- All 11 Edge Functions report ACTIVE, but gateway JWT verification is disabled; every user-facing handler must continue to enforce its own bearer-token validation and team-role checks.
+- Hosted counts: four Auth users/profiles, one team, one team member, one invitation, zero GitHub installation mappings (one distinct installation ID appears in webhook events; ten callback states are expired and unconsumed), zero repositories and zero workflow runs.
+- Webhook backlog: 7,125 failed and 598 unmatched deliveries have `INSTALLATION_NOT_MAPPED`; only one delivery is processed. Do not replay or delete these rows without a reviewed recovery plan.
+- The current production Vercel deployment for main commit `59cd017e81887bfef2aa022f0b1d11a02a07e75e` is READY. This does not establish browser-level or provider acceptance.
+- Eight foreign-key index advisor findings remain on the hosted database. PR #45 contains proposed additive indexes but has not been applied.
+- The two hosted Team Chat migration versions do not match the repository filenames. Preserve history and do not run `supabase db push`.
+
+## 8. Live acceptance checklist
 
 Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
 
@@ -74,10 +97,16 @@ Use a non-production test repository and controlled accounts. Do not use custome
 9. Confirm Auth redirects and browser flows on the production origin.
 10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
 
-## 6. Zero-cost and safety constraints
+## 9. Vercel public access
+
+Vercel metadata reports SSO protection enabled with `deploymentType = all_except_custom_domains`. The project-domain API confirms `dev-ops-insight-ai.vercel.app` is verified and assigned to the Production environment. Vercel's Standard Protection behavior leaves production domains public while protecting previews and generated deployment URLs. The metadata therefore indicates the canonical production alias should be public.
+
+A clean unauthenticated browser check remains outstanding, so public reachability is PARTIALLY VERIFIED. No protection setting change was made or is currently indicated.
+
+## 10. Zero-cost and safety constraints
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
-- Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
+- Default failure analysis uses deterministic local rules, not an LLM. An optional Cloudflare Workers AI fallback exists only when `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AI_MODEL` are configured. Keep those settings unset unless the provider's current cost, quota and payment requirements are confirmed to satisfy the strict zero-cost policy.
 - Resend and Telegram are optional provider integrations; check current free quotas/terms before enabling either. If a provider requires a card, paid plan or billable usage, leave that channel disabled.
 - Never place server-only secrets in browser variables, GitHub source files, screenshots or chat.
 - Gateway JWT verification is disabled for these functions by the checked-in Supabase config because the code performs its own authorization: user endpoints validate Supabase bearer tokens and team roles, the GitHub webhook verifies HMAC, and the scheduler validates its independent secret. Do not remove or weaken these in-function checks.

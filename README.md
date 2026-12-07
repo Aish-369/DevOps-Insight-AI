@@ -68,7 +68,7 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 - Supabase project: `mtrmvvtobbbjusiteyvp`, previously verified ACTIVE_HEALTHY.
 - Vercel production deployment: READY at `https://dev-ops-insight-ai.vercel.app`.
 - All 11 Supabase Edge Functions were verified ACTIVE.
-- The hosted database has ten migrations applied, including the workspace-owner SELECT policy that fixes INSERT ... RETURNING for new workspaces. Do not reapply already-recorded migrations.
+- The hosted database currently records 12 applied migrations, including the workspace-owner SELECT policy and Team Chat schema. Two live Team Chat migration versions differ from the timestamps in the checked-in migration filenames; do not run `supabase db push` until this history alignment is reviewed and corrected. Do not reapply already-recorded migrations.
 - GitHub OAuth sign-in has been enabled and manually confirmed successful by the project owner.
 - Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. The invited person must sign in with the invited verified email and accept the link before membership is created.
 - GitHub App registration/installation, webhook ingestion, scheduled alert dispatch, and optional alert-provider delivery still require live acceptance. Do not assume those integrations are operational.
@@ -121,7 +121,7 @@ Edge Functions:
     deno task fmt:check
     deno task test
 
-Database CI runs PostgreSQL 17.11 in an isolated GitHub Actions service container. It creates test-only Supabase Auth primitives and applies the reconstructed workspace baseline plus all nine incremental migrations. It tests RLS/privileges, sensitive-column access, foreign-key indexes, cross-team isolation, owner invariants, cascade behavior, atomic AI quota, shared rate-limit behavior, workflow-attempt ordering and delivery-state constraints. It does not connect to or modify the hosted Supabase project.
+Database CI runs PostgreSQL 17.11 in an isolated GitHub Actions service container. It creates test-only Supabase Auth primitives and applies the reconstructed workspace baseline plus all eleven incremental migrations. It tests RLS/privileges, sensitive-column access, foreign-key indexes, cross-team isolation, owner invariants, cascade behavior, atomic AI quota, shared rate-limit behavior, workflow-attempt ordering and delivery-state constraints. It does not connect to or modify the hosted Supabase project.
 
 ## Supabase and provider setup
 
