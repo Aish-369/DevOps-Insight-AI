@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { createRequestSequence } from "../lib/requestSequence";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
@@ -64,16 +65,21 @@ export default function WorkflowRunsPage() {
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestSequence = useRef(createRequestSequence());
+  const activeTeamId = useRef(teamId);
   const repositoryNames = useMemo(
     () => new Map(repositories.map((repository) => [repository.github_repo_id, repository.full_name])),
     [repositories],
   );
 
   const loadData = useCallback(async () => {
+    const requestId = requestSequence.current.start();
+    const isCurrentRequest = () => requestSequence.current.isCurrent(requestId);
     setLoading(true);
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (!isCurrentRequest()) return;
       if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
       setCurrentUserId(authData.user.id);
 
@@ -83,6 +89,7 @@ export default function WorkflowRunsPage() {
       ]);
       if (teamsError) throw teamsError;
       if (membershipError) throw membershipError;
+      if (!isCurrentRequest()) return;
       const roleByTeam = new Map((membershipRows ?? []).map((row) => [row.team_id, row.role]));
       const loadedTeams = (teamRows ?? []).map((team) => ({
         id: team.id,
@@ -91,8 +98,16 @@ export default function WorkflowRunsPage() {
       }));
       setTeams(loadedTeams);
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
+      if (selectedTeamId !== activeTeamId.current) {
+        activeTeamId.current = selectedTeamId;
+        setTeamId(selectedTeamId);
+        setRuns([]);
+        setRepositories([]);
+        setJobs([]);
+        setAnalyses([]);
+        if (selectedTeamId) return;
+      }
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
-      setTeamId(selectedTeamId);
 
       if (!selectedTeamId) {
         setRuns([]);
@@ -120,14 +135,20 @@ export default function WorkflowRunsPage() {
       if (repositoryError) throw repositoryError;
       if (jobsError) throw jobsError;
       if (analysisError) throw analysisError;
+      if (!isCurrentRequest()) return;
       setRuns((runRows ?? []) as Run[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
       setJobs((jobRows ?? []) as Job[]);
       setAnalyses((analysisRows ?? []) as Analysis[]);
     } catch (loadError) {
+      if (!isCurrentRequest()) return;
+      setRuns([]);
+      setRepositories([]);
+      setJobs([]);
+      setAnalyses([]);
       setError(loadError instanceof Error ? loadError.message : "Unable to load workflow history.");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [teamId]);
 
@@ -138,19 +159,22 @@ export default function WorkflowRunsPage() {
     });
     return () => {
       active = false;
+      requestSequence.current.invalidate();
     };
   }, [loadData]);
 
   async function analyze(runId: number, jobId?: number) {
+    const requestedTeamId = teamId;
     const requestKey = jobId === undefined ? "run:" + runId : "job:" + jobId;
     setAnalyzingKey(requestKey);
     setError("");
     setNotice("");
     try {
       const { data, error: requestError } = await supabase.functions.invoke("analyze-failed-run", {
-        body: { team_id: teamId, run_id: runId, ...(jobId === undefined ? {} : { job_id: jobId }) },
+        body: { team_id: requestedTeamId, run_id: runId, ...(jobId === undefined ? {} : { job_id: jobId }) },
       });
       if (requestError) throw requestError;
+      if (activeTeamId.current !== requestedTeamId) return;
       if (!data?.ok || !data.analysis) throw new Error("The analysis did not complete.");
       setNotice(data.reused
         ? "An existing analysis was reused."
@@ -159,9 +183,11 @@ export default function WorkflowRunsPage() {
           : "Job-specific failure diagnostics completed.");
       await loadData();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Failure diagnostics are not available.");
+      if (activeTeamId.current === requestedTeamId) {
+        setError(requestError instanceof Error ? requestError.message : "Failure diagnostics are not available.");
+      }
     } finally {
-      setAnalyzingKey(null);
+      if (activeTeamId.current === requestedTeamId) setAnalyzingKey(null);
     }
   }
 
@@ -177,7 +203,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setTeamId(nextId); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
