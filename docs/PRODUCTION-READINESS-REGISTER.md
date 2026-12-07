@@ -45,7 +45,7 @@ The latest Supabase health check reports the `github-webhook` function failing 1
 | #54 | AI log prompt isolation, unsafe-output filtering and secret redaction | Open/draft |
 | #55 | Installation ownership and controlled webhook recovery | Open/draft; migration/function not deployed |
 | #56 | Canonical auth origin and login redirect/session handling | Open/ready for review; not merged |
-| #57 | Stale Workflow Runs data/request guard across workspace switches | Open/draft; Frontend and Database Security CI running after lint correction |
+| #57 | Stale Workflow Runs data/request guard across workspace switches | Open/ready for review; all three GitHub CI suites and Vercel check pass |
 
 PR #49 is an exact duplicate of #54's six-file patch. PR #50 is an exact duplicate of #53's three-file patch. PR #44 overlaps the core changes in current-main PR #55. PR #47 overlaps the Realtime migration in #52 and includes older Team Chat changes. PR #45 and #46 are based on older main commits and need selective reapplication/reconciliation, not blind merges.
 
