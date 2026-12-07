@@ -16,6 +16,7 @@ const { validateSupabaseUrl } = await importTs("../src/lib/validateSupabaseUrl.t
 const { getErrorMessage } = await importTs("../src/lib/errorMessage.ts");
 const { isAuthSessionMissingError } = await importTs("../src/lib/isAuthSessionMissingError.ts");
 const { getSafeInternalPath } = await importTs("../src/lib/getSafeInternalPath.ts");
+const { getCanonicalProductionRedirectUrl } = await importTs("../src/lib/canonicalProductionUrl.ts");
 
 assert.equal(validateSupabasePublishableKey("sb_publishable_example_public_key"), "sb_publishable_example_public_key");
 const jwt = (role) => `header.${Buffer.from(JSON.stringify({ role })).toString("base64url")}.signature`;
@@ -45,6 +46,10 @@ assert.equal(getSafeInternalPath("/unknown-route", "https://app.example"), "/das
 assert.equal(getSafeInternalPath("/teams", "https://app.example", "/login"), "/teams");
 const githubInstallCallback = "/integrations/github/callback?installation_id=12345&setup_action=install&state=" + "a".repeat(64);
 assert.equal(getSafeInternalPath(githubInstallCallback, "https://app.example"), githubInstallCallback);
+assert.equal(getCanonicalProductionRedirectUrl("https://dev-ops-insight-ai-aishwarya-pawar-s-projects.vercel.app/login?next=%2Fintegrations#top"), "https://dev-ops-insight-ai.vercel.app/login?next=%2Fintegrations#top");
+assert.equal(getCanonicalProductionRedirectUrl("https://dev-ops-insight-ai.vercel.app/login"), null);
+assert.equal(getCanonicalProductionRedirectUrl("https://preview-branch.vercel.app/login"), null);
+assert.equal(getCanonicalProductionRedirectUrl("https://example.com/login"), null);
 assert.equal(isPatchedViteVersion("8.3.7"), true);
 assert.equal(isPatchedViteVersion("8.3.8"), true);
 assert.equal(isPatchedViteVersion("8.3.8+build.1"), true);
