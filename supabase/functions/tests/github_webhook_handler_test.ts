@@ -151,9 +151,14 @@ interface RepositoryMockConfig {
   teamId: string;
   active: boolean;
   duplicateStatus?: string;
+  failUpdateTables?: string[];
 }
 
-class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
+class MockSupabaseQuery implements
+  PromiseLike<{
+    data: unknown;
+    error: { message: string } | null;
+  }> {
   private readonly filters: MockFilter[] = [];
 
   constructor(
@@ -278,13 +283,19 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
     return Promise.resolve({ data: null, error: null });
   }
 
-  then<TResult1 = { data: unknown; error: null }, TResult2 = never>(
+  then<
+    TResult1 = { data: unknown; error: { message: string } | null },
+    TResult2 = never,
+  >(
     onfulfilled?: (
-      value: { data: unknown; error: null },
+      value: { data: unknown; error: { message: string } | null },
     ) => TResult1 | PromiseLike<TResult1>,
     onrejected?: (reason: unknown) => TResult2 | PromiseLike<TResult2>,
   ): PromiseLike<TResult1 | TResult2> {
-    return Promise.resolve({ data: null, error: null }).then(
+    const error = this.config.failUpdateTables?.includes(this.table)
+      ? { message: "simulated database update failure" }
+      : null;
+    return Promise.resolve({ data: null, error }).then(
       onfulfilled,
       onrejected,
     );
@@ -447,4 +458,52 @@ Deno.test("repository removal deactivates mapping and blocks later workflow job 
   );
   assertEquals(workflowResponse.status, 500);
   assertEquals(mock.writes.pendingJobs.length, 0);
+});
+
+Deno.test("webhook handler does not acknowledge an event when processed status cannot be persisted", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    failUpdateTables: ["webhook_events"],
+  });
+  const req = await request(
+    JSON.stringify({ installation: { id: 456 }, action: "created" }),
+    "installation",
+    "delivery-status-write-failure",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 503);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_STATUS_PERSIST_FAILED",
+  });
+});
+
+Deno.test("webhook handler does not acknowledge a missing-installation event when unmatched status cannot be persisted", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    failUpdateTables: ["webhook_events"],
+  });
+  const req = await request(
+    JSON.stringify({ workflow_job: { id: 789, run_id: 987 } }),
+    "workflow_job",
+    "delivery-unmatched-status-write-failure",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 503);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_STATUS_PERSIST_FAILED",
+  });
 });

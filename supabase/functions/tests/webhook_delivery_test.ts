@@ -12,6 +12,7 @@ function delivery(
     attempts: 1,
     processing_started_at: null,
     dead: false,
+    last_error: null,
     ...overrides,
   };
 }
@@ -23,9 +24,29 @@ Deno.test("processed webhook deliveries are treated as terminal duplicates", () 
   );
 });
 
-Deno.test("unmatched webhook deliveries are not reprocessed on duplicate delivery", () => {
+Deno.test("unmatched deliveries caused by a missing installation mapping can be retried", () => {
   assertEquals(
-    getWebhookDeliveryDisposition(delivery({ status: "unmatched" }), now),
+    getWebhookDeliveryDisposition(
+      delivery({
+        status: "unmatched",
+        attempts: 1,
+        last_error: "INSTALLATION_NOT_MAPPED",
+      }),
+      now,
+    ),
+    { kind: "retry", attempts: 2 },
+  );
+});
+
+Deno.test("unmatched deliveries caused by a missing installation ID remain terminal", () => {
+  assertEquals(
+    getWebhookDeliveryDisposition(
+      delivery({
+        status: "unmatched",
+        last_error: "INSTALLATION_ID_MISSING",
+      }),
+      now,
+    ),
     { kind: "terminal_duplicate" },
   );
 });

@@ -18,6 +18,9 @@ enabled = false
 [functions.github-webhook]
 verify_jwt = false
 
+[functions.replay-github-webhook-delivery]
+verify_jwt = false
+
 [functions.create-team-invitation]
 verify_jwt = false
 
