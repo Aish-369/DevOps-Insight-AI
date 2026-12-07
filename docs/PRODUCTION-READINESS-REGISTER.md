@@ -58,6 +58,7 @@ All inspected current-main PR heads #51–#56 passed Frontend CI, Edge Functions
 | Webhook ingestion | FAIL | Verify signature rejection, valid delivery persistence, idempotency, retry classification and workflow/job sync |
 | Webhook backlog | BLOCKED | Do not replay until installation mapping and approved bounded replay code are deployed; expired rows remain ineligible |
 | Private Realtime | BLOCKED | Review/apply PR #52 only after approval; verify hosted public-access setting and live WebSocket joins/denials |
+| Team Chat metadata integrity | FAIL / P0 | Hosted `team_messages` grants authenticated table-level UPDATE/DELETE including `team_id`, `created_at`, `pinned_by`; no validation trigger. Review/apply PR #45's column grants and metadata trigger, then test cross-workspace move and pin/reply tampering |
 | Auth flow | CODE FIX PENDING DEPLOY | Review/merge PR #56 only after approval; perform real Supabase browser session and GitHub OAuth round-trip |
 | AI safety | CODE FIX PENDING DEPLOY | Review/merge PR #54; test prompt injection, secrets, unsafe recommendations and unknown failures |
 | Edge diagnostics | CODE FIX PENDING DEPLOY | Review/merge PR #53; validate request IDs and client-safe errors |
