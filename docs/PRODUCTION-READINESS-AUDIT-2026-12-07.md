@@ -115,13 +115,14 @@ Latest webhook state query:
 ## 8. Prioritized task register
 
 ### P0 — release blockers
-1. Integrate #56, #54, #53, #52 and #55 in a reviewed order; revalidate each against the updated main head. Resolve #45's migration dependencies before selecting its security changes.
-2. Reconcile hosted/repository migration versions, especially the two Team Chat migration pairs. Preserve hosted history; do not blindly push.
-3. Complete a fresh GitHub App install callback on the correct production origin and verify the installation is mapped to exactly one workspace.
-4. Reconcile and apply PR #45's reviewed Team Chat metadata column-grant/trigger hardening before production Team Chat writes; test same-workspace replies, pin attribution and attempted cross-workspace message moves.
-4. Verify webhook signature rejection, valid delivery persistence, duplicate handling, repository pagination, workflow/job ingestion and cross-workspace ownership denial.
-5. Deploy and test private Realtime authorization only after the SQL/client changes and hosted public-access setting are reviewed and approved.
-6. Complete live Owner/Admin/Member and two-workspace isolation acceptance.
+1. Integrate migrations in timestamp/dependency order: PR #55's controlled-replay migration (09:30 UTC version) before PR #45's five hardening migrations (10:41–11:43), then PR #52's Realtime migration (13:00). Reconcile every branch to current main and rerun CI; do not merge stale branches blindly.
+2. Apply PR #45's reviewed Team Chat metadata column-grant/trigger hardening before production Team Chat writes. Test same-workspace replies, pin attribution and attempted cross-workspace message moves.
+3. Reconcile hosted/repository migration versions, especially the two Team Chat migration pairs. Preserve hosted history; do not blindly push.
+4. Integrate independent current-main fixes #53 (request IDs), #54 (AI safety), #56 (auth) and #57 (stale workspace request guard) after reviewing overlapping files; rerun all checks.
+5. Complete a fresh GitHub App install callback on the correct production origin and verify the original installation ID is mapped to exactly one workspace. Never map old events to a new installation ID by guess.
+6. Verify webhook signature rejection, valid delivery persistence, duplicate handling, repository pagination, workflow/job ingestion and cross-workspace ownership denial.
+7. Deploy and test private Realtime authorization only after the SQL/client changes and hosted public-access setting are reviewed and approved.
+8. Complete live Owner/Admin/Member and two-workspace isolation acceptance.
 
 ### P1 — required for reliable release
 1. Validate invitations, email matching, one-time acceptance, revocation and owner/admin restrictions with controlled accounts.
