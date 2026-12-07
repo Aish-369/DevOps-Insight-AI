@@ -45,6 +45,45 @@ Deno.test("redactSecrets removes common GitHub credentials and bearer values", (
   assertMatch(redacted, /REDACTED/);
 });
 
+Deno.test("redactSecrets removes cloud, database, session and generic environment credentials", () => {
+  const input = [
+    "AWS_ACCESS_KEY_ID=AKIA1234567890ABCDEF",
+    "AWS_SECRET_ACCESS_KEY=aws-secret-value-123456",
+    "GITHUB_TOKEN=plain-github-token-value",
+    "SUPABASE_SERVICE_ROLE_KEY=service-role-secret-value",
+    "OPENAI_API_KEY=sk-test-secret",
+    "Authorization: Basic QWxhZGRpbjpvcGVuc2VzYW1l",
+    "DATABASE_URL=postgres://service:db-password-value@db.example.com:5432/app",
+    "https://api.example.com?token=query-token-value&sig=signature-value",
+    "Set-Cookie: sb-access-token=session-cookie-value; HttpOnly",
+    "xoxb-1234567890-abcdef",
+    "npm_123456789012345678901234567890123456",
+    "eyJabcdefghijk.abcdefghijk.abcdefghijk",
+  ].join("\n");
+
+  const redacted = redactSecrets(input);
+  const secretValues = [
+    "AKIA1234567890ABCDEF",
+    "aws-secret-value-123456",
+    "plain-github-token-value",
+    "service-role-secret-value",
+    "sk-test-secret",
+    "QWxhZGRpbjpvcGVuc2VzYW1l",
+    "db-password-value",
+    "query-token-value",
+    "signature-value",
+    "session-cookie-value",
+    "xoxb-1234567890-abcdef",
+    "npm_123456789012345678901234567890123456",
+    "eyJabcdefghijk.abcdefghijk.abcdefghijk",
+  ];
+
+  for (const secret of secretValues) {
+    assertEquals(redacted.includes(secret), false, `Secret leaked: ${secret}`);
+  }
+  assertMatch(redacted, /REDACTED/);
+});
+
 function readDerValue(
   bytes: Uint8Array,
   offset: number,
