@@ -6,9 +6,10 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
+import { requireAuth, requireTeamRole } from "../_shared/auth.ts";
 import { githubAppRequest } from "../_shared/github.ts";
 import { sha256Hex } from "../_shared/security.ts";
+import { getInstallationOwnershipDisposition } from "../_shared/github-installation-ownership.ts";
 
 type GithubInstallation = {
   id: number;
@@ -128,21 +129,39 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const { error: upsertError } = await context.admin.from(
-      "github_installations",
-    ).upsert({
-      installation_id: installation.id,
-      team_id: stateRecord.team_id,
-      account_login: installation.account.login,
-      account_type: installation.account.type,
-      repository_selection: installation.repository_selection ?? "selected",
-      suspended_at: installation.suspended_at ?? null,
-      deleted_at: null,
-      created_by: context.user.id,
-      last_reconciled_at: new Date().toISOString(),
-    }, { onConflict: "installation_id" });
+    const releaseClaimedState = async () => {
+      const { error: releaseError } = await context.admin
+        .from("github_installation_states")
+        .update({ consumed_at: null })
+        .eq("id", stateRecord.id)
+        .eq("user_id", context.user.id)
+        .eq("consumed_at", claimedAt);
+      if (releaseError) {
+        console.error("GitHub installation state claim could not be released", {
+          code: releaseError.code,
+        });
+      }
+    };
 
-    if (upsertError) {
+    // Claim with DO NOTHING semantics first. A preflight SELECT alone is not
+    // sufficient: two workspaces can race to connect the same installation.
+    // The primary-key conflict must never overwrite the existing team_id.
+    const { error: insertError } = await context.admin
+      .from("github_installations")
+      .upsert({
+        installation_id: installation.id,
+        team_id: stateRecord.team_id,
+        account_login: installation.account.login,
+        account_type: installation.account.type,
+        repository_selection: installation.repository_selection ?? "selected",
+        suspended_at: installation.suspended_at ?? null,
+        deleted_at: null,
+        created_by: context.user.id,
+        last_reconciled_at: new Date().toISOString(),
+      }, { onConflict: "installation_id", ignoreDuplicates: true });
+
+    if (insertError) {
+      await releaseClaimedState();
       throw new HttpError(
         500,
         "INSTALLATION_SAVE_FAILED",
@@ -150,17 +169,89 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    await writeAudit(
-      context.admin,
+    const { data: persistedInstallation, error: ownershipLookupError } =
+      await context.admin
+        .from("github_installations")
+        .select("team_id")
+        .eq("installation_id", installation.id)
+        .maybeSingle();
+
+    if (ownershipLookupError || !persistedInstallation) {
+      await releaseClaimedState();
+      throw new HttpError(
+        500,
+        "INSTALLATION_OWNERSHIP_CHECK_FAILED",
+        "The GitHub installation ownership could not be verified.",
+      );
+    }
+
+    const ownership = getInstallationOwnershipDisposition(
+      persistedInstallation.team_id,
       stateRecord.team_id,
-      context.user.id,
-      "github.installation.connected",
-      {
-        installation_id: installation.id,
+    );
+    if (ownership === "different_team") {
+      throw new HttpError(
+        409,
+        "INSTALLATION_ALREADY_LINKED",
+        "This GitHub App installation is already connected to another workspace.",
+      );
+    }
+    if (ownership === "unclaimed") {
+      await releaseClaimedState();
+      throw new HttpError(
+        500,
+        "INSTALLATION_OWNERSHIP_CHECK_FAILED",
+        "The GitHub installation ownership could not be verified.",
+      );
+    }
+
+    // Refresh metadata only when the persisted owner is still this workspace.
+    const { data: updatedInstallation, error: updateError } = await context
+      .admin
+      .from("github_installations")
+      .update({
         account_login: installation.account.login,
         account_type: installation.account.type,
-      },
-    );
+        repository_selection: installation.repository_selection ?? "selected",
+        suspended_at: installation.suspended_at ?? null,
+        deleted_at: null,
+        created_by: context.user.id,
+        last_reconciled_at: new Date().toISOString(),
+      })
+      .eq("installation_id", installation.id)
+      .eq("team_id", stateRecord.team_id)
+      .select("installation_id")
+      .maybeSingle();
+
+    if (updateError || !updatedInstallation) {
+      await releaseClaimedState();
+      throw new HttpError(
+        500,
+        "INSTALLATION_SAVE_FAILED",
+        "The GitHub installation could not be saved.",
+      );
+    }
+
+    const { error: auditError } = await context.admin
+      .from("team_audit_events")
+      .insert({
+        team_id: stateRecord.team_id,
+        actor_user_id: context.user.id,
+        event_type: "github.installation.connected",
+        details: {
+          installation_id: installation.id,
+          account_login: installation.account.login,
+          account_type: installation.account.type,
+        },
+      });
+    if (auditError) {
+      await releaseClaimedState();
+      throw new HttpError(
+        500,
+        "INSTALLATION_AUDIT_FAILED",
+        "The GitHub installation could not be finalized.",
+      );
+    }
 
     return jsonResponse(request, {
       ok: true,
