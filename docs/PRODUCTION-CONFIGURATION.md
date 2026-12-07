@@ -1,12 +1,12 @@
 # Production Configuration and Acceptance
 
-Last updated: 2026-12-04  
+Last updated: 2026-12-07  
 Application: https://dev-ops-insight-ai.vercel.app  
 Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. All ten expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY for main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`. All 11 deployed Supabase Edge Functions report ACTIVE, but the GitHub webhook function is failing because no GitHub installation is mapped to a workspace. Hosted migration history contains 12 versions; repository filenames differ for the two Team Chat migrations and the original foundation SQL is reconstructed. Do not run `supabase db push`, reapply migrations, or rewrite hosted migration history until the discrepancy is reconciled. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
