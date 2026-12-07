@@ -30,7 +30,7 @@ export function getSafeInternalPath(
   origin: string,
   fallback = "/dashboard",
 ): string {
-  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\\\")) {
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\")) {
     return fallback;
   }
 
