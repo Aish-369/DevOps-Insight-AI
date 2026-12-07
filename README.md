@@ -70,7 +70,7 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 - GitHub integration is currently disconnected from a workspace: `github_installations`, `team_repositories`, and `workflow_runs` each contain zero rows.
 - Latest read-only webhook snapshot: 11,155 failed (`INSTALLATION_NOT_MAPPED`), 598 unmatched (`INSTALLATION_NOT_MAPPED`), and 1 processed. The deployed webhook function is ACTIVE but recent health checks reported a 100% failure rate across 62 requests.
 - Ten GitHub installation state records were previously verified expired/unconsumed; a fresh authenticated GitHub App installation callback is required. Do not replay or manually mark old events processed.
-- Current-main remediation PRs #52–#56 are open and unmerged. They contain private Realtime authorization, request correlation, AI log safety, controlled webhook recovery and login-origin fixes; none is deployed to production.
+- Current-main remediation PRs #52–#57 are open and unmerged. They contain private Realtime authorization, request correlation, AI log safety, controlled webhook recovery and login-origin fixes; none is deployed to production.
 - Live acceptance for GitHub OAuth/App installation, webhook ingestion, repository/workflow synchronization, two-workspace RBAC, private Realtime WebSockets, failure diagnosis and alert delivery remains incomplete.
 - Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. Live invitation lifecycle acceptance remains pending.
 - The original workspace foundation SQL is a documented reconstruction. The two hosted Team Chat migration version differences have not been proven byte-for-byte equivalent to repository files.
