@@ -1,220 +1,147 @@
-# Live Production Readiness Audit — 2026-12-07
+# Production Readiness Audit — 2026-12-07 (refreshed)
 
 Repository: [Aish-369/DevOps-Insight-AI](https://github.com/Aish-369/DevOps-Insight-AI)  
 Audited main commit: `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Vercel project: `dev-ops-insight-ai`
 
-## Scope and safety
+## 1. Executive decision
 
-This is a read-only evidence snapshot. GitHub repository metadata and PR diffs, GitHub Actions runs, Vercel deployment metadata/build events, Supabase project inventory, migration history, Edge Function inventory, SQL catalog metadata, RLS policies, and aggregate row counts were inspected. No production SQL writes, migrations, secrets, provider settings, GitHub App settings, deployments, merges, or replays were performed.
+**NOT PRODUCTION READY.**
 
-## Executive decision
+The deployed frontend is READY on Vercel and the hosted Supabase project is ACTIVE_HEALTHY. All 11 deployed Edge Functions report ACTIVE. The core product acceptance path is still broken: no GitHub App installation is mapped to a workspace, no repository/workflow rows exist, and webhook deliveries continue to fail with `INSTALLATION_NOT_MAPPED`.
 
-**NOT PRODUCTION READY.** The current main commit passes its three GitHub Actions suites and has a READY Vercel production deployment. The hosted Supabase project is healthy and all 11 repository Edge Functions are ACTIVE. However, the core GitHub integration is not connected to a workspace, webhook ingestion has a large failed/unmatched backlog, and private Realtime authorization has not been deployed or verified.
+No merge, production migration, Edge Function deployment, webhook replay, GitHub App setting change, Auth/Realtime setting change, or production deployment was performed during this audit. No secrets were read or printed. All database inspection was read-only.
 
-## Verified current state
+## 2. Repository and build inventory
 
-### GitHub main and CI
+- Default branch: `main`; current HEAD: `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
+- Application: React 19 + TypeScript + Vite 8 in `frontend/`; Supabase Postgres + Deno Edge Functions in `supabase/`.
+- Root `package.json` forwards dev/build/typecheck/lint/test commands to `frontend/`. The frontend app entry is `frontend/index.html` → `frontend/src/main.tsx`.
+- Root `src/` is a second, divergent source tree. It is not the frontend package's Vite entry, but it has not been deleted; confirm all deployment, test and tooling references before any cleanup.
+- Root and frontend package manifests/lockfiles both exist. CI's frontend workflow operates in `frontend/`.
+- Four GitHub Actions workflows are present: Frontend CI, Edge Functions CI, Database Security CI, and scheduled alert dispatch.
+- Supabase currently has 11 Edge Functions ACTIVE. The controlled replay function proposed by PR #55 is not deployed.
+- Repository has 13 migration files. One file, `20261125112000_reliable_event_delivery.sql`, is an intentionally empty historical placeholder. Hosted migration history has 12 versions. Two Team Chat migration versions differ:
+  - Repository: `20261204153000_create_workspace_team_chat`; hosted: `20261205090540_create_workspace_team_chat`.
+  - Repository: `20261205120000_team_chat_collaboration_features`; hosted: `20261205101946_team_chat_collaboration_features`.
+  - The original workspace foundation migration is a documented reconstruction. Exact byte-for-byte equivalence of the differently versioned hosted Team Chat migrations has not been proven.
+- **Do not run `supabase db push`, rewrite migration history, fabricate migration rows, reset production, or apply pending migrations until the history discrepancy is reconciled.**
 
-- Main HEAD: `463124029da8a3edc6f2100a2d8d4d9a6ab776f6` — merge commit for PR #41.
-- Main push event: Frontend CI, Edge Functions CI, and Database Security CI all completed successfully.
-- PR #41 (Team Chat bounded history/typing) is merged.
-- PRs #44, #45, #46, #47, #49, and #50 remain open; none was merged by this audit.
-- The pending branches have diverged from current main:
-  - #44 and #45: 26 commits behind main.
-  - #46, #47, and #49: 24 commits behind main.
-  - #50: 7 commits behind main.
-- Their respective Frontend, Edge Functions, and Database Security CI runs report success. Their Vercel status checks report a provider build-rate-limit failure. CI success does not remove the need to rebase/reconcile and rerun tests against current main.
-- PR #39 and #43 contain work also described as consolidated into #44; do not merge these branches independently without a fresh diff review.
+## 3. PR and branch reconciliation
 
-### Vercel
+Current-main PRs #51–#56 use the exact current main base SHA above. Their latest inspected heads have Frontend CI, Edge Functions CI and Database Security CI successful; their Vercel status checks are also successful.
 
-- Production deployment ID: `dpl_ABs9W4f9h1uq8HPTeu23rgkFge4c`.
-- State: **READY**, target: **production**.
-- Deployed source: main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
-- Production alias: https://dev-ops-insight-ai.vercel.app
-- The deployment build log reports one low-severity npm audit finding. Identify the affected dependency before asserting a zero-vulnerability result.
-- Vercel project build entrypoint is repository root (`.`). The root package scripts forward build/dev/typecheck/test commands into `frontend`. Root `src/` and `frontend/src/` are distinct source trees; root `src/` has not been deleted because cleanup must follow a complete reference/build audit.
+| PR | Scope | Current assessment |
+|---|---|---|
+| [#51](https://github.com/Aish-369/DevOps-Insight-AI/pull/51) | Readiness audit documentation | Refreshed by this commit; docs-only |
+| [#52](https://github.com/Aish-369/DevOps-Insight-AI/pull/52) | Private Realtime channels and chat write limits | Current-main remediation; draft; hosted migration not applied |
+| [#53](https://github.com/Aish-369/DevOps-Insight-AI/pull/53) | Edge request IDs and safe server errors | Current-main remediation; draft |
+| [#54](https://github.com/Aish-369/DevOps-Insight-AI/pull/54) | AI prompt isolation, unsafe-output filtering and secret redaction | Current-main remediation; draft |
+| [#55](https://github.com/Aish-369/DevOps-Insight-AI/pull/55) | Installation ownership, repository sync and controlled webhook replay | Current-main remediation; draft; migration/function not deployed |
+| [#56](https://github.com/Aish-369/DevOps-Insight-AI/pull/56) | Canonical auth origin and login redirect/session handling | Ready for review; not merged or deployed |
 
-### Supabase hosted project
+Duplicate/overlap findings from actual patch comparison:
 
-- Project status: **ACTIVE_HEALTHY**; PostgreSQL 17.11; region `ap-northeast-1`.
-- Hosted migration history contains **12** versions:
-  - `20261112100118_create_team_workspace_foundation`
-  - `20261125111227_secure_workspace_data_plane`
-  - `20261125111400_index_phase3_foreign_keys`
-  - `20261125111523_restrict_sensitive_workspace_columns`
-  - `20261125111715_deny_client_access_to_internal_tables`
-  - `20261125134153_reliable_event_delivery`
-  - `20261125134241_index_workflow_run_attempts_fk`
-  - `20261204122241_enable_rls_private_api_rate_limits`
-  - `20261204134008_create_realtime_incident_chat`
-  - `20261204140926_allow_owner_to_select_new_workspace`
-  - `20261205090540_create_workspace_team_chat`
-  - `20261205101946_team_chat_collaboration_features`
-- **11/11** deployed Edge Functions report ACTIVE.
-- No pending PR migration from #44, #45, or #47 is recorded in hosted migration history. Do not apply these migrations until they are reconciled against current main, tested, and explicitly approved.
+- #49 and #54 have exactly identical patches across all six changed files. Prefer current-main #54; do not merge both.
+- #50 and #53 have exactly identical patches across all three changed files. Prefer current-main #53; do not merge both.
+- #44 and #55 share the 18 core webhook recovery/ownership files. #55 is the current-main reconciliation; #44 is based on an older main SHA and contains additional helper/test changes that are already present in current main. Do not merge #44 separately.
+- #47 and #52 share the private Realtime migration. #47 also contains Team Chat history/performance changes; those overlap the already-merged #41 work. #52 is the narrower current-main Realtime remediation.
+- #45 remains a large, old-base security PR (38 files, five new migrations, 172 commits). Its invitation/membership, privilege, metadata and FK-index changes need migration-by-migration review and dependency validation against #52 and #55 before integration.
+- #46 is an old-base, non-mergeable branch with large dashboard/workspace monitoring changes (22 files). Reapply selected changes onto current main and rerun tests; do not merge the stale branch.
+- #44/#45 are based on `f0a1d058...`; #46/#47 on `59cd017e...`; #49/#50 on `e0a8d174...`. Their CI passing does not prove compatibility with current main. Their inspected Vercel statuses failed due provider build-rate limits; no paid upgrade was made.
 
-### Hosted data and webhook backlog
+## 4. CI and deployment evidence
 
-Read-only aggregate counts:
+- PR heads #44–#50: Frontend, Edge Functions and Database Security workflows completed successfully on the inspected heads. PR #45 additionally passed Supabase Local Stack Security CI. These branches are old-base; Vercel checks showed build-rate-limit failures.
+- PR heads #51–#56: Frontend, Edge Functions and Database Security workflows completed successfully; Vercel status checks were successful.
+- These CI results are automated code/fixture evidence. They do not prove authenticated production browser behavior, a real GitHub App callback, live webhook ingestion, hosted Realtime authorization, or tenant isolation.
+- Latest inspected production deployment: `dpl_ABs9W4f9h1uq8HPTeu23rgkFge4c`, state READY, target production, source `main` SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
+- No PR remediation has been merged into main or deployed to production.
+- Vercel SSO protection is currently **disabled** (verified project setting). Supabase application authentication remains enabled; disabling Vercel SSO did not disable Supabase login or authorization.
 
-| Table | Rows |
+## 5. Hosted Supabase state and security
+
+- Project status: ACTIVE_HEALTHY; PostgreSQL 17.11; region `ap-northeast-1`.
+- All inspected public application tables have RLS enabled.
+- `private.api_rate_limits` has RLS enabled and no client policies; its client grants are revoked. This is deny-by-default, not an exposed table.
+- `realtime.messages` parent is a partitioned table with RLS enabled but has **zero RLS policies**. The inspected `anon` and `authenticated` roles have SELECT/INSERT grants. The date partitions themselves report RLS disabled; clients should use the parent table and the missing parent policies are the relevant authorization gap.
+- The hosted Realtime “Allow public access” setting was not available through read-only project inspection and remains **NOT VERIFIED**. Private-channel migration tests do not prove the live WebSocket handshake.
+- Supabase Advisor reports leaked-password protection disabled (known Free-plan limitation) and multiple permissive SELECT policies on `public.teams` (`teams_select_member`, `teams_select_owner`). Do not pay to upgrade or enable billing. Do not remove the owner policy without a tested replacement for workspace creation's INSERT ... RETURNING behavior.
+- The current hosted catalog shows SECURITY DEFINER functions using an empty search_path for the inspected functions. A complete per-function argument/ACL review and real anon/authenticated/service_role execution matrix remains outstanding.
+- No storage buckets were present in the earlier read-only audit; no storage feature is claimed as accepted.
+- PR #45's proposed invitation/member RPC hardening, default function privileges, chat metadata protection and FK indexes are not deployed. CI fixtures are not hosted acceptance.
+
+## 6. Live GitHub integration and webhook backlog
+
+Latest read-only aggregate query:
+
+| Hosted table/state | Current count |
 |---|---:|
 | `github_installations` | 0 |
 | `team_repositories` | 0 |
 | `workflow_runs` | 0 |
-| `webhook_events` | 11,448 |
 | `teams` | 1 |
 | `team_members` | 1 |
-| `team_invitations` | 1 |
-| `team_messages` | 1 |
-| `incident_messages` | 0 |
+| `github_installation_states` | 10 |
 
-Webhook state:
+Latest webhook state query:
 
-| Status | Rows | Oldest received (UTC) | Newest received (UTC) |
-|---|---:|---|---|
-| failed | 10,849 | 2026-12-05 16:33:19 | 2026-12-07 11:59:37 |
-| unmatched | 598 | 2026-12-04 16:10:50 | 2026-12-05 15:02:16 |
-| processed | 1 | 2026-12-04 16:09:52 | 2026-12-04 16:09:52 |
-
-The failed/unmatched records inspected are classified with `INSTALLATION_NOT_MAPPED`. The installation mapping table is empty, so no repository/workflow synchronization can currently be attributed to a workspace. The installation callback state table has 0 active unconsumed states and 10 expired states.
-
-The oldest unmatched delivery is approaching the three-day replay age limit used by the proposed controlled replay flow: 2026-12-07 16:10:50 UTC. This is a cutoff calculation, not evidence that replay is currently available. The replay function and migration from PR #44 are not deployed. Do not replay or mark events processed until a valid installation is mapped, the replay implementation is approved/deployed, ownership is verified, and idempotency/attempt/age limits are enforced.
-
-### Database security and Realtime
-
-- All inspected tables in the exposed `public` schema have RLS enabled.
-- No inspected public table was found with RLS disabled.
-- The existing private `api_rate_limits` table has RLS enabled and no policies; verify its client grants remain revoked as part of the final privilege audit.
-- Supabase Advisor currently reports:
-  - Leaked-password protection disabled (Free-plan limitation; unresolved).
-  - Multiple permissive SELECT policies on `public.teams`.
-  - Eight unindexed foreign-key findings affecting incident/chat tables.
-  - Unused-index findings are informational; do not drop indexes without workload evidence.
-- `realtime.messages` parent has RLS enabled but currently has **zero policies**. Read-only grants inspection found SELECT/INSERT/UPDATE privileges for `anon` and `authenticated`.
-- Main frontend currently opens Team Chat and Incident Chat channels without `config.private: true`.
-- PR #47 proposes private channels and workspace-scoped Realtime policies, but its migration is not deployed. The hosted Realtime “Allow public access” setting is not exposed by the available read-only inspection and remains **NOT VERIFIED**. This is a release-blocking security acceptance item; do not assume SQL fixture tests prove the live WebSocket handshake.
-
-## Prioritized remaining work
-
-### P0 — must complete before production use
-
-1. Reconcile PR #44/#45/#46/#47/#49/#50 onto current main in a controlled order; resolve duplicate migrations and overlapping shared-file edits. Do not merge stale branches blindly.
-2. Complete a real GitHub App installation on an authorized test workspace and verify the installation callback persists exactly one correct workspace mapping.
-3. Validate webhook signature rejection, valid delivery ingestion, duplicate handling, repository synchronization, workflow/job ingestion, and cross-workspace ownership denial.
-4. Recover the webhook backlog only after the installation mapping and controlled replay code are safely deployed and verified. Preserve delivery IDs, age limits, bounded attempts, idempotency, and audit trail.
-5. Deploy and verify private Team/Incident Realtime authorization only after the private-channel migration and client configuration are reconciled. Verify the hosted public-access setting and run a real authenticated WebSocket join/subscribe denial test for non-members and anon clients.
-6. Perform live Owner/Admin/Member and two-workspace isolation acceptance.
-
-### P1 — required before a reliable release
-
-1. Validate invitation creation, email matching, one-time acceptance, revocation, and owner/admin boundaries against live accounts.
-2. Trigger a controlled failed GitHub Actions workflow and verify evidence-backed diagnosis, unknown-error fallback, and safe remediation output.
-3. Verify scheduler configuration and a manual workflow dispatch; verify alert delivery only for providers intentionally configured.
-4. Refresh production readiness documentation to reflect the 12 hosted migrations and current live counts.
-5. Review the one low-severity npm audit finding from the latest production build.
-
-### P2 — cleanup and operational quality
-
-1. Confirm root `src/` is unused by every build/test/deployment path before removing the duplicate tree.
-2. Review multiple permissive `teams` SELECT policies and the eight unindexed FK findings; apply only tested, forward-only changes.
-3. Reassess unused indexes only after meaningful production workload exists.
-
-## Acceptance evidence still missing
-
-- No live GitHub App installation-to-workspace acceptance.
-- No successful webhook-to-workflow-run ingestion.
-- No controlled webhook backlog replay.
-- No live private Realtime WebSocket authorization test.
-- No live two-workspace RBAC/isolation acceptance.
-- No controlled production failure diagnosis acceptance.
-- No verified alert scheduler/provider delivery acceptance.
-
-## Final verdict
-
-**NOT PRODUCTION READY.** Code and CI are materially advanced, and the current main frontend deployment is READY. The hosted backend is healthy with all 11 Edge Functions active. The product's core promise—connect a GitHub installation to a workspace and reliably ingest workflow failures—remains unverified and is contradicted by the current zero installation/repository/workflow counts and the 11,447 failed/unmatched webhook records. Production approval must wait for the P0 acceptance items above.
-
-## Audit limitations
-
-This audit used read-only repository, CI, Vercel, Supabase inventory, catalog, policy, and aggregate SQL access. It did not inspect secret values, change provider settings, perform a live GitHub installation, replay webhook deliveries, modify database objects, deploy Edge Functions, or perform browser-authenticated production tests.
-
-
-## Superseding live snapshot — 2026-12-07 14:22 UTC
-
-This section supersedes earlier webhook counts and adds checks performed after the initial audit.
-
-### GitHub integration — current blocker
-
-A fresh read-only SQL snapshot reports:
-
-| Status | Rows | Error |
+| Status | Rows | Last error |
 |---|---:|---|
-| failed | 10,960 | `INSTALLATION_NOT_MAPPED` |
+| failed | 11,155 | `INSTALLATION_NOT_MAPPED` |
 | unmatched | 598 | `INSTALLATION_NOT_MAPPED` |
 | processed | 1 | — |
-| processing | 0 | — |
-| **Total** | **11,559** | |
+| **Total** | **11,754** | |
 
-- All 11,559 records reference one installation ID: `189071137`.
-- `github_installations`: 0; `team_repositories`: 0; `workflow_runs`: 0.
-- `github_installation_states`: 0 active/unconsumed, 10 expired/unconsumed, 0 consumed.
-- Oldest unmatched delivery: **2026-12-04 16:10:50 UTC**. Its three-day age cutoff is **2026-12-07 16:10:50 UTC**. At this snapshot, approximately 1 hour 48 minutes remained. The 598 unmatched records are not replayable until a correct installation-to-workspace mapping exists and the controlled replay code is deployed.
-- No event was replayed, edited, or marked processed.
+- Failed and unmatched events refer to one unmapped GitHub installation ID. No installation is connected to a workspace.
+- The 10 installation state records were previously verified expired/unconsumed; no active callback state was present.
+- Supabase health checks reported the `github-webhook` function failing 100% of its most recent 62 requests. The function is ACTIVE, but ACTIVE does not mean it is processing successfully.
+- The deployed webhook/installation functions are older than the current-main fixes proposed in #55. The replay endpoint and `20261206093000_controlled_webhook_replay.sql` are not deployed.
+- Do not replay, bulk-edit, or mark events processed. First complete a fresh authenticated GitHub App installation callback and verify a single correct workspace mapping, repository pagination, private repository access and ownership. Then review/deploy the bounded replay implementation and test a small eligible delivery before considering any backlog recovery.
+- The oldest unmatched delivery's three-day cutoff is `2026-12-07 16:10:50 UTC`. This is the cutoff for the oldest row, not proof that any replay is currently possible. Expired deliveries must remain expired.
 
-### New current-main remediation PRs
+## 7. AI diagnosis and application acceptance
 
-Three new draft PRs were created from the exact current main SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`:
+- Main currently uses deterministic rules for failure analysis; it is not an LLM and does not require a paid AI provider. No claim of provider-backed AI is made.
+- Main analysis code includes bounded log downloads and secret redaction, but the expanded prompt-injection isolation, unsafe remediation filtering and broader credential redaction are in PR #54, not production.
+- PR #54 tests are unit/regression evidence only. They do not guarantee complete secret detection or verify an external provider.
+- PR #56 fixes known auth alias/session redirect issues in code and has passing CI, but no real authenticated Supabase browser session or GitHub OAuth round-trip has been accepted against production.
+- Workspace creation, invitation create/accept/revoke, Owner/Admin/Member boundaries, two-workspace isolation, repository sync, workflow ingestion, alert delivery, Team Chat and Incident Chat still need controlled live acceptance.
+- Private Realtime WebSocket join/subscribe and denial tests for anon/non-members remain outstanding.
+- Dashboard/monitoring changes in #46 are not integrated; no production workflow metrics should be inferred from code or synthetic fixtures.
 
-- [PR #52 — private workspace Realtime channels](https://github.com/Aish-369/DevOps-Insight-AI/pull/52): Team Chat and Incident Chat channels set private, workspace authorization policies, chat write-rate-limit migration and disposable PostgreSQL regression tests.
-- [PR #53 — request correlation and safe Edge Function errors](https://github.com/Aish-369/DevOps-Insight-AI/pull/53): server-generated request IDs, safe 5xx messages/logging, Retry-After header coverage.
-- [PR #54 — AI log prompt isolation and remediation validation](https://github.com/Aish-369/DevOps-Insight-AI/pull/54): untrusted log delimiters, unsafe-remediation rejection, confidence cap and expanded credential redaction.
+## 8. Prioritized task register
 
-At the time of this snapshot, all three PRs report **3/3 GitHub CI workflows passing** (Frontend, Edge Functions, Database Security) and a successful Vercel check. They are still open/draft and none is merged or deployed to production. PR #52's disposable SQL tests do not replace live Realtime WebSocket acceptance.
+### P0 — release blockers
+1. Integrate #56, #54, #53, #52 and #55 in a reviewed order; revalidate each against the updated main head. Resolve #45's migration dependencies before selecting its security changes.
+2. Reconcile hosted/repository migration versions, especially the two Team Chat migration pairs. Preserve hosted history; do not blindly push.
+3. Complete a fresh GitHub App install callback on the correct production origin and verify the installation is mapped to exactly one workspace.
+4. Verify webhook signature rejection, valid delivery persistence, duplicate handling, repository pagination, workflow/job ingestion and cross-workspace ownership denial.
+5. Deploy and test private Realtime authorization only after the SQL/client changes and hosted public-access setting are reviewed and approved.
+6. Complete live Owner/Admin/Member and two-workspace isolation acceptance.
 
-### Latest Supabase advisor findings
+### P1 — required for reliable release
+1. Validate invitations, email matching, one-time acceptance, revocation and owner/admin restrictions with controlled accounts.
+2. Trigger a controlled failing workflow; verify logs, redaction, evidence, unknown-failure behavior and safe recommendations.
+3. Verify alert scheduler configuration and delivery only for channels intentionally configured within the zero-cost constraint.
+4. Integrate/retest the dashboard/workspace monitoring work from #46 on current main.
+5. Refresh all readiness documentation and review current dependency audit findings.
 
-- Security: leaked-password protection remains disabled (Free-plan limitation). The informational RLS-without-policy finding on `private.api_rate_limits` has no `anon` or `authenticated` table grants; inspected grants are limited to `postgres` and `service_role`.
-- Performance: 8 unindexed-FK notices, 27 unused-index notices, and 1 multiple-permissive-policy notice on `public.teams` SELECT.
-- Health: no lints reported.
-- The multiple-permissive SELECT policies are `teams_select_member` and `teams_select_owner`. No production policy was changed.
+### P2 — cleanup
+1. Prove root `src/` is unused across build, test, deployment and tooling before deleting it.
+2. Review FK-index and multiple-permissive-policy advisories with workload-aware tests.
+3. Reassess unused indexes only after representative workload data exists.
 
-### Vercel public-access gate
+## 9. Required user/provider actions
 
-- Production deployment remains **READY** for main SHA `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`.
-- Vercel project SSO protection is enabled with `deploymentType=all_except_custom_domains`.
-- The project has only its `.vercel.app` production domain configured; no custom domain is attached. Public anonymous access to the production alias is therefore **NOT VERIFIED and likely protected by Vercel Authentication**.
-- No Vercel protection setting was changed. Making the production site public requires explicit approval of that production setting change.
+- After approved code deployment, sign in on the canonical production origin and complete a **fresh GitHub App installation** for the intended workspace. The previous installation states are expired.
+- Confirm the GitHub App's required repository permissions/events and server-side secrets in provider dashboards. Never paste secret values into chat or commit them.
+- Confirm the Supabase Realtime “Allow public access” setting before enabling private-only channel use.
+- Complete live browser acceptance using controlled accounts/workspaces. Do not use customer repositories for initial tests.
 
-### Updated decision
+## 10. Final verdict
 
-**NOT PRODUCTION READY.** The current-main code PRs have passing CI, but the live GitHub installation mapping remains absent, 11,559 webhook records are failed/unmatched/processed, private Realtime has not been deployed or WebSocket-tested, and public production access is not established.
+**NOT READY.** The codebase and CI have materially advanced, and the current production frontend deployment is READY. The hosted database is healthy and all 11 Edge Functions are ACTIVE. However, the live GitHub integration is not connected, the webhook backlog is failing, private Realtime authorization is incomplete, current-main remediation PRs are unmerged, and authenticated end-to-end acceptance is missing.
 
-
-## Remediation update — 2026-12-07 14:29 UTC
-
-A fourth current-main draft PR is now available:
-
-- [PR #55 — installation ownership and controlled webhook recovery](https://github.com/Aish-369/DevOps-Insight-AI/pull/55). Reconciles the reviewed PR #44 work onto current main, adds a controlled replay migration and endpoint, workspace ownership checks, bounded attempts/age/idempotency, audit logging, and regression tests.
-
-Current-main remediation PRs #52, #53, #54, and #55 each report **Frontend CI PASS, Edge Functions CI PASS, Database Security CI PASS, and Vercel preview check PASS**. All remain open/draft and none has been merged or deployed to production. PR #55's migration and SQL authorization tests ran only against disposable PostgreSQL in CI.
-
-This does not change the executive decision: **NOT PRODUCTION READY**. The live installation mapping remains empty, production webhook records remain failed/unmatched, live Realtime WebSocket acceptance is missing, and the Vercel production alias remains behind project SSO protection.
-
-
-## Live backlog refresh — 2026-12-07 14:29:35 UTC
-
-A further read-only query shows webhook ingestion is still accumulating failures:
-
-- Total webhook events: **11,625**
-- Failed: **11,026**
-- Unmatched: **598**
-- Processed: **1**
-- Processing: **0**
-- GitHub installation mappings / repositories / workflow runs: **0 / 0 / 0**
-- All records still reference installation ID `189071137`.
-- The oldest unmatched event reaches its three-day age cutoff at **2026-12-07 16:10:50 UTC**, approximately **1 hour 41 minutes** after this snapshot. No unmatched records were yet older than the three-day limit at the time of this query.
-
-This confirms the failed-delivery stream is still growing while the installation is unmapped. The recovery endpoint in PR #55 is not deployed; do not attempt replay until the correct installation mapping is established and the controlled replay code is approved and deployed.
+No production changes were made in this audit. Zero additional cost remains a hard constraint.
