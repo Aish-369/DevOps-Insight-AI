@@ -94,6 +94,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205120000_team_chat_collaboration_features.sql
+      - name: Apply controlled webhook replay migration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206093000_controlled_webhook_replay.sql
       - name: Verify least privilege, RLS isolation and owner trigger
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
