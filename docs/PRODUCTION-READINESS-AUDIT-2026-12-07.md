@@ -202,3 +202,19 @@ A fourth current-main draft PR is now available:
 Current-main remediation PRs #52, #53, #54, and #55 each report **Frontend CI PASS, Edge Functions CI PASS, Database Security CI PASS, and Vercel preview check PASS**. All remain open/draft and none has been merged or deployed to production. PR #55's migration and SQL authorization tests ran only against disposable PostgreSQL in CI.
 
 This does not change the executive decision: **NOT PRODUCTION READY**. The live installation mapping remains empty, production webhook records remain failed/unmatched, live Realtime WebSocket acceptance is missing, and the Vercel production alias remains behind project SSO protection.
+
+
+## Live backlog refresh — 2026-12-07 14:29:35 UTC
+
+A further read-only query shows webhook ingestion is still accumulating failures:
+
+- Total webhook events: **11,625**
+- Failed: **11,026**
+- Unmatched: **598**
+- Processed: **1**
+- Processing: **0**
+- GitHub installation mappings / repositories / workflow runs: **0 / 0 / 0**
+- All records still reference installation ID `189071137`.
+- The oldest unmatched event reaches its three-day age cutoff at **2026-12-07 16:10:50 UTC**, approximately **1 hour 41 minutes** after this snapshot. No unmatched records were yet older than the three-day limit at the time of this query.
+
+This confirms the failed-delivery stream is still growing while the installation is unmapped. The recovery endpoint in PR #55 is not deployed; do not attempt replay until the correct installation mapping is established and the controlled replay code is approved and deployed.
