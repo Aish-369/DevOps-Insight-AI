@@ -90,6 +90,10 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204122241_enable_rls_private_api_rate_limits.sql
 
+      - name: Bootstrap disposable Realtime authorization primitives
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/fixtures/realtime_bootstrap.sql
       - name: Apply realtime incident chat migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
@@ -109,6 +113,11 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205120000_team_chat_collaboration_features.sql
+
+      - name: Apply controlled webhook replay migration
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206093000_controlled_webhook_replay.sql
 
       - name: Apply CLI-generated invitation and FK hardening migration
         env:
@@ -196,6 +205,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_security_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206130000_secure_team_realtime_channels.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/realtime_channel_security_test.sql
 
       - name: Verify the private RPC forward migration is safely re-applicable
         env:
