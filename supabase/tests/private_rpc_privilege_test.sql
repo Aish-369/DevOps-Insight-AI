@@ -25,6 +25,12 @@ DECLARE
     'public.revoke_team_invitation(uuid,uuid)'
   ];
   private_functions text[] := ARRAY[
+    'private.create_team_invitation_definer(uuid,text,text,text)',
+    'private.manage_team_member_definer(uuid,uuid,text,text)',
+    'private.accept_team_invitation_definer(text)',
+    'private.revoke_team_invitation_definer(uuid,uuid)'
+  ];
+  implementation_functions text[] := ARRAY[
     'private.create_team_invitation_impl(uuid,text,text,text)',
     'private.manage_team_member_impl(uuid,uuid,text,text)',
     'private.accept_team_invitation_impl(text)',
@@ -39,24 +45,33 @@ BEGIN
        OR NOT has_function_privilege('postgres', fn, 'EXECUTE') THEN
       RAISE EXCEPTION 'Public wrapper role grants are incorrect for %', fn;
     END IF;
-    IF NOT (SELECT p.prosecdef AND p.proowner = 'postgres'::regrole
+    IF NOT (SELECT NOT p.prosecdef AND p.proowner = 'postgres'::regrole
             AND p.proconfig @> ARRAY['search_path=""']
             FROM pg_proc p WHERE p.oid = fn::regprocedure) THEN
-      RAISE EXCEPTION 'Public wrapper must be postgres-owned SECURITY DEFINER with fixed search_path: %', fn;
+      RAISE EXCEPTION 'Public wrapper must be postgres-owned SECURITY INVOKER with fixed search_path: %', fn;
     END IF;
   END LOOP;
 
   FOREACH fn IN ARRAY private_functions LOOP
-    IF has_function_privilege('authenticated', fn, 'EXECUTE')
+    IF NOT has_function_privilege('authenticated', fn, 'EXECUTE')
        OR has_function_privilege('anon', fn, 'EXECUTE')
        OR has_function_privilege('service_role', fn, 'EXECUTE')
        OR NOT has_function_privilege('postgres', fn, 'EXECUTE') THEN
-      RAISE EXCEPTION 'Private implementation role grants are incorrect for %', fn;
+      RAISE EXCEPTION 'Private RPC wrapper role grants are incorrect for %', fn;
     END IF;
     IF NOT (SELECT p.prosecdef AND p.proowner = 'postgres'::regrole
             AND p.proconfig @> ARRAY['search_path=""']
             FROM pg_proc p WHERE p.oid = fn::regprocedure) THEN
       RAISE EXCEPTION 'Private implementation must be postgres-owned SECURITY DEFINER with fixed search_path: %', fn;
+    END IF;
+  END LOOP;
+
+  FOREACH fn IN ARRAY implementation_functions LOOP
+    IF has_function_privilege('authenticated', fn, 'EXECUTE')
+       OR has_function_privilege('anon', fn, 'EXECUTE')
+       OR has_function_privilege('service_role', fn, 'EXECUTE')
+       OR NOT has_function_privilege('postgres', fn, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Private low-level implementation must remain inaccessible to client roles: %', fn;
     END IF;
   END LOOP;
 
