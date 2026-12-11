@@ -7,29 +7,21 @@ BEGIN
   IF to_regprocedure('private.accept_team_invitation_definer(text)') IS NULL THEN
     EXECUTE 'ALTER FUNCTION public.accept_team_invitation(text) SET SCHEMA private';
     EXECUTE 'ALTER FUNCTION private.accept_team_invitation(text) RENAME TO accept_team_invitation_definer';
-  ELSE
-    EXECUTE 'DROP FUNCTION IF EXISTS public.accept_team_invitation(text)';
   END IF;
 
   IF to_regprocedure('private.create_team_invitation_definer(uuid,text,text,text)') IS NULL THEN
     EXECUTE 'ALTER FUNCTION public.create_team_invitation(uuid,text,text,text) SET SCHEMA private';
     EXECUTE 'ALTER FUNCTION private.create_team_invitation(uuid,text,text,text) RENAME TO create_team_invitation_definer';
-  ELSE
-    EXECUTE 'DROP FUNCTION IF EXISTS public.create_team_invitation(uuid,text,text,text)';
   END IF;
 
   IF to_regprocedure('private.manage_team_member_definer(uuid,uuid,text,text)') IS NULL THEN
     EXECUTE 'ALTER FUNCTION public.manage_team_member(uuid,uuid,text,text) SET SCHEMA private';
     EXECUTE 'ALTER FUNCTION private.manage_team_member(uuid,uuid,text,text) RENAME TO manage_team_member_definer';
-  ELSE
-    EXECUTE 'DROP FUNCTION IF EXISTS public.manage_team_member(uuid,uuid,text,text)';
   END IF;
 
   IF to_regprocedure('private.revoke_team_invitation_definer(uuid,uuid)') IS NULL THEN
     EXECUTE 'ALTER FUNCTION public.revoke_team_invitation(uuid,uuid) SET SCHEMA private';
     EXECUTE 'ALTER FUNCTION private.revoke_team_invitation(uuid,uuid) RENAME TO revoke_team_invitation_definer';
-  ELSE
-    EXECUTE 'DROP FUNCTION IF EXISTS public.revoke_team_invitation(uuid,uuid)';
   END IF;
 END
 $move_private_rpc$;
@@ -48,7 +40,7 @@ GRANT EXECUTE ON FUNCTION private.revoke_team_invitation_definer(uuid, uuid) TO 
 
 -- Exposed wrappers run as the caller and delegate to narrowly scoped private
 -- SECURITY DEFINER functions that retain auth.uid(), rate limiting and audit.
-CREATE FUNCTION public.accept_team_invitation(p_token_hash text)
+CREATE OR REPLACE FUNCTION public.accept_team_invitation(p_token_hash text)
 RETURNS jsonb
 LANGUAGE sql
 SECURITY INVOKER
@@ -57,7 +49,7 @@ AS $function$
   SELECT private.accept_team_invitation_definer(p_token_hash);
 $function$;
 
-CREATE FUNCTION public.create_team_invitation(
+CREATE OR REPLACE FUNCTION public.create_team_invitation(
   p_team_id uuid,
   p_email text,
   p_role text,
@@ -73,7 +65,7 @@ AS $function$
   );
 $function$;
 
-CREATE FUNCTION public.manage_team_member(
+CREATE OR REPLACE FUNCTION public.manage_team_member(
   p_team_id uuid,
   p_user_id uuid,
   p_action text,
@@ -89,7 +81,7 @@ AS $function$
   );
 $function$;
 
-CREATE FUNCTION public.revoke_team_invitation(
+CREATE OR REPLACE FUNCTION public.revoke_team_invitation(
   p_team_id uuid,
   p_invitation_id uuid
 )
