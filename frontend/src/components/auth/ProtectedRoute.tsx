@@ -7,6 +7,7 @@ import { supabase } from "../../lib/supabase";
 type ProtectedRouteProps = { children: ReactNode };
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState("");
