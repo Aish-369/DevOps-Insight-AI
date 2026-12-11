@@ -1,7 +1,9 @@
 import { assertEquals } from "@std/assert";
 import {
+  chunkRepositoryRows,
   getExpectedRepositoryCount,
   getForeignRepositoryIds,
+  getRepositoryMappingPageDecision,
   getRepositoryPageDecision,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
@@ -95,4 +97,18 @@ Deno.test("empty page with a next link is incomplete, never a complete inventory
 Deno.test("repository inventory completes only when GitHub has no next page", () => {
   assertEquals(getRepositoryPageDecision(3, 37, false), "complete");
   assertEquals(getRepositoryPageDecision(50, 100, true), "page_limit");
+});
+
+Deno.test("repository sync batches large inventories below PostgREST row limits", () => {
+  assertEquals(
+    chunkRepositoryRows([1, 2, 3, 4, 5], 2),
+    [[1, 2], [3, 4], [5]],
+  );
+  assertEquals(chunkRepositoryRows([], 2), []);
+});
+
+Deno.test("repository mapping reconciliation continues through full pages", () => {
+  assertEquals(getRepositoryMappingPageDecision(1, 1000), "continue");
+  assertEquals(getRepositoryMappingPageDecision(2, 24), "complete");
+  assertEquals(getRepositoryMappingPageDecision(50, 1000), "page_limit");
 });
