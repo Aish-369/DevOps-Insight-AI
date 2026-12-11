@@ -1,6 +1,6 @@
 BEGIN;
 
--- Validate the seven additive FK indexes and pre-existing index coverage.
+-- Validate the nine additive FK indexes and pre-existing index coverage.
 -- The incident_messages composite FK declares (github_run_id, team_id), while
 -- its existing query index begins (team_id, github_run_id). Both FK columns
 -- are equality-constrained, so that leading pair covers the FK probe in either
@@ -24,6 +24,8 @@ BEGIN
   FOR expected IN
     SELECT * FROM (VALUES
       ('incident_messages_sender_id_idx', 'incident_messages', ARRAY['sender_id']::text[], NULL::text, false),
+      ('incident_messages_workflow_run_team_idx', 'incident_messages', ARRAY['github_run_id','team_id']::text[], NULL::text, false),
+      ('webhook_replay_requests_requested_by_idx', 'webhook_replay_requests', ARRAY['requested_by']::text[], NULL::text, false),
       ('team_message_reactions_team_id_idx', 'team_message_reactions', ARRAY['team_id']::text[], NULL::text, false),
       ('team_message_reactions_user_id_idx', 'team_message_reactions', ARRAY['user_id']::text[], NULL::text, false),
       ('team_message_reads_user_id_idx', 'team_message_reads', ARRAY['user_id']::text[], NULL::text, false),
