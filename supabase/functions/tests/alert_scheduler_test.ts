@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import {
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
+  isScheduledDispatchHealthy,
 } from "../_shared/alert-scheduler.ts";
 
 Deno.test("scheduler collects unique workspace IDs across alert rows", () => {
@@ -29,4 +30,10 @@ Deno.test("scheduler fails closed rather than truncating a full final page", () 
     getDueWorkspacePageDecision(50, 1000),
     "page_limit",
   );
+});
+
+Deno.test("scheduler reports partial delivery failures as unhealthy", () => {
+  assertEquals(isScheduledDispatchHealthy(0, 0), true);
+  assertEquals(isScheduledDispatchHealthy(1, 0), false);
+  assertEquals(isScheduledDispatchHealthy(0, 1), false);
 });
