@@ -149,6 +149,30 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'private.is_team_member(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated cannot execute the RLS helper';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid IN (
+      'public.accept_team_invitation(text)'::regprocedure,
+      'public.create_team_invitation(uuid,text,text,text)'::regprocedure,
+      'public.manage_team_member(uuid,uuid,text,text)'::regprocedure,
+      'public.revoke_team_invitation(uuid,uuid)'::regprocedure
+    )
+    AND p.prosecdef
+  ) THEN
+    RAISE EXCEPTION 'Exposed invitation/member RPC wrappers must be SECURITY INVOKER';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    WHERE p.oid IN (
+      'private.accept_team_invitation_definer(text)'::regprocedure,
+      'private.create_team_invitation_definer(uuid,text,text,text)'::regprocedure,
+      'private.manage_team_member_definer(uuid,uuid,text,text)'::regprocedure,
+      'private.revoke_team_invitation_definer(uuid,uuid)'::regprocedure
+    )
+    AND (NOT p.prosecdef OR NOT (p.proconfig @> ARRAY['search_path=""']))
+  ) THEN
+    RAISE EXCEPTION 'Private RPC implementations must remain SECURITY DEFINER with fixed search_path';
+  END IF;
   IF to_regprocedure('public.is_team_member(uuid)') IS NOT NULL
      OR to_regprocedure('public.is_team_admin(uuid)') IS NOT NULL
      OR to_regprocedure('public.add_team_owner_membership()') IS NOT NULL THEN
