@@ -13,6 +13,7 @@ import {
 } from "../_shared/github.ts";
 import {
   chunkRepositoryRows,
+  type RepositorySyncRecord,
   getExpectedRepositoryCount,
   getForeignRepositoryIds,
   getRepositoryMappingPageDecision,
