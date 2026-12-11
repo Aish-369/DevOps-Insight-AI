@@ -6,6 +6,7 @@ import {
   getRepositoryMappingPageDecision,
   getRepositoryPageDecision,
   getStaleRepositoryIds,
+  isRepositoryInventoryComplete,
 } from "../_shared/repository-sync.ts";
 
 Deno.test("repository ownership detects cross-workspace mappings without changing them", () => {
@@ -111,4 +112,10 @@ Deno.test("repository mapping reconciliation continues through full pages", () =
   assertEquals(getRepositoryMappingPageDecision(1, 1000), "continue");
   assertEquals(getRepositoryMappingPageDecision(2, 24), "complete");
   assertEquals(getRepositoryMappingPageDecision(50, 1000), "page_limit");
+});
+
+Deno.test("repository inventory rejects duplicates and mid-sync count changes", () => {
+  assertEquals(isRepositoryInventoryComplete(200, 200, 200), true);
+  assertEquals(isRepositoryInventoryComplete(200, 199, 200), false);
+  assertEquals(isRepositoryInventoryComplete(201, 200, 200), false);
 });
