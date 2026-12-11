@@ -3,6 +3,7 @@ export interface ExistingWebhookDelivery {
   attempts: number | null;
   processing_started_at: string | null;
   dead: boolean;
+  last_error: string | null;
 }
 
 export type WebhookDeliveryDisposition =
@@ -20,7 +21,8 @@ export function getWebhookDeliveryDisposition(
 ): WebhookDeliveryDisposition {
   if (
     delivery.status === "processed" ||
-    delivery.status === "unmatched" ||
+    (delivery.status === "unmatched" &&
+      delivery.last_error !== "INSTALLATION_NOT_MAPPED") ||
     delivery.dead
   ) {
     return { kind: "terminal_duplicate" };
