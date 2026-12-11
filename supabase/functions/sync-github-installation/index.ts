@@ -91,19 +91,34 @@ Deno.serve(async (request: Request) => {
       );
       const pageRepositories = result.data.repositories ?? [];
       if (!Array.isArray(pageRepositories)) {
-        throw new HttpError(502, "GITHUB_REPOSITORY_RESPONSE_INVALID", "GitHub returned an invalid repository list.");
+        throw new HttpError(
+          502,
+          "GITHUB_REPOSITORY_RESPONSE_INVALID",
+          "GitHub returned an invalid repository list.",
+        );
       }
       const hasNextPage = Boolean(result.nextPage);
       expectedTotal = getExpectedRepositoryCount(
-        result.data.total_count, repositories.length, pageRepositories.length, hasNextPage,
+        result.data.total_count,
+        repositories.length,
+        pageRepositories.length,
+        hasNextPage,
       );
       repositories.push(...pageRepositories);
       const decision = getRepositoryPageDecision(page, pageRepositories.length, hasNextPage);
       if (decision === "empty_with_next_page") {
-        throw new HttpError(502, "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE", "GitHub advertised another repository page but returned an empty page.");
+        throw new HttpError(
+          502,
+          "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE",
+          "GitHub advertised another repository page but returned an empty page.",
+        );
       }
       if (decision === "page_limit") {
-        throw new HttpError(502, "GITHUB_REPOSITORY_LIMIT", "The installation has too many repositories for one sync operation.");
+        throw new HttpError(
+          502,
+          "GITHUB_REPOSITORY_LIMIT",
+          "The installation has too many repositories for one sync operation.",
+        );
       }
       if (decision === "complete") {
         inventoryComplete = true;
@@ -112,11 +127,19 @@ Deno.serve(async (request: Request) => {
     }
 
     if (!inventoryComplete || repositories.length < expectedTotal) {
-      throw new HttpError(502, "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE", "GitHub repository pagination did not produce a complete inventory.");
+      throw new HttpError(
+        502,
+        "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE",
+        "GitHub repository pagination did not produce a complete inventory.",
+      );
     }
 
     const syncedAt = new Date().toISOString();
-    const uniqueRepositories = [...new Map(repositories.map((repository) => [repository.id, repository])).values()];
+    const uniqueRepositories = [
+      ...new Map(
+        repositories.map((repository) => [repository.id, repository]),
+      ).values(),
+    ];
     const rows = uniqueRepositories.map((repository) => ({
       github_repo_id: repository.id,
       team_id: teamId,
@@ -136,19 +159,34 @@ Deno.serve(async (request: Request) => {
         .select("github_repo_id,team_id")
         .in("github_repo_id", repositoryIds);
       if (ownershipError) {
-        throw new HttpError(500, "REPOSITORY_OWNERSHIP_LOOKUP_FAILED", "Existing repository workspace ownership could not be checked.");
+        throw new HttpError(
+          500,
+          "REPOSITORY_OWNERSHIP_LOOKUP_FAILED",
+          "Existing repository workspace ownership could not be checked.",
+        );
       }
       if (getForeignRepositoryIds(existingOwnership ?? [], teamId).length > 0) {
-        throw new HttpError(409, "REPOSITORY_ALREADY_LINKED", "One or more repositories are already connected to another workspace.");
+        throw new HttpError(
+          409,
+          "REPOSITORY_ALREADY_LINKED",
+          "One or more repositories are already connected to another workspace.",
+        );
       }
     }
 
     if (rows.length > 0) {
       const { error: insertError } = await context.admin
         .from("team_repositories")
-        .upsert(rows, { onConflict: "github_repo_id", ignoreDuplicates: true });
+        .upsert(rows, {
+          onConflict: "github_repo_id",
+          ignoreDuplicates: true,
+        });
       if (insertError) {
-        throw new HttpError(500, "REPOSITORY_SYNC_FAILED", "Repository data could not be saved.");
+        throw new HttpError(
+          500,
+          "REPOSITORY_SYNC_FAILED",
+          "Repository data could not be saved.",
+        );
       }
 
       const { data: persistedOwnership, error: persistedOwnershipError } = await context.admin
@@ -156,13 +194,23 @@ Deno.serve(async (request: Request) => {
         .select("github_repo_id,team_id")
         .in("github_repo_id", repositoryIds);
       if (persistedOwnershipError) {
-        throw new HttpError(500, "REPOSITORY_OWNERSHIP_VERIFY_FAILED", "Saved repository ownership could not be verified.");
+        throw new HttpError(
+          500,
+          "REPOSITORY_OWNERSHIP_VERIFY_FAILED",
+          "Saved repository ownership could not be verified.",
+        );
       }
-      const persistedIds = new Set((persistedOwnership ?? []).map((row) => row.github_repo_id));
+      const persistedIds = new Set(
+        (persistedOwnership ?? []).map((row) => row.github_repo_id),
+      );
       const missingIds = repositoryIds.filter((id) => !persistedIds.has(id));
       const foreignIds = getForeignRepositoryIds(persistedOwnership ?? [], teamId);
       if (missingIds.length > 0 || foreignIds.length > 0) {
-        throw new HttpError(409, "REPOSITORY_ALREADY_LINKED", "Repository ownership changed while synchronization was running. No existing workspace ownership was overwritten.");
+        throw new HttpError(
+          409,
+          "REPOSITORY_ALREADY_LINKED",
+          "Repository ownership changed while synchronization was running. No existing workspace ownership was overwritten.",
+        );
       }
 
       for (const row of rows) {
@@ -182,21 +230,33 @@ Deno.serve(async (request: Request) => {
           .select("github_repo_id")
           .maybeSingle();
         if (updateError || !updatedRow) {
-          throw new HttpError(500, "REPOSITORY_SYNC_FAILED", "Repository metadata could not be refreshed safely.");
+          throw new HttpError(
+            500,
+            "REPOSITORY_SYNC_FAILED",
+            "Repository metadata could not be refreshed safely.",
+          );
         }
       }
     }
 
-    const { data: currentMappings, error: currentMappingsError } = await context.admin
+    const { data: currentMappings, error: currentMappingsError } = await context
+      .admin
       .from("team_repositories")
       .select("github_repo_id,team_id,active")
       .eq("team_id", teamId)
       .eq("installation_id", installationId)
       .eq("active", true);
     if (currentMappingsError) {
-      throw new HttpError(500, "REPOSITORY_RECONCILIATION_LOOKUP_FAILED", "Previously synced repositories could not be reconciled.");
+      throw new HttpError(
+        500,
+        "REPOSITORY_RECONCILIATION_LOOKUP_FAILED",
+        "Previously synced repositories could not be reconciled.",
+      );
     }
-    const staleRepositoryIds = getStaleRepositoryIds(currentMappings ?? [], repositoryIds);
+    const staleRepositoryIds = getStaleRepositoryIds(
+      currentMappings ?? [],
+      repositoryIds,
+    );
     if (staleRepositoryIds.length > 0) {
       const { error: deactivateError } = await context.admin
         .from("team_repositories")
@@ -205,7 +265,11 @@ Deno.serve(async (request: Request) => {
         .eq("installation_id", installationId)
         .in("github_repo_id", staleRepositoryIds);
       if (deactivateError) {
-        throw new HttpError(500, "REPOSITORY_RECONCILIATION_FAILED", "Repositories removed from the GitHub installation could not be deactivated.");
+        throw new HttpError(
+          500,
+          "REPOSITORY_RECONCILIATION_FAILED",
+          "Repositories removed from the GitHub installation could not be deactivated.",
+        );
       }
     }
 
