@@ -19,6 +19,7 @@ import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
 import {
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
+  isScheduledDispatchHealthy,
 } from "../_shared/alert-scheduler.ts";
 
 const MAX_ATTEMPTS = 5;
@@ -386,7 +387,7 @@ Deno.serve(async (request: Request) => {
       }
 
       return jsonResponse(request, {
-        ok: teamErrors.length === 0,
+        ok: isScheduledDispatchHealthy(teamErrors.length, total.failed),
         mode: "scheduled",
         workspace_count: teamIds.length,
         ...total,
