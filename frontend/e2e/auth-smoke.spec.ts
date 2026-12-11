@@ -133,7 +133,7 @@ test("an expired password recovery link cannot open the password update form", a
 
 test("account settings remains protected for signed-out visitors", async ({ page }) => {
   await page.goto("/settings/account");
-  await expect(page).toHaveURL(/\\/login\\?next=/);
+  await expect(page).toHaveURL(/\/login\?next=/);
   expect(new URL(page.url()).searchParams.get("next")).toBe("/settings/account");
 });
 
