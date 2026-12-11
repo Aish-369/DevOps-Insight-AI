@@ -177,7 +177,7 @@ jobs:
       - name: Apply private RPC definer exposure hardening
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211160000_private_rpc_definer_exposure_hardening.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211155524_private_rpc_definer_exposure_hardening.sql
 
       - name: Verify PostgREST exposes only public schemas
         run: |
