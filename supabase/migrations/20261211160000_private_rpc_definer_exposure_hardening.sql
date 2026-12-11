@@ -28,10 +28,10 @@ $move_private_rpc$;
 
 -- Only the authenticated role can invoke the private SECURITY DEFINER
 -- implementations. The private schema is not exposed through PostgREST.
-REVOKE ALL ON FUNCTION private.accept_team_invitation_definer(text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION private.create_team_invitation_definer(uuid, text, text, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION private.manage_team_member_definer(uuid, uuid, text, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION private.revoke_team_invitation_definer(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.accept_team_invitation_definer(text) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION private.create_team_invitation_definer(uuid, text, text, text) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION private.manage_team_member_definer(uuid, uuid, text, text) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION private.revoke_team_invitation_definer(uuid, uuid) FROM PUBLIC, anon, service_role;
 
 GRANT EXECUTE ON FUNCTION private.accept_team_invitation_definer(text) TO authenticated;
 GRANT EXECUTE ON FUNCTION private.create_team_invitation_definer(uuid, text, text, text) TO authenticated;
