@@ -17,8 +17,8 @@ import {
   getForeignRepositoryIds,
   getRepositoryMappingPageDecision,
   getRepositoryPageDecision,
-  isRepositoryInventoryComplete,
   getStaleRepositoryIds,
+  isRepositoryInventoryComplete,
   type RepositorySyncRecord,
 } from "../_shared/repository-sync.ts";
 
