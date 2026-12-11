@@ -745,6 +745,23 @@ export async function handleGithubWebhook(
             "Installation status could not be updated.",
           );
         }
+
+        // A suspended or deleted installation must stop authorizing repository
+        // ingestion immediately. Unsuspending requires a fresh complete sync.
+        if (action === "deleted" || action === "suspend") {
+          const { error: repositoryError } = await admin
+            .from("team_repositories")
+            .update({ active: false })
+            .eq("installation_id", installationId)
+            .eq("active", true);
+          if (repositoryError) {
+            throw new HttpError(
+              500,
+              "INSTALLATION_REPOSITORY_DEACTIVATION_FAILED",
+              "Repositories for the inactive GitHub installation could not be deactivated.",
+            );
+          }
+        }
       }
       await admin.from("webhook_events").update({
         status: "processed",
@@ -763,7 +780,7 @@ export async function handleGithubWebhook(
 
     const { data: installation, error: installationError } = await admin
       .from("github_installations")
-      .select("installation_id,team_id")
+      .select("installation_id,team_id,suspended_at")
       .eq("installation_id", installationId)
       .is("deleted_at", null)
       .maybeSingle();
@@ -788,6 +805,26 @@ export async function handleGithubWebhook(
       return jsonResponse(
         request,
         { error: "INSTALLATION_NOT_MAPPED_RETRY" },
+        503,
+      );
+    }
+
+    if (installation.suspended_at) {
+      const { error: statusError } = await admin.from("webhook_events").update({
+        status: "failed",
+        attempts: deliveryAttempt,
+        last_error: "INSTALLATION_SUSPENDED",
+      }).eq("delivery_id", deliveryId);
+      if (statusError) {
+        throw new HttpError(
+          500,
+          "WEBHOOK_STATUS_SAVE_FAILED",
+          "Webhook delivery status could not be saved.",
+        );
+      }
+      return jsonResponse(
+        request,
+        { error: "INSTALLATION_SUSPENDED_RETRY" },
         503,
       );
     }
