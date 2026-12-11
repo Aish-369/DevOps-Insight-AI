@@ -1,12 +1,12 @@
 # Production Configuration and Acceptance
 
-Last updated: 2026-12-04  
+Last updated: 2026-12-07  
 Application: https://dev-ops-insight-ai.vercel.app  
 Supabase project: `mtrmvvtobbbjusiteyvp`
 
 ## Current deployed state
 
-The frontend production deployment is READY and the main-branch frontend CI is green. All 11 Supabase Edge Functions are deployed and report ACTIVE. All ten expected database migrations are already applied. This is deployment completion, not end-to-end production acceptance.
+The frontend production deployment is READY for main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`. All 11 deployed Supabase Edge Functions report ACTIVE, but the GitHub webhook function is failing because no GitHub installation is mapped to a workspace. Hosted migration history contains 12 versions; repository filenames differ for the two Team Chat migrations and the original foundation SQL is reconstructed. Do not run `supabase db push`, reapply migrations, or rewrite hosted migration history until the discrepancy is reconciled. This is deployment completion, not end-to-end production acceptance.
 
 ## 1. Supabase Edge Function secrets
 
@@ -25,7 +25,7 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
 | `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
-The hosted database has ten applied migrations, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+The hosted database has 12 migration versions, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it. The hosted Team Chat migration versions differ from the repository filenames; see the production readiness audit before any migration operation.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 

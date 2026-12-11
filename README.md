@@ -63,18 +63,19 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 
 ## Important deployment status
 
-**The frontend is deployed to Vercel production. The Supabase backend has 11 deployed Edge Functions and the hosted database migrations are applied. Live end-to-end acceptance is still in progress.**
+**The frontend production deployment is READY, but the SaaS is NOT production-ready.** The deployed source is main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`. Supabase is ACTIVE_HEALTHY and all 11 deployed Edge Functions report ACTIVE.
 
-- Supabase project: `mtrmvvtobbbjusiteyvp`, previously verified ACTIVE_HEALTHY.
-- Vercel production deployment: READY at `https://dev-ops-insight-ai.vercel.app`.
-- All 11 Supabase Edge Functions were verified ACTIVE.
-- The hosted database has ten migrations applied, including the workspace-owner SELECT policy that fixes INSERT ... RETURNING for new workspaces. Do not reapply already-recorded migrations.
-- GitHub OAuth sign-in has been enabled and manually confirmed successful by the project owner.
-- Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. The invited person must sign in with the invited verified email and accept the link before membership is created.
-- GitHub App registration/installation, webhook ingestion, scheduled alert dispatch, and optional alert-provider delivery still require live acceptance. Do not assume those integrations are operational.
-- The production readiness register tracks remaining tests and configuration gates.
-- The original SQL source for the pre-existing workspace foundation migration was unavailable. The repository copy is a documented reconstruction from read-only catalog inspection. It was not reapplied to the existing project and must not overwrite an existing database.
-- Supabase Free does not include leaked-password protection (HaveIBeenPwned check); this remains a known plan limitation.
+- Production URL: `https://dev-ops-insight-ai.vercel.app`. Vercel SSO protection is disabled; Supabase application authentication and authorization remain enabled.
+- Hosted Supabase migration history contains 12 versions. The repository has 13 migration files, including one intentionally empty historical placeholder. Two Team Chat migration filenames have version differences from hosted history; do not run `supabase db push`, rewrite history, or reapply migrations until the discrepancy is reconciled.
+- GitHub integration is currently disconnected from a workspace: `github_installations`, `team_repositories`, and `workflow_runs` each contain zero rows.
+- Latest read-only webhook snapshot: 11,155 failed (`INSTALLATION_NOT_MAPPED`), 598 unmatched (`INSTALLATION_NOT_MAPPED`), and 1 processed. The deployed webhook function is ACTIVE but recent health checks reported a 100% failure rate across 62 requests.
+- Ten GitHub installation state records were previously verified expired/unconsumed; a fresh authenticated GitHub App installation callback is required. Do not replay or manually mark old events processed.
+- Current-main remediation PRs #52–#57 are open and unmerged. They contain private Realtime authorization, request correlation, AI log safety, controlled webhook recovery and login-origin fixes; none is deployed to production.
+- Live acceptance for GitHub OAuth/App installation, webhook ingestion, repository/workflow synchronization, two-workspace RBAC, private Realtime WebSockets, failure diagnosis and alert delivery remains incomplete.
+- Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. Live invitation lifecycle acceptance remains pending.
+- The original workspace foundation SQL is a documented reconstruction. The two hosted Team Chat migration version differences have not been proven byte-for-byte equivalent to repository files.
+- Supabase Free leaked-password protection is disabled (known plan limitation); no paid upgrade or billing change is planned.
+- See [the refreshed production readiness audit](docs/PRODUCTION-READINESS-AUDIT-2026-12-07.md) for the current PR reconciliation, live database counts, blockers and acceptance register.
 
 ## Getting started — frontend
 
