@@ -1,30 +1,46 @@
 BEGIN;
 
 DO $rpc_grants$
+DECLARE
+  public_function text;
+  private_implementation text;
 BEGIN
-  IF NOT has_function_privilege('authenticated', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.accept_team_invitation(text)', 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.accept_team_invitation(text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.create_team_invitation(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.accept_team_invitation(text)', 'EXECUTE')
-     OR has_function_privilege('service_role', 'public.revoke_team_invitation(uuid,uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.create_team_invitation(uuid,text,text,text)'::regprocedure)
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
-     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.revoke_team_invitation(uuid,uuid)'::regprocedure)
-     OR (SELECT proowner::regrole::text <> 'postgres' FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
-     OR (SELECT NOT (proconfig @> ARRAY['search_path=""']) FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
-  THEN
-    RAISE EXCEPTION 'Invitation RPC execution grants are not least-privilege';
-  END IF;
+  FOREACH public_function IN ARRAY ARRAY[
+    'public.create_team_invitation(uuid,text,text,text)',
+    'public.accept_team_invitation(text)',
+    'public.revoke_team_invitation(uuid,uuid)'
+  ] LOOP
+    IF NOT has_function_privilege('authenticated', public_function, 'EXECUTE') THEN
+      RAISE EXCEPTION 'authenticated cannot execute public RPC wrapper %', public_function;
+    END IF;
+    IF has_function_privilege('anon', public_function, 'EXECUTE') THEN
+      RAISE EXCEPTION 'anon can execute public RPC wrapper %', public_function;
+    END IF;
+    IF has_function_privilege('service_role', public_function, 'EXECUTE') THEN
+      RAISE EXCEPTION 'service_role can execute user-authorized public RPC wrapper %', public_function;
+    END IF;
+    IF (SELECT prosecdef FROM pg_proc WHERE oid = public_function::regprocedure) THEN
+      RAISE EXCEPTION 'public RPC wrapper must be SECURITY INVOKER: %', public_function;
+    END IF;
+    IF (SELECT proowner::regrole::text <> 'postgres' FROM pg_proc WHERE oid = public_function::regprocedure) THEN
+      RAISE EXCEPTION 'public RPC wrapper must remain postgres-owned: %', public_function;
+    END IF;
+    IF NOT (SELECT proconfig @> ARRAY['search_path=""'] FROM pg_proc WHERE oid = public_function::regprocedure) THEN
+      RAISE EXCEPTION 'public RPC wrapper must pin an empty search_path: %', public_function;
+    END IF;
+  END LOOP;
+
+  FOREACH private_implementation IN ARRAY ARRAY[
+    'private.create_team_invitation_impl(uuid,text,text,text)',
+    'private.accept_team_invitation_impl(text)',
+    'private.revoke_team_invitation_impl(uuid,uuid)'
+  ] LOOP
+    IF has_function_privilege('authenticated', private_implementation, 'EXECUTE')
+       OR has_function_privilege('anon', private_implementation, 'EXECUTE')
+       OR has_function_privilege('service_role', private_implementation, 'EXECUTE') THEN
+      RAISE EXCEPTION 'client/service roles can execute low-level private implementation %', private_implementation;
+    END IF;
+  END LOOP;
 END
 $rpc_grants$;
 
