@@ -105,7 +105,11 @@ Deno.serve(async (request: Request) => {
         hasNextPage,
       );
       repositories.push(...pageRepositories);
-      const decision = getRepositoryPageDecision(page, pageRepositories.length, hasNextPage);
+      const decision = getRepositoryPageDecision(
+        page,
+        pageRepositories.length,
+        hasNextPage,
+      );
       if (decision === "empty_with_next_page") {
         throw new HttpError(
           502,
@@ -154,7 +158,8 @@ Deno.serve(async (request: Request) => {
     const repositoryIds = rows.map((row) => row.github_repo_id);
 
     if (repositoryIds.length > 0) {
-      const { data: existingOwnership, error: ownershipError } = await context.admin
+      const { data: existingOwnership, error: ownershipError } = await context
+        .admin
         .from("team_repositories")
         .select("github_repo_id,team_id")
         .in("github_repo_id", repositoryIds);
@@ -189,10 +194,11 @@ Deno.serve(async (request: Request) => {
         );
       }
 
-      const { data: persistedOwnership, error: persistedOwnershipError } = await context.admin
-        .from("team_repositories")
-        .select("github_repo_id,team_id")
-        .in("github_repo_id", repositoryIds);
+      const { data: persistedOwnership, error: persistedOwnershipError } =
+        await context.admin
+          .from("team_repositories")
+          .select("github_repo_id,team_id")
+          .in("github_repo_id", repositoryIds);
       if (persistedOwnershipError) {
         throw new HttpError(
           500,
@@ -204,7 +210,10 @@ Deno.serve(async (request: Request) => {
         (persistedOwnership ?? []).map((row) => row.github_repo_id),
       );
       const missingIds = repositoryIds.filter((id) => !persistedIds.has(id));
-      const foreignIds = getForeignRepositoryIds(persistedOwnership ?? [], teamId);
+      const foreignIds = getForeignRepositoryIds(
+        persistedOwnership ?? [],
+        teamId,
+      );
       if (missingIds.length > 0 || foreignIds.length > 0) {
         throw new HttpError(
           409,
