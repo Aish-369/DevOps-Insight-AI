@@ -16,7 +16,7 @@ const ALLOWED_AUTH_DESTINATIONS = new Set([
 
 function isAllowedAuthDestination(pathname: string): boolean {
   if (ALLOWED_AUTH_DESTINATIONS.has(pathname)) return true;
-  return /^\\/incident-chat\\/[^/]+\\/[^/]+$/.test(pathname);
+  return /^\/incident-chat\/[^/]+\/[^/]+$/.test(pathname);
 }
 
 /**
