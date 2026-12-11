@@ -16,6 +16,10 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
+import {
+  getDueWorkspacePageDecision,
+  getUniqueDueTeamIds,
+} from "../_shared/alert-scheduler.ts";
 
 const MAX_ATTEMPTS = 5;
 const STALE_CLAIM_MS = 5 * 60 * 1000;
@@ -313,22 +317,61 @@ Deno.serve(async (request: Request) => {
       }
 
       const admin = createAdminClient();
-      const { data: dueRows, error } = await admin
-        .from("alerts_sent")
-        .select("team_id")
-        .or(dueAlertFilter())
-        .limit(5000);
-      if (error) {
+      const teamIdSet = new Set<string>();
+      const pageSize = 1000;
+      const maxPages = 50;
+      let inventoryComplete = false;
+
+      for (let page = 1; page <= maxPages; page += 1) {
+        const offset = (page - 1) * pageSize;
+        const { data: dueRows, error } = await admin
+          .from("alerts_sent")
+          .select("team_id")
+          .or(dueAlertFilter())
+          .order("team_id", { ascending: true })
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+
+        if (error) {
+          throw new HttpError(
+            500,
+            "ALERT_SCHEDULER_LOOKUP_FAILED",
+            "Due alert workspaces could not be listed.",
+          );
+        }
+
+        for (const teamId of getUniqueDueTeamIds(dueRows ?? [])) {
+          if (isValidTeamId(teamId)) teamIdSet.add(teamId);
+        }
+
+        const pageDecision = getDueWorkspacePageDecision(
+          page,
+          dueRows?.length ?? 0,
+          pageSize,
+          maxPages,
+        );
+        if (pageDecision === "page_limit") {
+          throw new HttpError(
+            503,
+            "ALERT_SCHEDULER_PAGE_LIMIT",
+            "The due alert inventory exceeded the safe scheduler page limit.",
+          );
+        }
+        if (pageDecision === "complete") {
+          inventoryComplete = true;
+          break;
+        }
+      }
+
+      if (!inventoryComplete) {
         throw new HttpError(
-          500,
-          "ALERT_SCHEDULER_LOOKUP_FAILED",
-          "Due alert workspaces could not be listed.",
+          503,
+          "ALERT_SCHEDULER_INVENTORY_INCOMPLETE",
+          "The due alert workspace inventory could not be completed safely.",
         );
       }
 
-      const teamIds = [
-        ...new Set((dueRows ?? []).map((row) => String(row.team_id))),
-      ];
+      const teamIds = [...teamIdSet];
       const total: DispatchSummary = { processed: 0, sent: 0, failed: 0 };
       const teamErrors: string[] = [];
       for (const teamId of teamIds) {
@@ -343,7 +386,7 @@ Deno.serve(async (request: Request) => {
       }
 
       return jsonResponse(request, {
-        ok: true,
+        ok: teamErrors.length === 0,
         mode: "scheduled",
         workspace_count: teamIds.length,
         ...total,
