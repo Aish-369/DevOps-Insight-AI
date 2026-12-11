@@ -91,16 +91,17 @@ The initial implementation's accept path inserted a membership and separately tr
 
 ### Private RPC boundary
 
-The first RPC design granted authenticated direct EXECUTE on private implementation functions because SECURITY INVOKER wrappers need those privileges. The follow-up migration uses the least-privilege alternative:
+The first RPC design exposed postgres-owned SECURITY DEFINER wrappers in the public PostgREST schema. The forward migration moves those privileged implementations into the non-exposed `private` schema and keeps the public RPC names/signatures as SECURITY INVOKER wrappers.
 
-- Public PostgREST wrappers are postgres-owned **SECURITY DEFINER** functions with `search_path = ''`.
-- Wrappers are executable by authenticated only; anon, PUBLIC and service_role cannot execute them.
-- Private implementation functions and the private rate-limit helper are not executable by anon, authenticated or service_role.
-- Authenticated alone retains `USAGE` on `private` because RLS policy helpers such as `private.is_team_member` and `private.is_team_admin` are called from policies. anon and service_role have no private schema USAGE. The public-schema default ACL previously granted service_role EXECUTE on future postgres-owned public functions; the fifth forward migration removes that default, while existing service-only functions keep their explicit grants. The `private` schema is not listed in `supabase/config.toml [api].schemas`.
-- Every wrapper delegates to a private implementation that derives the actor from `auth.uid()`; no request JSON identity, role or invitation state is trusted.
+- Public PostgREST wrappers are postgres-owned **SECURITY INVOKER** functions with `search_path = ''`.
+- The original authorization, rate-limit and audit logic now lives in private `*_definer` functions. They remain postgres-owned **SECURITY DEFINER** functions with fixed empty search_path.
+- Authenticated has EXECUTE on those private RPC functions because the invoker wrappers call them; anon and service_role do not. The `private` schema is not listed in `supabase/config.toml [api].schemas`, so these functions are not directly exposed through PostgREST.
+- Lower-level `*_impl` functions and the private rate-limit helper remain non-executable by client roles.
+- Authenticated retains `USAGE` on `private` for RLS helpers such as `private.is_team_member` and `private.is_team_admin`; anon and service_role have no private schema USAGE.
+- Every private RPC derives the actor from `auth.uid()`; no request JSON identity, role or invitation state is trusted.
 - Fixed search paths and explicit schema qualification protect against caller search-path manipulation.
 
-This intentionally chooses SECURITY DEFINER public wrappers rather than SECURITY INVOKER wrappers: keeping wrappers invoker would require granting authenticated direct EXECUTE on the private implementations. The definer boundary is constrained by explicit JWT-derived authorization, fixed search_path, postgres ownership and authenticated-only wrapper grants.
+This removes the four exposed SECURITY DEFINER warnings without changing the public RPC names, signatures, return values or application call sites.
 
 ### Rate limits and audit
 
@@ -108,12 +109,12 @@ A direct PostgREST RPC call could previously bypass Edge Function rate limiting 
 
 ### Permission matrix in the disposable migration test
 
-| Role | Public user RPC wrappers | Private implementation functions | Private schema USAGE |
-|---|---|---|---|
-| anon | Denied | Denied | Denied |
-| authenticated | Allowed | Denied | Allowed only for RLS helper resolution |
-| service_role | Denied | Denied | Denied; its SECURITY DEFINER service-only functions access private tables as postgres |
-| postgres/owner | Owner execution | Owner execution | Allowed |
+| Role | Public PostgREST wrappers | Private RPC definer functions | Private low-level `*_impl` functions | Private schema USAGE |
+|---|---|---|---|---|
+| anon | Denied | Denied | Denied | Denied |
+| authenticated | Allowed | Allowed, but not exposed through PostgREST | Denied | Allowed for wrappers and RLS helper resolution |
+| service_role | Denied | Denied | Denied | Denied |
+| postgres/owner | Owner execution | Owner execution | Owner execution | Allowed |
 
 The SQL regression test checks EXECUTE privileges, function ownership, SECURITY DEFINER flags, fixed search_path, private-schema access, global and schema-specific default privileges, actual role impersonation, direct private invocation denial, public wrapper success, anon/service-role denial and a hostile search_path. A separate forward migration revokes default PUBLIC function execution for functions created by postgres and removes private-schema USAGE from anon/service_role; only authenticated retains the narrow schema usage needed by RLS helpers.
 
