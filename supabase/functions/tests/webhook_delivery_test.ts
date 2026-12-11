@@ -12,6 +12,7 @@ function delivery(
     attempts: 1,
     processing_started_at: null,
     dead: false,
+    last_error: null,
     ...overrides,
   };
 }
@@ -23,10 +24,27 @@ Deno.test("processed webhook deliveries are treated as terminal duplicates", () 
   );
 });
 
-Deno.test("unmatched webhook deliveries are not reprocessed on duplicate delivery", () => {
+Deno.test("permanent unmatched webhook deliveries are terminal duplicates", () => {
   assertEquals(
-    getWebhookDeliveryDisposition(delivery({ status: "unmatched" }), now),
+    getWebhookDeliveryDisposition(
+      delivery({ status: "unmatched", last_error: "INVALID_SIGNATURE" }),
+      now,
+    ),
     { kind: "terminal_duplicate" },
+  );
+});
+
+Deno.test("unmatched installation-mapping deliveries can be retried after installation recovery", () => {
+  assertEquals(
+    getWebhookDeliveryDisposition(
+      delivery({
+        status: "unmatched",
+        last_error: "INSTALLATION_NOT_MAPPED",
+        attempts: 1,
+      }),
+      now,
+    ),
+    { kind: "retry", attempts: 2 },
   );
 });
 

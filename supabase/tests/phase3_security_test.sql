@@ -29,7 +29,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'teams'
-      AND policyname = 'teams_select_owner'
+      AND policyname = 'teams_select_member_or_owner'
       AND cmd = 'SELECT'
   ) THEN
     RAISE EXCEPTION 'Workspace owners cannot select their newly created workspace';
@@ -280,12 +280,81 @@ INSERT INTO public.team_members(team_id,user_id,role)
 VALUES ('10000000-0000-0000-0000-000000000001',
         '00000000-0000-0000-0000-000000000003','member');
 
+-- Two workspaces have separate chat records. These fixtures are synthetic and
+-- exist only inside this rolled-back PostgreSQL integration test.
+INSERT INTO public.team_messages(id,team_id,sender_id,body) VALUES
+  ('20000000-0000-0000-0000-000000000001',
+   '10000000-0000-0000-0000-000000000001',
+   '00000000-0000-0000-0000-000000000001','Team One private message'),
+  ('20000000-0000-0000-0000-000000000002',
+   '10000000-0000-0000-0000-000000000002',
+   '00000000-0000-0000-0000-000000000002','Team Two private message');
+
 INSERT INTO public.github_installations(installation_id,team_id,account_login,account_type)
 VALUES (9001,'10000000-0000-0000-0000-000000000001','team-one','Organization');
 INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
 VALUES (8001,'10000000-0000-0000-0000-000000000001',9001,'team-one/service');
 INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
 VALUES (7001,'10000000-0000-0000-0000-000000000001',8001,'CI',10,'completed','failure');
+
+-- A repository, workflow run or job must not be reassigned by an upsert from
+-- another workspace. The application targets the matching composite unique
+-- key; the global primary key then rejects a different workspace owner.
+INSERT INTO public.github_installations(installation_id,team_id,account_login,account_type)
+VALUES (9002,'10000000-0000-0000-0000-000000000002','team-two','Organization');
+INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
+VALUES (8002,'10000000-0000-0000-0000-000000000002',9002,'team-two/service');
+INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
+VALUES (7002,'10000000-0000-0000-0000-000000000002',8002,'CI',20,'completed','success');
+INSERT INTO public.workflow_jobs(github_job_id,team_id,github_run_id,name,status,conclusion)
+VALUES (7101,'10000000-0000-0000-0000-000000000001',7001,'Build','completed','failure');
+
+DO $workspace_upsert_ownership$
+BEGIN
+  BEGIN
+    INSERT INTO public.team_repositories(github_repo_id,team_id,installation_id,full_name)
+    VALUES (8001,'10000000-0000-0000-0000-000000000002',9002,'team-two/takeover')
+    ON CONFLICT (github_repo_id,team_id)
+    DO UPDATE SET full_name = EXCLUDED.full_name;
+    RAISE EXCEPTION 'Repository upsert reassigned a repository across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.workflow_runs(github_run_id,team_id,github_repo_id,workflow_name,run_number,status,conclusion)
+    VALUES (7001,'10000000-0000-0000-0000-000000000002',8002,'Takeover',99,'completed','success')
+    ON CONFLICT (github_run_id,team_id)
+    DO UPDATE SET workflow_name = EXCLUDED.workflow_name;
+    RAISE EXCEPTION 'Workflow-run upsert reassigned a run across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.workflow_jobs(github_job_id,team_id,github_run_id,name,status,conclusion)
+    VALUES (7101,'10000000-0000-0000-0000-000000000002',7002,'Takeover','completed','success')
+    ON CONFLICT (github_job_id,team_id)
+    DO UPDATE SET name = EXCLUDED.name;
+    RAISE EXCEPTION 'Workflow-job upsert reassigned a job across workspaces';
+  EXCEPTION WHEN unique_violation THEN
+    NULL;
+  END;
+
+  IF (SELECT team_id FROM public.team_repositories WHERE github_repo_id = 8001)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Repository owner changed after rejected cross-workspace upsert';
+  END IF;
+  IF (SELECT team_id FROM public.workflow_runs WHERE github_run_id = 7001)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Workflow-run owner changed after rejected cross-workspace upsert';
+  END IF;
+  IF (SELECT team_id FROM public.workflow_jobs WHERE github_job_id = 7101)
+     <> '10000000-0000-0000-0000-000000000001'::uuid THEN
+    RAISE EXCEPTION 'Workflow-job owner changed after rejected cross-workspace upsert';
+  END IF;
+END
+$workspace_upsert_ownership$;
 
 -- Attempt history is durable and older webhook events cannot roll back the latest run.
 INSERT INTO public.workflow_run_attempts(
@@ -340,15 +409,32 @@ BEGIN
   IF (SELECT count(*) FROM public.workflow_runs) <> 1 THEN
     RAISE EXCEPTION 'Team One owner cannot read workflow runs';
   END IF;
+  IF (SELECT count(*) FROM public.team_messages) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.team_messages
+       WHERE id = '20000000-0000-0000-0000-000000000001'
+     ) THEN
+    RAISE EXCEPTION 'Team One owner can see another workspace chat message or cannot see their own';
+  END IF;
   IF (SELECT count(*) FROM public.profiles) <> 1 THEN
     RAISE EXCEPTION 'User can see another profile';
   END IF;
 END
 $$;
 
--- User 3 is a normal member. They may read team data but cannot create invites.
+-- User 3 is a normal member. They may read and use only Team One chat.
 SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
-DO $$
+INSERT INTO public.team_messages(team_id,sender_id,body)
+VALUES ('10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003','Member chat message');
+INSERT INTO public.team_message_reactions(message_id,team_id,user_id,emoji)
+VALUES ('20000000-0000-0000-0000-000000000001',
+        '10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003','👍');
+INSERT INTO public.team_message_reads(team_id,user_id,last_read_at)
+VALUES ('10000000-0000-0000-0000-000000000001',
+        '00000000-0000-0000-0000-000000000003',now());
+DO $team_chat_member_access$
 BEGIN
   IF (SELECT count(*) FROM public.teams) <> 1 THEN
     RAISE EXCEPTION 'Member cannot see their team';
@@ -356,11 +442,79 @@ BEGIN
   IF (SELECT count(*) FROM public.team_repositories) <> 1 THEN
     RAISE EXCEPTION 'Member cannot read team repositories';
   END IF;
+  IF (SELECT count(*) FROM public.team_messages) <> 2 THEN
+    RAISE EXCEPTION 'Team One member cannot read/create messages in their workspace';
+  END IF;
+  IF (SELECT count(*) FROM public.team_message_reactions) <> 1
+     OR (SELECT count(*) FROM public.team_message_reads) <> 1 THEN
+    RAISE EXCEPTION 'Team One member cannot read their workspace reactions/read receipts';
+  END IF;
+
+  UPDATE public.team_messages
+  SET body = 'unauthorized edit'
+  WHERE id = '20000000-0000-0000-0000-000000000001';
+  IF EXISTS (
+    SELECT 1 FROM public.team_messages
+    WHERE id = '20000000-0000-0000-0000-000000000001'
+      AND body = 'unauthorized edit'
+  ) THEN
+    RAISE EXCEPTION 'A member modified another user''s message';
+  END IF;
+
   IF has_table_privilege(current_user,'public.team_invitations','INSERT') THEN
     RAISE EXCEPTION 'Member has direct invite write permission';
   END IF;
 END
-$$;
+$team_chat_member_access$;
+
+RESET ROLE;
+
+-- Team Two owner must not read or write Team One chat records.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+DO $team_chat_cross_workspace$
+BEGIN
+  IF (SELECT count(*) FROM public.team_messages) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.team_messages
+       WHERE id = '20000000-0000-0000-0000-000000000002'
+     ) THEN
+    RAISE EXCEPTION 'Team Two owner can see another workspace chat message or cannot see their own';
+  END IF;
+  IF (SELECT count(*) FROM public.team_message_reactions) <> 0
+     OR (SELECT count(*) FROM public.team_message_reads) <> 0 THEN
+    RAISE EXCEPTION 'Team Two owner can read another workspace chat metadata';
+  END IF;
+
+  BEGIN
+    INSERT INTO public.team_messages(team_id,sender_id,body)
+    VALUES ('10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','cross-workspace message');
+    RAISE EXCEPTION 'Cross-workspace message insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.team_message_reactions(message_id,team_id,user_id,emoji)
+    VALUES ('20000000-0000-0000-0000-000000000001',
+            '10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','🔥');
+    RAISE EXCEPTION 'Cross-workspace reaction insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.team_message_reads(team_id,user_id,last_read_at)
+    VALUES ('10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002',now());
+    RAISE EXCEPTION 'Cross-workspace read receipt insert was not rejected';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$team_chat_cross_workspace$;
 
 RESET ROLE;
 
@@ -451,5 +605,177 @@ BEGIN
   END IF;
 END
 $post_migration_hardening$;
+
+-- Use a dedicated third workspace because the earlier owner-delete test removes Team Two.
+INSERT INTO public.teams(id, name, owner_id)
+VALUES (
+  '10000000-0000-0000-0000-000000000003',
+  'Team Three',
+  '00000000-0000-0000-0000-000000000002'
+)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.team_members(team_id, user_id, role)
+VALUES (
+  '10000000-0000-0000-0000-000000000003',
+  '00000000-0000-0000-0000-000000000002',
+  'owner'
+)
+ON CONFLICT (team_id, user_id) DO NOTHING;
+
+-- Controlled webhook replay is owner/admin-only, bounded, idempotent and audited.
+INSERT INTO public.webhook_events(
+  delivery_id, event_type, installation_id, payload_sha256,
+  status, attempts, last_error, received_at, dead
+) VALUES
+  ('00000000-0000-4000-8000-000000000101', 'workflow_run', 9001, repeat('a', 64),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000102', 'workflow_run', 9001, repeat('b', 64),
+   'unmatched', 1, 'INSTALLATION_NOT_MAPPED', now() - interval '4 days', false),
+  ('00000000-0000-4000-8000-000000000103', 'workflow_run', 9001, repeat('c', 64),
+   'failed', 8, 'DATABASE_WRITE_FAILED', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000104', 'workflow_run', 9001, repeat('d', 64),
+   'unmatched', 1, 'INVALID_SIGNATURE', now() - interval '1 day', false),
+  ('00000000-0000-4000-8000-000000000105', 'workflow_run', 9001, repeat('e', 64),
+   'failed', 1, 'DATABASE_WRITE_FAILED', now() - interval '1 day', true);
+
+DO $webhook_replay_rpc$
+DECLARE
+  first_claim jsonb;
+  same_key_claim jsonb;
+  concurrent_claim jsonb;
+  reused_key_claim jsonb;
+  member_claim jsonb;
+  workspace_claim jsonb;
+  expired_claim jsonb;
+  max_attempts_claim jsonb;
+  permanent_claim jsonb;
+  dead_claim jsonb;
+  request_id uuid;
+BEGIN
+  first_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF first_claim->>'ok' <> 'true' OR first_claim->>'idempotent' <> 'false'
+     OR first_claim->>'attempt_number' <> '2' THEN
+    RAISE EXCEPTION 'Owner could not claim the next bounded webhook replay attempt: %', first_claim;
+  END IF;
+  request_id := (first_claim->>'request_id')::uuid;
+
+  same_key_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF same_key_claim->>'ok' <> 'true'
+     OR same_key_claim->>'idempotent' <> 'true'
+     OR (same_key_claim->>'request_id')::uuid <> request_id THEN
+    RAISE EXCEPTION 'A repeated idempotency key did not return the original replay request';
+  END IF;
+
+  concurrent_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000202'
+  );
+  IF concurrent_claim->>'code' <> 'REPLAY_ALREADY_REQUESTED' THEN
+    RAISE EXCEPTION 'A second replay request bypassed the active-request cooldown';
+  END IF;
+
+  reused_key_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000102',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000201'
+  );
+  IF reused_key_claim->>'code' <> 'IDEMPOTENCY_KEY_REUSED' THEN
+    RAISE EXCEPTION 'An idempotency key was reusable across different deliveries';
+  END IF;
+
+  member_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-4000-8000-000000000203'
+  );
+  IF member_claim->>'code' <> 'FORBIDDEN' THEN
+    RAISE EXCEPTION 'A normal workspace member could claim a webhook replay';
+  END IF;
+
+  workspace_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000101',
+    '10000000-0000-0000-0000-000000000003',
+    '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-4000-8000-000000000204'
+  );
+  IF workspace_claim->>'code' <> 'WORKSPACE_MISMATCH' THEN
+    RAISE EXCEPTION 'A different workspace could replay another installation delivery';
+  END IF;
+
+  expired_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000102',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000205'
+  );
+  IF expired_claim->>'code' <> 'DELIVERY_EXPIRED' THEN
+    RAISE EXCEPTION 'A delivery outside GitHub redelivery window was not rejected';
+  END IF;
+
+  max_attempts_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000103',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000206'
+  );
+  IF max_attempts_claim->>'code' <> 'MAX_ATTEMPTS_REACHED' THEN
+    RAISE EXCEPTION 'Webhook replay exceeded the configured attempt limit';
+  END IF;
+
+  permanent_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000104',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000207'
+  );
+  IF permanent_claim->>'code' <> 'DELIVERY_NOT_RETRYABLE' THEN
+    RAISE EXCEPTION 'A permanent unmatched delivery was incorrectly made replayable';
+  END IF;
+
+  dead_claim := public.claim_webhook_replay(
+    '00000000-0000-4000-8000-000000000105',
+    '10000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-4000-8000-000000000208'
+  );
+  IF dead_claim->>'code' <> 'DELIVERY_DEAD_LETTERED' THEN
+    RAISE EXCEPTION 'A dead-lettered delivery was incorrectly made replayable';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.team_audit_events
+    WHERE team_id = '10000000-0000-0000-0000-000000000001'
+      AND actor_user_id = '00000000-0000-0000-0000-000000000001'
+      AND event_type = 'webhook.delivery.replay_requested'
+      AND details->>'delivery_id' = '00000000-0000-4000-8000-000000000101'
+  ) THEN
+    RAISE EXCEPTION 'Webhook replay request was not recorded in the team audit log';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.webhook_replay_requests', 'SELECT')
+     OR has_table_privilege('anon', 'public.webhook_replay_requests', 'SELECT')
+     OR has_function_privilege('authenticated', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.claim_webhook_replay(text,uuid,uuid,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Webhook replay storage or claim RPC permissions are incorrect';
+  END IF;
+END
+$webhook_replay_rpc$;
 
 ROLLBACK;
