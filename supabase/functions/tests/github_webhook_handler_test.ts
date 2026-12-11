@@ -151,6 +151,7 @@ interface RepositoryMockConfig {
   teamId: string;
   active: boolean;
   duplicateStatus?: string;
+  suspendedAt?: string | null;
 }
 
 class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
@@ -159,7 +160,10 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
   constructor(
     private readonly table: string,
     private readonly config: RepositoryMockConfig,
-    private readonly writes: { pendingJobs: unknown[] },
+    private readonly writes: {
+      pendingJobs: unknown[];
+      deactivatedRepositoryMappings: number;
+    },
   ) {}
 
   select(_columns: string): this {
@@ -185,6 +189,15 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
       values.active === false
     ) {
       this.config.active = false;
+      this.writes.deactivatedRepositoryMappings += 1;
+    }
+    if (
+      this.table === "github_installations" &&
+      typeof values === "object" &&
+      values !== null &&
+      "suspended_at" in values
+    ) {
+      this.config.suspendedAt = values.suspended_at as string | null;
     }
     return this;
   }
@@ -246,6 +259,7 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
         data: {
           installation_id: this.config.installationId,
           team_id: this.config.teamId,
+          suspended_at: this.config.suspendedAt ?? null,
         },
         error: null,
       });
@@ -293,9 +307,15 @@ class MockSupabaseQuery implements PromiseLike<{ data: unknown; error: null }> {
 
 function mockAdmin(config: RepositoryMockConfig): {
   client: ReturnType<WebhookHandlerDependencies["createAdminClient"]>;
-  writes: { pendingJobs: unknown[] };
+  writes: {
+    pendingJobs: unknown[];
+    deactivatedRepositoryMappings: number;
+  };
 } {
-  const writes = { pendingJobs: [] as unknown[] };
+  const writes = {
+    pendingJobs: [] as unknown[],
+    deactivatedRepositoryMappings: 0,
+  };
   const client = {
     from(table: string) {
       return new MockSupabaseQuery(table, config, writes);
@@ -410,6 +430,44 @@ Deno.test("processed duplicate webhook delivery is acknowledged without reproces
   );
   assertEquals(response.status, 200);
   assertEquals(await responseBody(response), { ok: true, duplicate: true });
+  assertEquals(mock.writes.pendingJobs.length, 0);
+});
+
+Deno.test("suspended installation deactivates repositories and blocks later workflow events", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    suspendedAt: null,
+  });
+
+  const suspendRequest = await request(
+    JSON.stringify({
+      action: "suspend",
+      installation: { id: 456 },
+    }),
+    "installation",
+    "delivery-installation-suspended",
+  );
+  const suspendResponse = await handleGithubWebhook(
+    suspendRequest,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(suspendResponse.status, 200);
+  assertEquals(mock.writes.deactivatedRepositoryMappings, 1);
+
+  const workflowRequest = await request(
+    workflowJobPayload(456, 123),
+    "workflow_job",
+    "delivery-job-after-installation-suspend",
+  );
+  const workflowResponse = await handleGithubWebhook(
+    workflowRequest,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(workflowResponse.status, 503);
   assertEquals(mock.writes.pendingJobs.length, 0);
 });
 
