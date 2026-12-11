@@ -4,6 +4,7 @@ const ALLOWED_AUTH_DESTINATIONS = new Set([
   "/pipelines",
   "/activity",
   "/teams",
+  "/team-chat",
   "/settings/account",
   "/reset-password",
   "/accept-invitation",
@@ -12,6 +13,11 @@ const ALLOWED_AUTH_DESTINATIONS = new Set([
   "/settings/alerts",
   "/workflow-runs",
 ]);
+
+function isAllowedAuthDestination(pathname: string): boolean {
+  if (ALLOWED_AUTH_DESTINATIONS.has(pathname)) return true;
+  return /^\\/incident-chat\\/[^/]+\\/[^/]+$/.test(pathname);
+}
 
 /**
  * Accept only known same-origin application routes for post-auth navigation.
@@ -28,10 +34,10 @@ export function getSafeInternalPath(
 
   try {
     const parsed = new URL(candidate, origin);
-    if (parsed.origin !== origin || !ALLOWED_AUTH_DESTINATIONS.has(parsed.pathname)) {
+    if (parsed.origin !== origin || !isAllowedAuthDestination(parsed.pathname)) {
       return fallback;
     }
-    return parsed.pathname + parsed.search;
+    return parsed.pathname + parsed.search + parsed.hash;
   } catch {
     return fallback;
   }
