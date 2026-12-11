@@ -2,17 +2,37 @@ BEGIN;
 
 -- Move the privileged implementations out of PostgREST's exposed schema.
 -- Public RPC names and signatures remain stable for existing clients.
-ALTER FUNCTION public.accept_team_invitation(text) SET SCHEMA private;
-ALTER FUNCTION private.accept_team_invitation(text) RENAME TO accept_team_invitation_definer;
+DO $move_private_rpc$
+BEGIN
+  IF to_regprocedure('private.accept_team_invitation_definer(text)') IS NULL THEN
+    EXECUTE 'ALTER FUNCTION public.accept_team_invitation(text) SET SCHEMA private';
+    EXECUTE 'ALTER FUNCTION private.accept_team_invitation(text) RENAME TO accept_team_invitation_definer';
+  ELSE
+    EXECUTE 'DROP FUNCTION IF EXISTS public.accept_team_invitation(text)';
+  END IF;
 
-ALTER FUNCTION public.create_team_invitation(uuid, text, text, text) SET SCHEMA private;
-ALTER FUNCTION private.create_team_invitation(uuid, text, text, text) RENAME TO create_team_invitation_definer;
+  IF to_regprocedure('private.create_team_invitation_definer(uuid,text,text,text)') IS NULL THEN
+    EXECUTE 'ALTER FUNCTION public.create_team_invitation(uuid,text,text,text) SET SCHEMA private';
+    EXECUTE 'ALTER FUNCTION private.create_team_invitation(uuid,text,text,text) RENAME TO create_team_invitation_definer';
+  ELSE
+    EXECUTE 'DROP FUNCTION IF EXISTS public.create_team_invitation(uuid,text,text,text)';
+  END IF;
 
-ALTER FUNCTION public.manage_team_member(uuid, uuid, text, text) SET SCHEMA private;
-ALTER FUNCTION private.manage_team_member(uuid, uuid, text, text) RENAME TO manage_team_member_definer;
+  IF to_regprocedure('private.manage_team_member_definer(uuid,uuid,text,text)') IS NULL THEN
+    EXECUTE 'ALTER FUNCTION public.manage_team_member(uuid,uuid,text,text) SET SCHEMA private';
+    EXECUTE 'ALTER FUNCTION private.manage_team_member(uuid,uuid,text,text) RENAME TO manage_team_member_definer';
+  ELSE
+    EXECUTE 'DROP FUNCTION IF EXISTS public.manage_team_member(uuid,uuid,text,text)';
+  END IF;
 
-ALTER FUNCTION public.revoke_team_invitation(uuid, uuid) SET SCHEMA private;
-ALTER FUNCTION private.revoke_team_invitation(uuid, uuid) RENAME TO revoke_team_invitation_definer;
+  IF to_regprocedure('private.revoke_team_invitation_definer(uuid,uuid)') IS NULL THEN
+    EXECUTE 'ALTER FUNCTION public.revoke_team_invitation(uuid,uuid) SET SCHEMA private';
+    EXECUTE 'ALTER FUNCTION private.revoke_team_invitation(uuid,uuid) RENAME TO revoke_team_invitation_definer';
+  ELSE
+    EXECUTE 'DROP FUNCTION IF EXISTS public.revoke_team_invitation(uuid,uuid)';
+  END IF;
+END
+$move_private_rpc$;
 
 -- Only the authenticated role can invoke the private SECURITY DEFINER
 -- implementations. The private schema is not exposed through PostgREST.
