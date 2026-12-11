@@ -12,8 +12,10 @@ import {
   githubInstallationRequest,
 } from "../_shared/github.ts";
 import {
+  chunkRepositoryRows,
   getExpectedRepositoryCount,
   getForeignRepositoryIds,
+  getRepositoryMappingPageDecision,
   getRepositoryPageDecision,
   getStaleRepositoryIds,
 } from "../_shared/repository-sync.ts";
@@ -157,12 +159,14 @@ Deno.serve(async (request: Request) => {
     }));
     const repositoryIds = rows.map((row) => row.github_repo_id);
 
-    if (repositoryIds.length > 0) {
+    const repositoryBatches = chunkRepositoryRows(rows, 1000);
+    for (const batch of repositoryBatches) {
+      const batchIds = batch.map((row) => row.github_repo_id);
       const { data: existingOwnership, error: ownershipError } = await context
         .admin
         .from("team_repositories")
         .select("github_repo_id,team_id")
-        .in("github_repo_id", repositoryIds);
+        .in("github_repo_id", batchIds);
       if (ownershipError) {
         throw new HttpError(
           500,
@@ -177,12 +181,10 @@ Deno.serve(async (request: Request) => {
           "One or more repositories are already connected to another workspace.",
         );
       }
-    }
 
-    if (rows.length > 0) {
       const { error: insertError } = await context.admin
         .from("team_repositories")
-        .upsert(rows, {
+        .upsert(batch, {
           onConflict: "github_repo_id",
           ignoreDuplicates: true,
         });
@@ -198,7 +200,7 @@ Deno.serve(async (request: Request) => {
         await context.admin
           .from("team_repositories")
           .select("github_repo_id,team_id")
-          .in("github_repo_id", repositoryIds);
+          .in("github_repo_id", batchIds);
       if (persistedOwnershipError) {
         throw new HttpError(
           500,
@@ -209,7 +211,7 @@ Deno.serve(async (request: Request) => {
       const persistedIds = new Set(
         (persistedOwnership ?? []).map((row) => row.github_repo_id),
       );
-      const missingIds = repositoryIds.filter((id) => !persistedIds.has(id));
+      const missingIds = batchIds.filter((id) => !persistedIds.has(id));
       const foreignIds = getForeignRepositoryIds(
         persistedOwnership ?? [],
         teamId,
@@ -222,7 +224,7 @@ Deno.serve(async (request: Request) => {
         );
       }
 
-      for (const row of rows) {
+      for (const row of batch) {
         const { data: updatedRow, error: updateError } = await context.admin
           .from("team_repositories")
           .update({
@@ -248,31 +250,68 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    const { data: currentMappings, error: currentMappingsError } = await context
-      .admin
-      .from("team_repositories")
-      .select("github_repo_id,team_id,active")
-      .eq("team_id", teamId)
-      .eq("installation_id", installationId)
-      .eq("active", true);
-    if (currentMappingsError) {
+    const currentMappings: RepositorySyncRecord[] = [];
+    const pageSize = 1000;
+    const maxMappingPages = 50;
+    let mappingsComplete = false;
+    for (let page = 1; page <= maxMappingPages; page += 1) {
+      const offset = (page - 1) * pageSize;
+      const { data: mappingPage, error: currentMappingsError } = await context
+        .admin
+        .from("team_repositories")
+        .select("github_repo_id,team_id,active")
+        .eq("team_id", teamId)
+        .eq("installation_id", installationId)
+        .eq("active", true)
+        .order("github_repo_id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      if (currentMappingsError) {
+        throw new HttpError(
+          500,
+          "REPOSITORY_RECONCILIATION_LOOKUP_FAILED",
+          "Previously synced repositories could not be reconciled.",
+        );
+      }
+
+      currentMappings.push(...(mappingPage ?? []));
+      const pageDecision = getRepositoryMappingPageDecision(
+        page,
+        mappingPage?.length ?? 0,
+        pageSize,
+        maxMappingPages,
+      );
+      if (pageDecision === "page_limit") {
+        throw new HttpError(
+          503,
+          "REPOSITORY_RECONCILIATION_LIMIT",
+          "The existing repository inventory exceeded the safe reconciliation limit.",
+        );
+      }
+      if (pageDecision === "complete") {
+        mappingsComplete = true;
+        break;
+      }
+    }
+
+    if (!mappingsComplete) {
       throw new HttpError(
-        500,
-        "REPOSITORY_RECONCILIATION_LOOKUP_FAILED",
-        "Previously synced repositories could not be reconciled.",
+        503,
+        "REPOSITORY_RECONCILIATION_INCOMPLETE",
+        "The existing repository inventory could not be completed safely.",
       );
     }
+
     const staleRepositoryIds = getStaleRepositoryIds(
-      currentMappings ?? [],
+      currentMappings,
       repositoryIds,
     );
-    if (staleRepositoryIds.length > 0) {
+    for (const staleBatch of chunkRepositoryRows(staleRepositoryIds, 1000)) {
       const { error: deactivateError } = await context.admin
         .from("team_repositories")
         .update({ active: false, last_synced_at: syncedAt })
         .eq("team_id", teamId)
         .eq("installation_id", installationId)
-        .in("github_repo_id", staleRepositoryIds);
+        .in("github_repo_id", staleBatch);
       if (deactivateError) {
         throw new HttpError(
           500,
