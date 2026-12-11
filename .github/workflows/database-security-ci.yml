@@ -169,6 +169,11 @@ jobs:
           echo "Applying forward-only Team Chat metadata migration: $migration_file"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
 
+      - name: Apply remaining FK and workspace policy performance hardening
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211153000_fk_and_teams_policy_performance_hardening.sql
+
       - name: Verify PostgREST exposes only public schemas
         run: |
           grep -Eq '^schemas = \["public", "graphql_public"\]$' supabase/config.toml
