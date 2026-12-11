@@ -22,7 +22,8 @@ test.beforeEach(async ({ page }) => {
 test("an unauthenticated visitor is redirected from protected routes to sign in", async ({ page }) => {
   await page.goto("/dashboard");
 
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
@@ -171,7 +172,8 @@ test("signup uses the same-origin PKCE callback for email confirmation", async (
 test("new workspace monitoring routes remain protected when signed out", async ({ page }) => {
   for (const route of ["/teams", "/integrations", "/workflow-runs", "/settings/alerts"]) {
     await page.goto(route);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(route);
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   }
 });
