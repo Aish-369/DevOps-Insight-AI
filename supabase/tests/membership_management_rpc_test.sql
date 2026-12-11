@@ -8,7 +8,7 @@ BEGIN
      OR has_function_privilege('anon', 'private.manage_team_member_impl(uuid,uuid,text,text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.manage_team_member(uuid,uuid,text,text)', 'EXECUTE')
      OR has_function_privilege('service_role', 'private.manage_team_member_impl(uuid,uuid,text,text)', 'EXECUTE')
-     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = 'public.manage_team_member(uuid,uuid,text,text)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.manage_team_member(uuid,uuid,text,text)'::regprocedure)
      OR (SELECT proowner::regrole::text FROM pg_proc WHERE oid = 'public.manage_team_member(uuid,uuid,text,text)'::regprocedure) <> 'postgres'
      OR NOT (SELECT proconfig @> ARRAY['search_path=""'] FROM pg_proc WHERE oid = 'public.manage_team_member(uuid,uuid,text,text)'::regprocedure) THEN
     RAISE EXCEPTION 'Member management RPC least-privilege wrapper or owner is unsafe';
