@@ -63,7 +63,7 @@ jobs:
       - name: Build production bundle
         run: npm run build
       - name: Install Chromium for browser tests
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run browser regression tests
         run: npm run test:e2e
 
