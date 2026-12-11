@@ -118,3 +118,16 @@ export function getRepositoryMappingPageDecision(
   if (page >= maxPages) return "page_limit";
   return "continue";
 }
+
+/**
+ * Reject inventories that changed while GitHub pagination was in progress or
+ * repeated IDs across pages. Reconciliation must never use an inconsistent set.
+ */
+export function isRepositoryInventoryComplete(
+  collectedCount: number,
+  uniqueCount: number,
+  expectedCount: number,
+): boolean {
+  return collectedCount === expectedCount &&
+    uniqueCount === expectedCount;
+}
