@@ -88,10 +88,10 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname='public' AND tablename='teams'
-      AND policyname='teams_select_owner' AND cmd='SELECT'
+      AND policyname='teams_select_member_or_owner' AND cmd='SELECT'
       AND qual ILIKE '%owner_id%' AND qual ILIKE '%auth.uid%'
   ) THEN
-    RAISE EXCEPTION 'teams_select_owner policy was removed or weakened';
+    RAISE EXCEPTION 'teams_select_member_or_owner policy was removed or weakened';
   END IF;
 
   IF NOT EXISTS (
