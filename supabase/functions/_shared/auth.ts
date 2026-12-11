@@ -9,6 +9,7 @@ import { enforceUserRateLimit } from "./rate-limit.ts";
 export interface AuthContext {
   user: User;
   admin: SupabaseClient;
+  userClient: SupabaseClient;
 }
 
 function requiredEnv(name: string): string {
@@ -121,7 +122,7 @@ export async function requireAuth(request: Request): Promise<AuthContext> {
 
   const admin = createAdminClient();
   await enforceUserRateLimit(admin, request, data.user.id);
-  return { user: data.user, admin };
+  return { user: data.user, admin, userClient };
 }
 
 export async function requireTeamRole(
@@ -167,7 +168,6 @@ export async function writeAudit(
     details,
   });
   if (error) {
-    // Audit failures should be visible to platform logs, but must not leak to clients.
     console.error("Audit event write failed", { eventType, code: error.code });
   }
 }

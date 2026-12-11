@@ -30,10 +30,28 @@ BEGIN
   END LOOP;
 
   IF NOT has_table_privilege('authenticated', 'public.team_messages', 'SELECT')
-     OR NOT has_table_privilege('authenticated', 'public.team_messages', 'INSERT')
-     OR NOT has_table_privilege('authenticated', 'public.team_messages', 'UPDATE')
-     OR NOT has_table_privilege('authenticated', 'public.team_messages', 'DELETE') THEN
-    RAISE EXCEPTION 'authenticated team message CRUD grants are incomplete';
+     OR has_table_privilege('authenticated', 'public.team_messages', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.team_messages', 'UPDATE')
+     OR NOT has_table_privilege('authenticated', 'public.team_messages', 'DELETE')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'team_id', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'sender_id', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'body', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'reply_to_message_id', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'id', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'created_at', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'pinned_at', 'INSERT')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'pinned_by', 'INSERT')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'body', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'edited_at', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'deleted_at', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'pinned_at', 'UPDATE')
+     OR NOT has_column_privilege('authenticated', 'public.team_messages', 'pinned_by', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'team_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'sender_id', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'created_at', 'UPDATE')
+     OR has_column_privilege('authenticated', 'public.team_messages', 'reply_to_message_id', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated Team Chat column grants do not match the least-privilege CRUD contract';
   END IF;
 
   IF NOT has_table_privilege('authenticated', 'public.team_message_reactions', 'SELECT')

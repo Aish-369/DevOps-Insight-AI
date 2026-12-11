@@ -1,0 +1,79 @@
+name: Generate security follow-up migrations
+
+on:
+  push:
+    branches:
+      - review/database-hardening-and-index-coverage
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: pr45-migration-generation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-migration:
+    # workflow_dispatch can select any branch; keep every write confined to PR #45.
+    if: github.repository == 'Aish-369/DevOps-Insight-AI' && github.ref == 'refs/heads/review/database-hardening-and-index-coverage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the existing feature branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.122.1
+
+      - name: Generate timestamped migrations using Supabase CLI and commit proposals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/database-hardening-and-index-coverage"
+          supabase --version
+          generated=()
+
+          for migration_name in \
+            private_rpc_privilege_audit_hardening \
+            team_chat_message_metadata_hardening \
+            private_function_default_privileges \
+            public_function_default_privileges_hardening
+          do
+            proposal="supabase/proposals/${migration_name}.sql"
+            test -f "$proposal"
+            migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+
+            if [ -z "$migration_file" ]; then
+              supabase migration new "$migration_name"
+              migration_file="$(find supabase/migrations -maxdepth 1 -type f -name "*_${migration_name}.sql" -print -quit)"
+              test -n "$migration_file"
+              cp "$proposal" "$migration_file"
+              git add "$migration_file"
+              generated+=("$migration_file")
+            else
+              echo "CLI-generated migration already exists: $migration_file"
+            fi
+          done
+
+          if [ "${#generated[@]}" -gt 0 ]; then
+            git diff --cached --check
+            printf 'Generated migration: %s\n' "${generated[@]}"
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "db: generate forward security hardening migrations"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+            gh workflow run database-security-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run edge-functions-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run frontend-ci.yml --ref "$GITHUB_REF_NAME"
+            gh workflow run supabase-local-stack-security-ci.yml --ref "$GITHUB_REF_NAME"
+          else
+            echo "No new migration files required."
+          fi
