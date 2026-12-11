@@ -117,7 +117,7 @@ jobs:
       - name: Apply controlled webhook replay migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206093000_controlled_webhook_replay.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211152430_controlled_webhook_replay.sql
 
       - name: Apply CLI-generated invitation and FK hardening migration
         env:
@@ -205,7 +205,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/incident_chat_security_test.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_security_test.sql
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206130000_secure_team_realtime_channels.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211152538_secure_team_realtime_channels.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/realtime_channel_security_test.sql
 
       - name: Verify the private RPC forward migration is safely re-applicable
