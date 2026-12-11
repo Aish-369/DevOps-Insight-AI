@@ -29,7 +29,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'teams'
-      AND policyname = 'teams_select_owner'
+      AND policyname = 'teams_select_member_or_owner'
       AND cmd = 'SELECT'
   ) THEN
     RAISE EXCEPTION 'Workspace owners cannot select their newly created workspace';
