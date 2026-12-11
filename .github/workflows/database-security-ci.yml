@@ -229,7 +229,11 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$public_default_migration"
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_privilege_audit_hardening.sql' -print -quit)"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration_file"
+          wrapper_migration="$(find supabase/migrations -maxdepth 1 -type f -name '*_private_rpc_definer_exposure_hardening.sql' -print -quit)"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$wrapper_migration"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/private_rpc_privilege_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/invitation_lifecycle_rpc_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/membership_management_rpc_test.sql
           chat_migration="$(find supabase/migrations -maxdepth 1 -type f -name '*_team_chat_message_metadata_hardening.sql' -print -quit)"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$chat_migration"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/team_chat_message_metadata_security_test.sql
