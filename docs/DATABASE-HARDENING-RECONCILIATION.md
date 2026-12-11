@@ -172,7 +172,7 @@ The live catalog contains 25 public application tables. All 25 had RLS enabled a
 | `team_messages` | Member SELECT; own-sender INSERT/UPDATE/DELETE; new column-level grant/trigger hardening described above |
 | `team_projects` | Member SELECT/INSERT as own creator; admin UPDATE/DELETE |
 | `team_repositories` | Team member SELECT |
-| `teams` | Owner INSERT/DELETE; member SELECT; admin UPDATE; `teams_select_owner` retained |
+| `teams` | Owner INSERT/DELETE; member SELECT; admin UPDATE; `teams_select_member_or_owner` retained |
 | `webhook_events` | Explicit anon/authenticated deny-all |
 | `workflow_jobs` | Team member SELECT |
 | `workflow_run_attempts` | Explicit anon/authenticated deny-all |
