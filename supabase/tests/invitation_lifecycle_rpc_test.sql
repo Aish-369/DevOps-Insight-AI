@@ -17,9 +17,9 @@ BEGIN
      OR has_function_privilege('anon', 'private.create_team_invitation_impl(uuid,text,text,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.accept_team_invitation_impl(text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.revoke_team_invitation_impl(uuid,uuid)', 'EXECUTE')
-     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.create_team_invitation(uuid,text,text,text)'::regprocedure)
-     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
-     OR (SELECT NOT prosecdef FROM pg_proc WHERE oid = 'public.revoke_team_invitation(uuid,uuid)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.create_team_invitation(uuid,text,text,text)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
+     OR (SELECT prosecdef FROM pg_proc WHERE oid = 'public.revoke_team_invitation(uuid,uuid)'::regprocedure)
      OR (SELECT proowner::regrole::text <> 'postgres' FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
      OR (SELECT NOT (proconfig @> ARRAY['search_path=""']) FROM pg_proc WHERE oid = 'public.accept_team_invitation(text)'::regprocedure)
   THEN
