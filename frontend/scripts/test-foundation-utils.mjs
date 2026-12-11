@@ -70,4 +70,4 @@ assert.equal(isPatchedViteVersion("8.3.6"), false);
 assert.equal(isPatchedViteVersion("8.3.7-beta.1"), false);
 assert.equal(isPatchedViteVersion("8.3.8-rc.0"), false);
 assert.equal(isPatchedViteVersion("not-a-version"), false);
-console.log("Foundation utility tests passed (33 assertions).");
+console.log("Foundation utility tests passed (41 assertions).");
