@@ -92,7 +92,9 @@ export function chunkRepositoryRows<T>(
   batchSize = 1000,
 ): T[][] {
   if (!Number.isSafeInteger(batchSize) || batchSize <= 0) {
-    throw new RangeError("Repository batch size must be a positive safe integer.");
+    throw new RangeError(
+      "Repository batch size must be a positive safe integer.",
+    );
   }
   const batches: T[][] = [];
   for (let offset = 0; offset < rows.length; offset += batchSize) {
@@ -101,7 +103,10 @@ export function chunkRepositoryRows<T>(
   return batches;
 }
 
-export type RepositoryMappingPageDecision = "complete" | "continue" | "page_limit";
+export type RepositoryMappingPageDecision =
+  | "complete"
+  | "continue"
+  | "page_limit";
 
 export function getRepositoryMappingPageDecision(
   page: number,
