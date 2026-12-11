@@ -26,3 +26,14 @@ export function getDueWorkspacePageDecision(
   if (page >= maxPages) return "page_limit";
   return "continue";
 }
+
+/**
+ * The scheduler must not report a fully healthy run when any workspace failed
+ * or any alert delivery was unsuccessful.
+ */
+export function isScheduledDispatchHealthy(
+  workspaceErrorCount: number,
+  failedDeliveryCount: number,
+): boolean {
+  return workspaceErrorCount === 0 && failedDeliveryCount === 0;
+}
