@@ -82,3 +82,34 @@ export function getRepositoryPageDecision(
   if (page >= maxPages) return "page_limit";
   return "continue";
 }
+
+/**
+ * Keep PostgREST reads/writes below the configured max_rows ceiling and avoid
+ * oversized IN filters. Empty inputs produce no batches.
+ */
+export function chunkRepositoryRows<T>(
+  rows: T[],
+  batchSize = 1000,
+): T[][] {
+  if (!Number.isSafeInteger(batchSize) || batchSize <= 0) {
+    throw new RangeError("Repository batch size must be a positive safe integer.");
+  }
+  const batches: T[][] = [];
+  for (let offset = 0; offset < rows.length; offset += batchSize) {
+    batches.push(rows.slice(offset, offset + batchSize));
+  }
+  return batches;
+}
+
+export type RepositoryMappingPageDecision = "complete" | "continue" | "page_limit";
+
+export function getRepositoryMappingPageDecision(
+  page: number,
+  rowCount: number,
+  pageSize = 1000,
+  maxPages = 50,
+): RepositoryMappingPageDecision {
+  if (rowCount < pageSize) return "complete";
+  if (page >= maxPages) return "page_limit";
+  return "continue";
+}
