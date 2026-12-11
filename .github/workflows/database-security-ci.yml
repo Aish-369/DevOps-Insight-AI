@@ -107,12 +107,12 @@ jobs:
       - name: Apply workspace team chat migration
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261204153000_create_workspace_team_chat.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205090540_create_workspace_team_chat.sql
 
       - name: Apply team chat collaboration features
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205120000_team_chat_collaboration_features.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261205101946_team_chat_collaboration_features.sql
 
       - name: Apply controlled webhook replay migration
         env:
