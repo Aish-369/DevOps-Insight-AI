@@ -159,7 +159,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public' AND tablename = 'teams'
-      AND policyname = 'teams_select_owner' AND cmd = 'SELECT'
+      AND policyname = 'teams_select_member_or_owner' AND cmd = 'SELECT'
   ) THEN
     RAISE EXCEPTION 'Required owner SELECT policy for INSERT RETURNING is missing';
   END IF;
