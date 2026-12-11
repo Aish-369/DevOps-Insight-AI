@@ -17,6 +17,7 @@ import {
   getForeignRepositoryIds,
   getRepositoryMappingPageDecision,
   getRepositoryPageDecision,
+  isRepositoryInventoryComplete,
   getStaleRepositoryIds,
   type RepositorySyncRecord,
 } from "../_shared/repository-sync.ts";
@@ -133,7 +134,7 @@ Deno.serve(async (request: Request) => {
       }
     }
 
-    if (!inventoryComplete || repositories.length < expectedTotal) {
+    if (!inventoryComplete) {
       throw new HttpError(
         502,
         "GITHUB_REPOSITORY_INVENTORY_INCOMPLETE",
@@ -147,6 +148,19 @@ Deno.serve(async (request: Request) => {
         repositories.map((repository) => [repository.id, repository]),
       ).values(),
     ];
+    if (
+      !isRepositoryInventoryComplete(
+        repositories.length,
+        uniqueRepositories.length,
+        expectedTotal,
+      )
+    ) {
+      throw new HttpError(
+        502,
+        "GITHUB_REPOSITORY_INVENTORY_CHANGED",
+        "The GitHub repository inventory changed during synchronization. Retry without reconciling existing mappings.",
+      );
+    }
     const rows = uniqueRepositories.map((repository) => ({
       github_repo_id: repository.id,
       team_id: teamId,
