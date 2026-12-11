@@ -1,5 +1,5 @@
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 // Import icons supported by lucide-react.
 import { Eye, EyeOff, ArrowRight } from "lucide-react";
@@ -15,10 +15,38 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState("");
+  const [checkingSession, setCheckingSession] = useState(true);
 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const nextPath = getSafeInternalPath(searchParams.get("next"), window.location.origin);
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data, error: sessionError }) => {
+      if (!active) return;
+      if (!sessionError && data.user) {
+        navigate(nextPath, { replace: true });
+        return;
+      }
+      setCheckingSession(false);
+    }).catch(() => {
+      if (active) setCheckingSession(false);
+    });
+    return () => { active = false; };
+  }, [navigate, nextPath]);
+
+  if (checkingSession) {
+    return (
+      <main className="login-screen">
+        <section className="login-card">
+          <div className="login-form-panel">
+            <p role="status" aria-live="polite">Checking your session…</p>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   // Sign in with the user's Supabase account.
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
