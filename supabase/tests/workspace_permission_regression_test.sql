@@ -163,6 +163,20 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Required owner SELECT policy for INSERT RETURNING is missing';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'teams'
+      AND policyname IN ('teams_select_member', 'teams_select_owner')
+  ) THEN
+    RAISE EXCEPTION 'Legacy duplicate workspace SELECT policies remain';
+  END IF;
+  IF (
+    SELECT count(*) FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'teams'
+      AND cmd = 'SELECT' AND roles @> ARRAY['authenticated']::name[]
+  ) <> 1 THEN
+    RAISE EXCEPTION 'Expected exactly one authenticated workspace SELECT policy';
+  END IF;
 END
 $owner_membership_creation$;
 
