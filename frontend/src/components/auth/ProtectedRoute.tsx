@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { getErrorMessage } from "../../lib/errorMessage";
 import { isAuthSessionMissingError } from "../../lib/isAuthSessionMissingError";
 import { supabase } from "../../lib/supabase";
@@ -101,5 +101,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
-  return authenticated ? <>{children}</> : <Navigate to="/login" replace />;
+  const requestedPath = location.pathname + location.search + location.hash;
+  const loginUrl = "/login?next=" + encodeURIComponent(requestedPath);
+  return authenticated ? <>{children}</> : <Navigate to={loginUrl} replace />;
 }
