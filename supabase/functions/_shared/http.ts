@@ -60,15 +60,31 @@ export function preflight(request: Request): Response | null {
   return new Response(null, { status: 204, headers: corsHeaders(request) });
 }
 
+const requestIds = new WeakMap<Request, string>();
+
+function requestIdFor(request: Request): string {
+  const existing = requestIds.get(request);
+  if (existing) return existing;
+  const requestId = crypto.randomUUID();
+  requestIds.set(request, requestId);
+  return requestId;
+}
+
 export function jsonResponse(
   request: Request,
   body: Record<string, unknown>,
   status = 200,
 ): Response {
+  const requestId = requestIdFor(request);
   const headers = corsHeaders(request);
   headers.set("content-type", "application/json; charset=utf-8");
   headers.set("cache-control", "no-store");
-  return new Response(JSON.stringify(body), { status, headers });
+  headers.set("x-request-id", requestId);
+  headers.set("access-control-expose-headers", "x-request-id");
+  return new Response(JSON.stringify(body), {
+    status,
+    headers,
+  });
 }
 
 export function assertAllowedOrigin(request: Request): void {
@@ -95,10 +111,24 @@ export class HttpError extends Error {
 }
 
 export function handleError(request: Request, error: unknown): Response {
+  const requestId = requestIdFor(request);
   if (error instanceof HttpError) {
+    const isServerError = error.status >= 500;
+    const errorCode = /^[A-Za-z0-9_]{1,64}$/.test(error.code)
+      ? error.code
+      : "HTTP_ERROR";
+    if (isServerError) {
+      console.error("edge_function_error", {
+        request_id: requestId,
+        status: error.status,
+        error_code: errorCode,
+      });
+    }
     const body: Record<string, unknown> = {
-      error: error.code,
-      message: error.message,
+      error: errorCode,
+      message: isServerError
+        ? "The request could not be completed. Please try again."
+        : error.message,
     };
     const response = jsonResponse(
       request,
@@ -109,11 +139,19 @@ export function handleError(request: Request, error: unknown): Response {
     );
     if (error.retryAfterSeconds !== undefined) {
       response.headers.set("retry-after", String(error.retryAfterSeconds));
-      response.headers.set("access-control-expose-headers", "retry-after");
+      response.headers.set(
+        "access-control-expose-headers",
+        "retry-after, x-request-id",
+      );
     }
     return response;
   }
-  // Do not send database/provider response bodies or stack traces to browsers.
+
+  console.error("edge_function_unhandled_error", {
+    request_id: requestId,
+    error_name: error instanceof Error ? error.name : "UnknownError",
+  });
+  // Never send database/provider response bodies, messages, or stack traces to browsers.
   return jsonResponse(
     request,
     {
