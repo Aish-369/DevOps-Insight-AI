@@ -54,7 +54,9 @@ function cleanPaths(paths: string[]): string[] {
   const unique = new Set<string>();
   for (const raw of paths) {
     const path = raw.trim().replaceAll("\\\\", "/");
-    if (!path || path.startsWith("/") || path.split("/").includes("..")) continue;
+    if (!path || path.startsWith("/") || path.split("/").includes("..")) {
+      continue;
+    }
     unique.add(path.slice(0, 240));
     if (unique.size >= MAX_FILES) break;
   }
@@ -89,7 +91,8 @@ export function compareWorkflowRuns(
       changed_files: files,
       error_evidence: errors,
       hypotheses: [],
-      limitation: "Insufficient evidence to determine the root cause. No relevant successful baseline run is available.",
+      limitation:
+        "Insufficient evidence to determine the root cause. No relevant successful baseline run is available.",
     };
   }
 
@@ -102,7 +105,8 @@ export function compareWorkflowRuns(
       changed_files: files,
       error_evidence: [],
       hypotheses: [],
-      limitation: "Insufficient evidence to determine the root cause. No verifiable error excerpt was supplied.",
+      limitation:
+        "Insufficient evidence to determine the root cause. No verifiable error excerpt was supplied.",
     };
   }
 
@@ -115,7 +119,8 @@ export function compareWorkflowRuns(
       changed_files: files,
       error_evidence: errors,
       hypotheses: [],
-      limitation: "Insufficient evidence to determine the root cause. Commit-to-file change evidence is missing.",
+      limitation:
+        "Insufficient evidence to determine the root cause. Commit-to-file change evidence is missing.",
     };
   }
 
@@ -125,14 +130,20 @@ export function compareWorkflowRuns(
       ? "The failing run uses a different commit from the last comparable successful run; the listed file changes are candidates for investigation, not confirmed causes."
       : "The failing run uses the same commit as the last comparable successful run; investigate environment drift, external dependencies, flaky tests, or differing workflow inputs.",
     supporting_evidence: [
-      "Current run " + current.github_run_id + " concluded " + String(current.conclusion ?? "unsuccessful") + ".",
-      "Previous successful run " + previousSuccessful.github_run_id + " is for the same repository and workflow.",
+      "Current run " + current.github_run_id + " concluded " +
+      String(current.conclusion ?? "unsuccessful") + ".",
+      "Previous successful run " + previousSuccessful.github_run_id +
+      " is for the same repository and workflow.",
       ...errors.map((line) => "Log evidence: " + line),
       ...(changedCommit ? files.map((path) => "Changed file: " + path) : []),
     ].slice(0, MAX_EVIDENCE_LINES),
     contradicting_evidence: changedCommit
-      ? ["A commit difference alone does not establish that any changed file caused the failure."]
-      : ["The same commit succeeded previously, which weakens a source-change hypothesis."],
+      ? [
+        "A commit difference alone does not establish that any changed file caused the failure.",
+      ]
+      : [
+        "The same commit succeeded previously, which weakens a source-change hypothesis.",
+      ],
     commit_sha: current.head_sha,
     changed_files: files,
     confidence: "low",
@@ -149,6 +160,7 @@ export function compareWorkflowRuns(
     changed_files: files,
     error_evidence: errors,
     hypotheses: [hypothesis],
-    limitation: "Commit and log correlation is investigative evidence only; causation has not been verified.",
+    limitation:
+      "Commit and log correlation is investigative evidence only; causation has not been verified.",
   };
 }
