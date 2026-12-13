@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { githubInstallationRequest } from "./github.ts";
 import {
   compareWorkflowRuns,
@@ -6,9 +7,7 @@ import {
 } from "./root-cause-evidence.ts";
 
 interface ComparisonInput {
-  admin: {
-    from(table: string): any;
-  };
+  admin: SupabaseClient;
   installationId: number;
   repository: string;
   teamId: string;
