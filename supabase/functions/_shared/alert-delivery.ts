@@ -5,17 +5,25 @@ export type DeliveryPersistenceResult<T> = {
 
 /**
  * A provider acknowledgement is not a completed delivery until its queue row
- * is persisted. A zero-row update is treated as an unknown outcome, not sent.
+ * is persisted. A zero-row update or persistence exception is an unknown outcome.
  */
 export async function persistAlertDelivery<T>(
   persist: () => PromiseLike<DeliveryPersistenceResult<T>>,
   markUnknown: () => PromiseLike<{ error: unknown | null }>,
   onMarkUnknownError: (error: unknown) => void = () => {},
 ): Promise<"sent" | "delivery_unknown"> {
-  const result = await persist();
-  if (!result.error && result.data) return "sent";
+  try {
+    const result = await persist();
+    if (!result.error && result.data) return "sent";
+  } catch {
+    // The provider may have accepted the message even if persistence threw.
+  }
 
-  const fallback = await markUnknown();
-  if (fallback.error) onMarkUnknownError(fallback.error);
+  try {
+    const fallback = await markUnknown();
+    if (fallback.error) onMarkUnknownError(fallback.error);
+  } catch (error) {
+    onMarkUnknownError(error);
+  }
   return "delivery_unknown";
 }
