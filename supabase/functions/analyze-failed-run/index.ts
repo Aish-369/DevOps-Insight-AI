@@ -15,6 +15,7 @@ import { unzipSync } from "fflate";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
 import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
+import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
 
 const MAX_LOG_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_LOG_TEXT_CHARS = 120_000;
@@ -218,7 +219,7 @@ Deno.serve(async (request: Request) => {
     await requireTeamRole(context, teamId, ["owner", "admin", "member"]);
     const { data: run, error: runError } = await context.admin
       .from("workflow_runs")
-      .select("github_run_id,team_id,github_repo_id,conclusion,status,head_sha")
+      .select("github_run_id,team_id,github_repo_id,workflow_name,conclusion,status,head_sha,head_branch,completed_at")
       .eq("team_id", teamId)
       .eq("github_run_id", runId)
       .maybeSingle();
@@ -294,10 +295,29 @@ Deno.serve(async (request: Request) => {
       .maybeSingle();
 
     if (previous) {
+      const rootCauseComparison = await buildRootCauseComparison({
+        admin: context.admin,
+        installationId,
+        repository: repository.full_name,
+        teamId,
+        currentRun: {
+          github_run_id: runId,
+          github_repo_id: Number(run.github_repo_id),
+          workflow_name: String(run.workflow_name),
+          head_sha: run.head_sha,
+          head_branch: run.head_branch,
+          conclusion: run.conclusion,
+          completed_at: run.completed_at,
+        },
+        errorEvidence: Array.isArray(previous.evidence)
+          ? previous.evidence.filter((item): item is string => typeof item === "string")
+          : [],
+      }, createInstallationToken);
       return jsonResponse(request, {
         ok: true,
         reused: true,
         analysis: previous,
+        root_cause_comparison: rootCauseComparison,
       });
     }
 
@@ -329,6 +349,22 @@ Deno.serve(async (request: Request) => {
       : null;
     const analysis = providerAnalysis?.analysis ?? ruleAnalysis;
     const model = providerAnalysis?.model ?? "rules-v1";
+    const rootCauseComparison = await buildRootCauseComparison({
+      admin: context.admin,
+      installationId,
+      repository: repository.full_name,
+      teamId,
+      currentRun: {
+        github_run_id: runId,
+        github_repo_id: Number(run.github_repo_id),
+        workflow_name: String(run.workflow_name),
+        head_sha: run.head_sha,
+        head_branch: run.head_branch,
+        conclusion: run.conclusion,
+        completed_at: run.completed_at,
+      },
+      errorEvidence: analysis.evidence,
+    }, createInstallationToken);
     const tokensIn: number | null = null;
     const tokensOut: number | null = null;
     const { data: saved, error: saveError } = await context.admin.from(
@@ -379,7 +415,12 @@ Deno.serve(async (request: Request) => {
 
     return jsonResponse(
       request,
-      { ok: true, reused: false, analysis: saved },
+      {
+        ok: true,
+        reused: false,
+        analysis: saved,
+        root_cause_comparison: rootCauseComparison,
+      },
       201,
     );
   } catch (error) {
