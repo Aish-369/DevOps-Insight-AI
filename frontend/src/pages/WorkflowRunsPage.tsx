@@ -197,6 +197,12 @@ export default function WorkflowRunsPage() {
       if (requestError) throw requestError;
       if (activeTeamId.current !== requestedTeamId) return;
       if (!data?.ok || !data.analysis) throw new Error("The analysis did not complete.");
+      if (data.root_cause_comparison) {
+        setRootCauseComparisons((current) => ({
+          ...current,
+          [runId]: data.root_cause_comparison as RootCauseComparison,
+        }));
+      }
       setNotice(data.reused
         ? "An existing analysis was reused."
         : jobId === undefined
