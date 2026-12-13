@@ -219,7 +219,9 @@ Deno.serve(async (request: Request) => {
     await requireTeamRole(context, teamId, ["owner", "admin", "member"]);
     const { data: run, error: runError } = await context.admin
       .from("workflow_runs")
-      .select("github_run_id,team_id,github_repo_id,workflow_name,conclusion,status,head_sha,head_branch,completed_at")
+      .select(
+        "github_run_id,team_id,github_repo_id,workflow_name,conclusion,status,head_sha,head_branch,completed_at",
+      )
       .eq("team_id", teamId)
       .eq("github_run_id", runId)
       .maybeSingle();
@@ -310,7 +312,9 @@ Deno.serve(async (request: Request) => {
           completed_at: run.completed_at,
         },
         errorEvidence: Array.isArray(previous.evidence)
-          ? previous.evidence.filter((item): item is string => typeof item === "string")
+          ? previous.evidence.filter((item): item is string =>
+            typeof item === "string"
+          )
           : [],
       }, createInstallationToken);
       return jsonResponse(request, {
