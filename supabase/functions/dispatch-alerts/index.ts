@@ -238,29 +238,31 @@ async function dispatchTeamAlerts(
       }
 
       const deliveryOutcome = await persistAlertDelivery(
-        () => admin.from("alerts_sent")
-          .update({
-            status: "sent",
-            attempted_at: attemptedAt,
-            sent_at: new Date().toISOString(),
-            provider_message_id: providerMessageId,
-            failure_code: null,
-          })
-          .eq("id", alert.id)
-          .eq("team_id", teamId)
-          .eq("status", "sending")
-          .eq("attempt_count", nextAttempt)
-          .select("id")
-          .maybeSingle(),
-        () => admin.from("alerts_sent")
-          .update({
-            status: "delivery_unknown",
-            failure_code: "DELIVERY_OUTCOME_UNKNOWN",
-          })
-          .eq("id", alert.id)
-          .eq("team_id", teamId)
-          .eq("status", "sending")
-          .eq("attempt_count", nextAttempt),
+        () =>
+          admin.from("alerts_sent")
+            .update({
+              status: "sent",
+              attempted_at: attemptedAt,
+              sent_at: new Date().toISOString(),
+              provider_message_id: providerMessageId,
+              failure_code: null,
+            })
+            .eq("id", alert.id)
+            .eq("team_id", teamId)
+            .eq("status", "sending")
+            .eq("attempt_count", nextAttempt)
+            .select("id")
+            .maybeSingle(),
+        () =>
+          admin.from("alerts_sent")
+            .update({
+              status: "delivery_unknown",
+              failure_code: "DELIVERY_OUTCOME_UNKNOWN",
+            })
+            .eq("id", alert.id)
+            .eq("team_id", teamId)
+            .eq("status", "sending")
+            .eq("attempt_count", nextAttempt),
         (unknownError) => {
           console.error("Could not persist unknown alert delivery outcome", {
             alertId: alert.id,
