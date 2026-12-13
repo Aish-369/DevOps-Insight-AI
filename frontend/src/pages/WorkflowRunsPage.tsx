@@ -46,6 +46,25 @@ type Analysis = {
   created_at: string;
 };
 
+type RootCauseComparison = {
+  current_run_id: number;
+  previous_successful_run_id: number | null;
+  comparable_baseline: boolean;
+  changed_commit: boolean | null;
+  changed_files: string[];
+  error_evidence: string[];
+  hypotheses: Array<{
+    hypothesis: string;
+    supporting_evidence: string[];
+    contradicting_evidence: string[];
+    commit_sha: string | null;
+    changed_files: string[];
+    confidence: "low" | "medium";
+    recommended_next_investigation: string;
+  }>;
+  limitation: string | null;
+};
+
 function statusClass(run: Run): string {
   if (run.status !== "completed") return "platform-status-running";
   if (run.conclusion === "success") return "platform-status-success";
@@ -60,7 +79,7 @@ export default function WorkflowRunsPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);\n  const [rootCauseComparisons, setRootCauseComparisons] = useState<Record<number, RootCauseComparison>>({});
   const [loading, setLoading] = useState(true);
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -204,7 +223,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
@@ -292,6 +311,39 @@ export default function WorkflowRunsPage() {
                     );
                   })}
                 </div>
+              )}
+              {rootCauseComparisons[run.github_run_id] && (
+                <section className="platform-analysis" aria-label="Root cause comparison">
+                  <h3>Root cause evidence comparison</h3>
+                  <p>
+                    {rootCauseComparisons[run.github_run_id].previous_successful_run_id
+                      ? "Compared with successful run #" + rootCauseComparisons[run.github_run_id].previous_successful_run_id
+                      : "No comparable successful baseline was available."}
+                  </p>
+                  {rootCauseComparisons[run.github_run_id].limitation && (
+                    <p>{rootCauseComparisons[run.github_run_id].limitation}</p>
+                  )}
+                  {rootCauseComparisons[run.github_run_id].hypotheses.map((hypothesis, index) => (
+                    <div key={index}>
+                      <span className="platform-status platform-status-neutral">
+                        {hypothesis.confidence} confidence · hypothesis, not verified cause
+                      </span>
+                      <p>{hypothesis.hypothesis}</p>
+                      <h4>Supporting evidence</h4>
+                      <ul>{hypothesis.supporting_evidence.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul>
+                      <h4>What this does not prove</h4>
+                      <ul>{hypothesis.contradicting_evidence.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul>
+                      <h4>Recommended investigation</h4>
+                      <p>{hypothesis.recommended_next_investigation}</p>
+                    </div>
+                  ))}
+                  {rootCauseComparisons[run.github_run_id].changed_files.length > 0 && (
+                    <>
+                      <h4>Changed files to inspect</h4>
+                      <ul>{rootCauseComparisons[run.github_run_id].changed_files.map((path) => <li key={path}><code>{path}</code></li>)}</ul>
+                    </>
+                  )}
+                </section>
               )}
               {runAnalysis && (
                 <div className="platform-analysis">
