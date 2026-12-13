@@ -2,7 +2,9 @@ import { assertEquals } from "@std/assert";
 import { writeAuditBestEffort } from "../_shared/audit.ts";
 
 Deno.test("audit table outage does not reject a completed primary operation", async () => {
-  const logs: Array<{ message: string; details: { eventType: string; code?: string } }> = [];
+  const logs: Array<
+    { message: string; details: { eventType: string; code?: string } }
+  > = [];
   let insertAttempts = 0;
 
   await writeAuditBestEffort(
