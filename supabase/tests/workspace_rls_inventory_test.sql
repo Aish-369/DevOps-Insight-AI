@@ -70,6 +70,25 @@ BEGIN
     RAISE EXCEPTION 'Authenticated direct table grants bypass the invitation/member/audit RPC boundary';
   END IF;
 
+  -- Alert rules are writable only on the intended configuration columns.
+  -- Table-level INSERT/UPDATE would silently broaden this contract.
+  IF has_table_privilege('authenticated','public.alert_rules','INSERT')
+     OR has_table_privilege('authenticated','public.alert_rules','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','team_id','INSERT')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','branches','INSERT')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','notify_recovered','INSERT')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','skip_flaky','INSERT')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','daily_ai_cap','INSERT')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','updated_at','INSERT')
+     OR has_column_privilege('authenticated','public.alert_rules','team_id','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','branches','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','notify_recovered','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','skip_flaky','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','daily_ai_cap','UPDATE')
+     OR NOT has_column_privilege('authenticated','public.alert_rules','updated_at','UPDATE') THEN
+    RAISE EXCEPTION 'alert_rules write grants must remain column-scoped';
+  END IF;
+
   FOREACH v_table IN ARRAY ARRAY[
     'github_installation_states',
     'pending_workflow_jobs',
