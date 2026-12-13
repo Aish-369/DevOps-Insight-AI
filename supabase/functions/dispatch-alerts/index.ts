@@ -236,7 +236,8 @@ async function dispatchTeamAlerts(
         providerMessageId = await sendTelegramMessage(channel.target, summary);
       }
 
-      const { error: updateError } = await admin.from("alerts_sent")
+      const { data: persistedDelivery, error: updateError } = await admin
+        .from("alerts_sent")
         .update({
           status: "sent",
           attempted_at: attemptedAt,
@@ -247,16 +248,30 @@ async function dispatchTeamAlerts(
         .eq("id", alert.id)
         .eq("team_id", teamId)
         .eq("status", "sending")
-        .eq("attempt_count", nextAttempt);
+        .eq("attempt_count", nextAttempt)
+        .select("id")
+        .maybeSingle();
 
-      if (updateError) {
-        await admin.from("alerts_sent").update({
-          status: "delivery_unknown",
-          failure_code: "DELIVERY_OUTCOME_UNKNOWN",
-        }).eq("id", alert.id)
+      // A successful PostgREST response can still update zero rows when a
+      // concurrent worker changes the claim. Never count that as delivered.
+      if (updateError || !persistedDelivery) {
+        const { error: unknownError } = await admin
+          .from("alerts_sent")
+          .update({
+            status: "delivery_unknown",
+            failure_code: "DELIVERY_OUTCOME_UNKNOWN",
+          })
+          .eq("id", alert.id)
           .eq("team_id", teamId)
           .eq("status", "sending")
           .eq("attempt_count", nextAttempt);
+
+        if (unknownError) {
+          console.error("Could not persist unknown alert delivery outcome", {
+            alertId: alert.id,
+            code: unknownError.code,
+          });
+        }
         failed += 1;
         continue;
       }
