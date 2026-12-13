@@ -6,7 +6,7 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, requireTeamRole } from "../_shared/auth.ts";
+import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
 import { githubAppRequest } from "../_shared/github.ts";
 import { sha256Hex } from "../_shared/security.ts";
 import { getInstallationOwnershipDisposition } from "../_shared/github-installation-ownership.ts";
@@ -233,26 +233,21 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    const { error: auditError } = await context.admin
-      .from("team_audit_events")
-      .insert({
-        team_id: stateRecord.team_id,
-        actor_user_id: context.user.id,
-        event_type: "github.installation.connected",
-        details: {
-          installation_id: installation.id,
-          account_login: installation.account.login,
-          account_type: installation.account.type,
-        },
-      });
-    if (auditError) {
-      await releaseClaimedState();
-      throw new HttpError(
-        500,
-        "INSTALLATION_AUDIT_FAILED",
-        "The GitHub installation could not be finalized.",
-      );
-    }
+    // The installation and one-time state are already persisted at this point.
+    // Audit logging is best-effort (same policy as other audited operations):
+    // an audit-table outage must not report a successfully linked installation
+    // as failed or release its consumed callback state.
+    await writeAudit(
+      context.admin,
+      stateRecord.team_id,
+      context.user.id,
+      "github.installation.connected",
+      {
+        installation_id: installation.id,
+        account_login: installation.account.login,
+        account_type: installation.account.type,
+      },
+    );
 
     return jsonResponse(request, {
       ok: true,
