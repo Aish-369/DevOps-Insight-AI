@@ -13,6 +13,7 @@ interface ComparisonInput {
   repository: string;
   teamId: string;
   currentRun: WorkflowRunEvidence;
+  errorEvidence: string[];
 }
 
 /**
@@ -42,7 +43,7 @@ export async function buildRootCauseComparison(
     .maybeSingle();
 
   if (error || !baseline) {
-    return compareWorkflowRuns(input.currentRun, null, [], []);
+    return compareWorkflowRuns(input.currentRun, null, [], input.errorEvidence);
   }
 
   const previous: WorkflowRunEvidence = {
@@ -64,7 +65,7 @@ export async function buildRootCauseComparison(
       input.currentRun,
       previous,
       [],
-      [],
+      input.errorEvidence,
     );
   }
 
@@ -89,7 +90,7 @@ export async function buildRootCauseComparison(
       input.currentRun,
       previous,
       changedFiles,
-      [],
+      input.errorEvidence,
     );
   } catch (error) {
     // Do not log repository content, tokens, request URLs or provider bodies.
@@ -100,7 +101,7 @@ export async function buildRootCauseComparison(
       input.currentRun,
       previous,
       [],
-      [],
+      input.errorEvidence,
     );
   }
 }
