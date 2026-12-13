@@ -47,12 +47,17 @@ Deno.test("root cause comparison records changed files without claiming causatio
     result.hypotheses[0].contradicting_evidence.length > 0,
     true,
   );
-  assertEquals(result.limitation?.includes("causation has not been verified"), true);
+  assertEquals(
+    result.limitation?.includes("causation has not been verified"),
+    true,
+  );
 });
 
 Deno.test("root cause comparison rejects a successful run from another repository", () => {
   const otherRepo = { ...successful, github_repo_id: 99 };
-  const result = compareWorkflowRuns(current, otherRepo, ["src/app.ts"], ["TS2322"]);
+  const result = compareWorkflowRuns(current, otherRepo, ["src/app.ts"], [
+    "TS2322",
+  ]);
   assertEquals(result.comparable_baseline, false);
   assertEquals(result.hypotheses.length, 0);
 });
@@ -60,7 +65,10 @@ Deno.test("root cause comparison rejects a successful run from another repositor
 Deno.test("root cause comparison reports missing log evidence", () => {
   const result = compareWorkflowRuns(current, successful, ["src/app.ts"], []);
   assertEquals(result.hypotheses.length, 0);
-  assertEquals(result.limitation?.includes("No verifiable error excerpt"), true);
+  assertEquals(
+    result.limitation?.includes("No verifiable error excerpt"),
+    true,
+  );
 });
 
 Deno.test("same commit points investigation toward environment drift, not changed code", () => {
