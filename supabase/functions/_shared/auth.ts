@@ -163,12 +163,13 @@ export async function writeAudit(
   details: Record<string, unknown> = {},
 ): Promise<void> {
   await writeAuditBestEffort(
-    () => admin.from("team_audit_events").insert({
-      team_id: teamId,
-      actor_user_id: actorUserId,
-      event_type: eventType,
-      details,
-    }),
+    () =>
+      admin.from("team_audit_events").insert({
+        team_id: teamId,
+        actor_user_id: actorUserId,
+        event_type: eventType,
+        details,
+      }),
     eventType,
   );
 }
