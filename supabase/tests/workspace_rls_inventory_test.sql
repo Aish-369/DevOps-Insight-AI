@@ -70,22 +70,83 @@ BEGIN
     RAISE EXCEPTION 'Authenticated direct table grants bypass the invitation/member/audit RPC boundary';
   END IF;
 
-  -- Alert rules are writable only on the intended configuration columns.
-  -- Table-level INSERT/UPDATE would silently broaden this contract.
+  -- Check explicit ACL entries rather than has_column_privilege(): the latter
+  -- also reports privileges inherited from table-level grants and obscures
+  -- which column grant caused a least-privilege regression.
   IF has_table_privilege('authenticated','public.alert_rules','INSERT')
      OR has_table_privilege('authenticated','public.alert_rules','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','team_id','INSERT')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','branches','INSERT')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','notify_recovered','INSERT')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','skip_flaky','INSERT')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','daily_ai_cap','INSERT')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','updated_at','INSERT')
-     OR has_column_privilege('authenticated','public.alert_rules','team_id','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','branches','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','notify_recovered','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','skip_flaky','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','daily_ai_cap','UPDATE')
-     OR NOT has_column_privilege('authenticated','public.alert_rules','updated_at','UPDATE') THEN
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='team_id'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='branches'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='notify_recovered'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='skip_flaky'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='daily_ai_cap'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='updated_at'
+     )
+     OR EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='team_id'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='branches'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='notify_recovered'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='skip_flaky'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='daily_ai_cap'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='updated_at'
+     ) THEN
     RAISE EXCEPTION 'alert_rules write grants must remain column-scoped';
   END IF;
 
