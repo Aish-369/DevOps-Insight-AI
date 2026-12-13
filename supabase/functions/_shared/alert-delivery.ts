@@ -8,8 +8,8 @@ export type DeliveryPersistenceResult<T> = {
  * is persisted. A zero-row update is treated as an unknown outcome, not sent.
  */
 export async function persistAlertDelivery<T>(
-  persist: () => Promise<DeliveryPersistenceResult<T>>,
-  markUnknown: () => Promise<{ error: unknown | null }>,
+  persist: () => PromiseLike<DeliveryPersistenceResult<T>>,
+  markUnknown: () => PromiseLike<{ error: unknown | null }>,
   onMarkUnknownError: (error: unknown) => void = () => {},
 ): Promise<"sent" | "delivery_unknown"> {
   const result = await persist();
