@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import "./PlatformPages.css";
 
 type CallbackResult = { status: string; message: string };
@@ -70,10 +71,10 @@ export default function GithubInstallationCallbackPage() {
       if (!active) return;
       setStatus(result.status);
       setMessage(result.message);
-    }).catch((error: unknown) => {
+    }).catch(async (error: unknown) => {
       if (!active) return;
       setStatus("error");
-      setMessage(error instanceof Error ? error.message : "GitHub installation could not be completed.");
+      setMessage(await getSupabaseFunctionErrorMessage(error, "GitHub installation could not be completed."));
     });
 
     return () => {
