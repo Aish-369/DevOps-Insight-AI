@@ -16,6 +16,7 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
+import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
 import {
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
@@ -236,27 +237,22 @@ async function dispatchTeamAlerts(
         providerMessageId = await sendTelegramMessage(channel.target, summary);
       }
 
-      const { data: persistedDelivery, error: updateError } = await admin
-        .from("alerts_sent")
-        .update({
-          status: "sent",
-          attempted_at: attemptedAt,
-          sent_at: new Date().toISOString(),
-          provider_message_id: providerMessageId,
-          failure_code: null,
-        })
-        .eq("id", alert.id)
-        .eq("team_id", teamId)
-        .eq("status", "sending")
-        .eq("attempt_count", nextAttempt)
-        .select("id")
-        .maybeSingle();
-
-      // A successful PostgREST response can still update zero rows when a
-      // concurrent worker changes the claim. Never count that as delivered.
-      if (updateError || !persistedDelivery) {
-        const { error: unknownError } = await admin
-          .from("alerts_sent")
+      const deliveryOutcome = await persistAlertDelivery(
+        () => admin.from("alerts_sent")
+          .update({
+            status: "sent",
+            attempted_at: attemptedAt,
+            sent_at: new Date().toISOString(),
+            provider_message_id: providerMessageId,
+            failure_code: null,
+          })
+          .eq("id", alert.id)
+          .eq("team_id", teamId)
+          .eq("status", "sending")
+          .eq("attempt_count", nextAttempt)
+          .select("id")
+          .maybeSingle(),
+        () => admin.from("alerts_sent")
           .update({
             status: "delivery_unknown",
             failure_code: "DELIVERY_OUTCOME_UNKNOWN",
@@ -264,14 +260,16 @@ async function dispatchTeamAlerts(
           .eq("id", alert.id)
           .eq("team_id", teamId)
           .eq("status", "sending")
-          .eq("attempt_count", nextAttempt);
-
-        if (unknownError) {
+          .eq("attempt_count", nextAttempt),
+        (unknownError) => {
           console.error("Could not persist unknown alert delivery outcome", {
             alertId: alert.id,
-            code: unknownError.code,
+            code: (unknownError as { code?: string }).code,
           });
-        }
+        },
+      );
+
+      if (deliveryOutcome !== "sent") {
         failed += 1;
         continue;
       }
