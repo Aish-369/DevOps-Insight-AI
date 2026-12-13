@@ -110,7 +110,8 @@ export function compareWorkflowRuns(
     };
   }
 
-  if (files.length === 0 || !current.head_sha) {
+  const changedCommit = current.head_sha !== previousSuccessful.head_sha;
+  if ((changedCommit && files.length === 0) || !current.head_sha) {
     return {
       current_run_id: current.github_run_id,
       previous_successful_run_id: previousSuccessful.github_run_id,
@@ -124,7 +125,6 @@ export function compareWorkflowRuns(
     };
   }
 
-  const changedCommit = current.head_sha !== previousSuccessful.head_sha;
   const hypothesis: RootCauseHypothesis = {
     hypothesis: changedCommit
       ? "The failing run uses a different commit from the last comparable successful run; the listed file changes are candidates for investigation, not confirmed causes."
