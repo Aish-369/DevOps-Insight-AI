@@ -5,6 +5,7 @@ import {
 } from "@supabase/supabase-js";
 import { HttpError } from "./http.ts";
 import { enforceUserRateLimit } from "./rate-limit.ts";
+import { writeAuditBestEffort } from "./audit.ts";
 
 export interface AuthContext {
   user: User;
@@ -161,13 +162,13 @@ export async function writeAudit(
   eventType: string,
   details: Record<string, unknown> = {},
 ): Promise<void> {
-  const { error } = await admin.from("team_audit_events").insert({
-    team_id: teamId,
-    actor_user_id: actorUserId,
-    event_type: eventType,
-    details,
-  });
-  if (error) {
-    console.error("Audit event write failed", { eventType, code: error.code });
-  }
+  await writeAuditBestEffort(
+    () => admin.from("team_audit_events").insert({
+      team_id: teamId,
+      actor_user_id: actorUserId,
+      event_type: eventType,
+      details,
+    }),
+    eventType,
+  );
 }
