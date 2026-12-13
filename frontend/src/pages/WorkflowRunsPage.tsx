@@ -79,7 +79,8 @@ export default function WorkflowRunsPage() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [analyses, setAnalyses] = useState<Analysis[]>([]);\n  const [rootCauseComparisons, setRootCauseComparisons] = useState<Record<number, RootCauseComparison>>({});
+  const [analyses, setAnalyses] = useState<Analysis[]>([]);
+  const [rootCauseComparisons, setRootCauseComparisons] = useState<Record<number, RootCauseComparison>>({});
   const [loading, setLoading] = useState(true);
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
