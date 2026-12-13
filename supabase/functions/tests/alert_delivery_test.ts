@@ -42,3 +42,31 @@ Deno.test("alert persistence errors also trigger unknown-outcome reconciliation"
   assertEquals(outcome, "delivery_unknown");
   assertEquals(unknownWrites, 1);
 });
+
+Deno.test("thrown alert persistence is reconciled as delivery_unknown", async () => {
+  let unknownWrites = 0;
+  const outcome = await persistAlertDelivery(
+    () => Promise.reject(new Error("database transport failed")),
+    () => {
+      unknownWrites += 1;
+      return Promise.resolve({ error: null });
+    },
+  );
+
+  assertEquals(outcome, "delivery_unknown");
+  assertEquals(unknownWrites, 1);
+});
+
+Deno.test("failure to persist unknown outcome is reported without claiming sent", async () => {
+  let logged = false;
+  const outcome = await persistAlertDelivery(
+    () => Promise.resolve({ data: null, error: null }),
+    () => Promise.reject(new Error("database unavailable")),
+    () => {
+      logged = true;
+    },
+  );
+
+  assertEquals(outcome, "delivery_unknown");
+  assertEquals(logged, true);
+});
