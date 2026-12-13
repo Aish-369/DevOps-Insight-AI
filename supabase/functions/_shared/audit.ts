@@ -1,5 +1,5 @@
 export async function writeAuditBestEffort(
-  insert: () => Promise<{ error: { code?: string } | null }>,
+  insert: () => PromiseLike<{ error: { code?: string } | null }>,
   eventType: string,
   log: (message: string, details: { eventType: string; code?: string }) => void =
     console.error,
