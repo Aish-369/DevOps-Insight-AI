@@ -17,6 +17,7 @@ CREATE TABLE public.troubleshooting_memory (
   occurrence_count integer NOT NULL DEFAULT 1 CHECK (occurrence_count > 0),
   source_analysis_id uuid,
   source_run_id bigint NOT NULL,
+  last_seen_run_id bigint NOT NULL,
   first_seen_at timestamptz NOT NULL DEFAULT now(),
   last_seen_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (team_id, github_repo_id, error_fingerprint),
@@ -27,6 +28,8 @@ CREATE TABLE public.troubleshooting_memory (
     REFERENCES public.failure_analyses(id, team_id)
     ON DELETE SET NULL (source_analysis_id),
   FOREIGN KEY (source_run_id, team_id)
+    REFERENCES public.workflow_runs(github_run_id, team_id) ON DELETE CASCADE,
+  FOREIGN KEY (last_seen_run_id, team_id)
     REFERENCES public.workflow_runs(github_run_id, team_id) ON DELETE CASCADE
 );
 
@@ -131,7 +134,8 @@ BEGIN
     fix_steps,
     evidence,
     source_analysis_id,
-    source_run_id
+    source_run_id,
+    last_seen_run_id
   )
   VALUES (
     p_team_id,
@@ -142,12 +146,13 @@ BEGIN
     p_fix_steps,
     p_evidence,
     p_source_analysis_id,
+    p_source_run_id,
     p_source_run_id
   )
   ON CONFLICT (team_id, github_repo_id, error_fingerprint)
   DO UPDATE SET
     occurrence_count = current_memory.occurrence_count +
-      CASE WHEN current_memory.source_run_id IS DISTINCT FROM EXCLUDED.source_run_id
+      CASE WHEN current_memory.last_seen_run_id IS DISTINCT FROM EXCLUDED.last_seen_run_id
         THEN 1 ELSE 0 END,
     last_seen_at = now(),
     category = CASE WHEN current_memory.trust_level = 'observed'
@@ -160,7 +165,9 @@ BEGIN
       THEN EXCLUDED.evidence ELSE current_memory.evidence END,
     source_analysis_id = CASE WHEN current_memory.trust_level = 'observed'
       THEN EXCLUDED.source_analysis_id ELSE current_memory.source_analysis_id END,
-    source_run_id = EXCLUDED.source_run_id
+    source_run_id = CASE WHEN current_memory.trust_level = 'observed'
+      THEN EXCLUDED.source_run_id ELSE current_memory.source_run_id END,
+    last_seen_run_id = EXCLUDED.last_seen_run_id
   RETURNING id INTO saved_id;
 
   RETURN saved_id;
