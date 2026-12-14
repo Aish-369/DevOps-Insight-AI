@@ -325,9 +325,20 @@ Deno.serve(async (request: Request) => {
         fix_validation: validateFixPlan({
           category: String(previous.category ?? "unknown"),
           cause: String(previous.cause ?? ""),
-          fix_steps: Array.isArray(previous.fix_steps) ? previous.fix_steps.filter((item): item is string => typeof item === "string") : [],
-          evidence: Array.isArray(previous.evidence) ? previous.evidence.filter((item): item is string => typeof item === "string") : [],
-          confidence: previous.confidence === "high" || previous.confidence === "medium" ? previous.confidence : "low",
+          fix_steps: Array.isArray(previous.fix_steps)
+            ? previous.fix_steps.filter((item): item is string =>
+              typeof item === "string"
+            )
+            : [],
+          evidence: Array.isArray(previous.evidence)
+            ? previous.evidence.filter((item): item is string =>
+              typeof item === "string"
+            )
+            : [],
+          confidence:
+            previous.confidence === "high" || previous.confidence === "medium"
+              ? previous.confidence
+              : "low",
         }, logText),
         root_cause_comparison: rootCauseComparison,
       });
