@@ -194,6 +194,11 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261214142000_persist_fix_validation_results.sql
 
+      - name: Apply troubleshooting memory and deployment risk storage
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261214150000_advanced_intelligence_memory_risk.sql
+
       - name: Verify PostgREST exposes only public schemas
         run: |
           grep -Eq '^schemas = \["public", "graphql_public"\]$' supabase/config.toml
