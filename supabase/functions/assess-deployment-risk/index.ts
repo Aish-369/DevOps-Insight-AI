@@ -131,17 +131,16 @@ Deno.serve(async (request: Request) => {
     const completedRuns = (history ?? []).filter((item) =>
       item.conclusion === "success" ||
       item.conclusion === "failure" ||
-      item.conclusion === "cancelled" ||
       item.conclusion === "timed_out"
     );
     const failureCount = completedRuns.filter((item) =>
-      item.conclusion === "failure"
+      item.conclusion === "failure" || item.conclusion === "timed_out"
     ).length;
     const flakyRunCount = completedRuns.filter((item) =>
       item.is_flaky === true
     ).length;
     const recentFailureCount = completedRuns.slice(0, 10).filter((item) =>
-      item.conclusion === "failure"
+      item.conclusion === "failure" || item.conclusion === "timed_out"
     ).length;
 
     let changedFiles: string[] = [];
