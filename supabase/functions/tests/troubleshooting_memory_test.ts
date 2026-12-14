@@ -3,7 +3,7 @@ import { createErrorFingerprint } from "../_shared/troubleshooting-memory.ts";
 
 Deno.test("troubleshooting fingerprint is stable across evidence ordering and whitespace", async () => {
   const first = await createErrorFingerprint(" TypeScript ", [
-    "src/app.ts: error TS2322: Type mismatch",
+    "src/app.ts: \u001b[31merror TS2322: Type mismatch\u001b[0m",
     "  Build failed   while compiling  ",
   ]);
   const second = await createErrorFingerprint("typescript", [
