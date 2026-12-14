@@ -336,24 +336,27 @@ Deno.serve(async (request: Request) => {
             ? previous.confidence
             : "low",
       }, logText);
-      const { error: validationSaveError } = await context.admin
-        .from("failure_analyses")
-        .update({ fix_validation: fixValidation })
-        .eq("id", previous.id)
-        .eq("team_id", teamId);
-      if (validationSaveError) {
+      const { data: validationSaved, error: validationSaveError } =
+        await context.admin
+          .from("failure_analyses")
+          .update({ fix_validation: fixValidation })
+          .eq("id", previous.id)
+          .eq("team_id", teamId)
+          .select("id")
+          .maybeSingle();
+      if (validationSaveError || !validationSaved) {
         console.warn("Fix validation persistence failed", {
           runId,
-          error_name: validationSaveError.name,
+          error_name: validationSaveError?.name ?? "ROW_NOT_UPDATED",
         });
       }
       return jsonResponse(request, {
         ok: true,
         reused: true,
-        analysis: previous,
+        analysis: { ...previous, fix_validation: fixValidation },
         fix_validation: fixValidation,
-        fix_validation_persisted: !validationSaveError,
-        root_cause_comparison: rootCauseComparison,
+        fix_validation_persisted: !validationSaveError && Boolean(validationSaved),
+      root_cause_comparison: rootCauseComparison,
       });
     }
 
