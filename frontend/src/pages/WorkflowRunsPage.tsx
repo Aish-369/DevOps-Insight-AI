@@ -386,6 +386,9 @@ export default function WorkflowRunsPage() {
         ) : runs.map((run) => {
           const runAnalysis = analyses.find((item) => item.github_run_id === run.github_run_id && item.github_job_id === null);
           const runJobs = jobs.filter((job) => job.github_run_id === run.github_run_id);
+          const runMemory = memoryByRun[run.github_run_id];
+          const currentMemory = runMemory?.current_memory;
+          const similarMemory = runMemory?.similar_incidents ?? [];
           const runFailed = run.status === "completed" && run.conclusion !== "success";
           return (
             <article className="platform-run-card" key={run.github_run_id}>
@@ -520,29 +523,29 @@ export default function WorkflowRunsPage() {
                   )}
                 </section>
               )}
-              {memoryByRun[run.github_run_id] && (
+              {runMemory && (
                 <section className="platform-analysis" aria-label="Troubleshooting memory">
                   <h3><BrainCircuit size={14} /> Troubleshooting memory</h3>
-                  {memoryByRun[run.github_run_id].current_memory && (
+                  {currentMemory && (
                     <>
                       <span className="platform-status platform-status-neutral">
-                        {memoryByRun[run.github_run_id].current_memory.trust_level === "verified"
+                        {currentMemory.trust_level === "verified"
                           ? "Verified historical fix"
                           : "Observed incident · not verified"}
                       </span>
-                      <p>{memoryByRun[run.github_run_id].current_memory.root_cause}</p>
-                      <p>Seen {memoryByRun[run.github_run_id].current_memory.occurrence_count} time(s).</p>
-                      {memoryByRun[run.github_run_id].current_memory.fix_steps.length > 0 && (
+                      <p>{currentMemory.root_cause}</p>
+                      <p>Seen {currentMemory.occurrence_count} time(s).</p>
+                      {currentMemory.fix_steps.length > 0 && (
                         <ol>{memoryByRun[run.github_run_id].current_memory.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
                       )}
                       <h4>Stored log evidence</h4>
-                      <ul>{memoryByRun[run.github_run_id].current_memory.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
+                      <ul>{currentMemory.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
                     </>
                   )}
-                  {memoryByRun[run.github_run_id].similar_incidents.length > 0 && (
+                  {similarMemory.length > 0 && (
                     <>
                       <h4>Similar historical incidents</h4>
-                      {memoryByRun[run.github_run_id].similar_incidents.map((item) => (
+                      {similarMemory.map((item) => (
                         <div key={item.id}>
                           <span className="platform-status platform-status-neutral">{item.trust_level}</span>
                           <p>{item.root_cause}</p>
@@ -551,7 +554,7 @@ export default function WorkflowRunsPage() {
                       ))}
                     </>
                   )}
-                  {memoryByRun[run.github_run_id].limitation && <p>{memoryByRun[run.github_run_id].limitation}</p>}
+                  {runMemory.limitation && <p>{memoryByRun[run.github_run_id].limitation}</p>}
                 </section>
               )}
               {rootCauseComparisons[run.github_run_id] && (
