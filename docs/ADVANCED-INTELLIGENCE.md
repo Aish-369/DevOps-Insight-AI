@@ -1,0 +1,61 @@
+# Advanced Intelligence Capabilities
+
+This document describes the evidence and trust boundaries for the troubleshooting memory and deployment risk features.
+
+## Troubleshooting Memory
+
+The analysis pipeline creates a SHA-256 fingerprint from the normalized failure category and verified, redacted log evidence. Fingerprints are scoped by workspace and GitHub repository.
+
+Only the following are persisted:
+
+- Evidence snippets that the Fix Validator matched against redacted source logs.
+- Remediation steps that passed the deterministic unsafe-action filter and still require human review.
+- The analysis root-cause hypothesis and source run reference.
+- Occurrence count and first/last-seen timestamps.
+
+The memory retrieval order prioritizes verified records when they exist, then observed records with more occurrences. Exact fingerprint matches are updated idempotently for the same workflow run; repeat analysis of one run does not inflate the occurrence count.
+
+**Trust boundary:** a stored diagnosis is an observed incident, not proof that the suggested fix worked. The current product does not mark a fix verified merely because it was suggested, approved, or stored. A future verification workflow must pass actual isolated tests before raising a memory entry to `verified`.
+
+This first version uses exact fingerprints and same-category retrieval. It does not require embeddings, model fine-tuning, or a paid inference API.
+
+## Deployment Risk Predictor
+
+The predictor is available for completed successful workflow runs. It analyzes up to 30 earlier completed runs for the same workspace, repository and workflow, then compares the target commit with the nearest earlier successful commit when GitHub comparison is available.
+
+Signals include:
+
+- Historical failed and timed-out run rate.
+- Recent failures in the last 10 historical runs.
+- Workflow runs already marked flaky.
+- Changed database migration, security/authentication, dependency, infrastructure and CI files.
+
+Risk levels:
+
+- **Insufficient data:** fewer than five historical completed runs, or evidence is too weak.
+- **Low:** at least ten historical runs, under 10% historical failure rate, no flaky runs, and no flagged high-risk file groups.
+- **Medium:** moderate failure history, flaky runs, or risk-sensitive file changes.
+- **High:** high historical failure rate, repeated recent failures, multiple flaky runs, or security changes combined with elevated failures.
+
+The historical failure rate is descriptive history only. It is **not** a calibrated probability that the next deployment will fail. Missing GitHub compare data is reported as a limitation rather than silently treated as no changed files.
+
+## Data protection
+
+- Both tables are workspace-scoped and protected by RLS.
+- Authenticated workspace members can read records only for their own teams.
+- Client roles cannot insert, update or delete memory or risk records.
+- Writes use service-role Edge Function paths only.
+- The memory RPC is executable only by `service_role`.
+- Secrets are redacted before incident memory is persisted.
+- The risk assessment records an audit event.
+
+## Release order
+
+1. Apply the additive database migration.
+2. Deploy `analyze-failed-run` and `assess-deployment-risk` Edge Functions.
+3. Deploy the frontend.
+4. Sign in and run a controlled failing workflow to validate analysis, memory and workspace isolation.
+5. Run a successful CI workflow to validate the risk assessment.
+6. Review actual evidence and logs before treating any observed fix as verified.
+
+No historical webhook backlog replay or pending alert delivery is required to enable these features.
