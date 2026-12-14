@@ -141,7 +141,9 @@ BEGIN
   )
   ON CONFLICT (team_id, github_repo_id, error_fingerprint)
   DO UPDATE SET
-    occurrence_count = current_memory.occurrence_count + 1,
+    occurrence_count = current_memory.occurrence_count +
+      CASE WHEN current_memory.source_run_id IS DISTINCT FROM EXCLUDED.source_run_id
+        THEN 1 ELSE 0 END,
     last_seen_at = now(),
     category = CASE WHEN current_memory.trust_level = 'observed'
       THEN EXCLUDED.category ELSE current_memory.category END,
@@ -153,8 +155,7 @@ BEGIN
       THEN EXCLUDED.evidence ELSE current_memory.evidence END,
     source_analysis_id = CASE WHEN current_memory.trust_level = 'observed'
       THEN EXCLUDED.source_analysis_id ELSE current_memory.source_analysis_id END,
-    source_run_id = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.source_run_id ELSE current_memory.source_run_id END
+    source_run_id = EXCLUDED.source_run_id
   RETURNING id INTO saved_id;
 
   RETURN saved_id;
