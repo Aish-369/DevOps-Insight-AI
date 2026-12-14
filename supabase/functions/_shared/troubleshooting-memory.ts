@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sha256Hex } from "./security.ts";
+import { redactSecrets, sha256Hex } from "./security.ts";
 
 export interface TroubleshootingMemoryInput {
   admin: SupabaseClient;
@@ -60,9 +60,12 @@ export async function createErrorFingerprint(
 export async function updateTroubleshootingMemory(
   input: TroubleshootingMemoryInput,
 ): Promise<TroubleshootingMemoryResult> {
+  const safeRootCause = redactSecrets(input.rootCause).slice(0, 2_000);
+  const safeFixSteps = input.safeFixSteps.slice(0, 10).map(redactSecrets);
+  const safeEvidence = input.verifiedEvidence.slice(0, 10).map(redactSecrets);
   const fingerprint = await createErrorFingerprint(
     input.category,
-    input.verifiedEvidence,
+    safeEvidence,
   );
   if (!fingerprint) {
     return {
@@ -81,9 +84,9 @@ export async function updateTroubleshootingMemory(
       p_github_repo_id: input.repositoryId,
       p_error_fingerprint: fingerprint,
       p_category: input.category.slice(0, 80),
-      p_root_cause: input.rootCause.slice(0, 2_000),
-      p_fix_steps: input.safeFixSteps.slice(0, 10),
-      p_evidence: input.verifiedEvidence.slice(0, 10),
+      p_root_cause: safeRootCause,
+      p_fix_steps: safeFixSteps,
+      p_evidence: safeEvidence,
       p_source_analysis_id: input.analysisId,
       p_source_run_id: input.runId,
     },
