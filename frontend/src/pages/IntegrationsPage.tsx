@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import "./PlatformPages.css";
 
@@ -119,7 +120,7 @@ export default function IntegrationsPage() {
       }
       window.location.assign(data.install_url);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to start GitHub App installation.");
+      setError(await getSupabaseFunctionErrorMessage(requestError, "Unable to start GitHub App installation."));
       setConnecting(false);
     }
   }
@@ -137,7 +138,7 @@ export default function IntegrationsPage() {
       setNotice("Synced " + String(data.repository_count ?? 0) + " repositories from GitHub.");
       await loadData();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to sync repositories.");
+      setError(await getSupabaseFunctionErrorMessage(requestError, "Unable to sync repositories."));
     } finally {
       setSyncing(null);
     }

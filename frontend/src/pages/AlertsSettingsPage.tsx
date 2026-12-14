@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
@@ -99,7 +100,7 @@ export default function AlertsSettingsPage() {
       setTarget("");
       await loadData();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to send verification code.");
+      setError(await getSupabaseFunctionErrorMessage(requestError, "Unable to send verification code."));
     } finally { setSaving(false); }
   }
 
@@ -116,7 +117,7 @@ export default function AlertsSettingsPage() {
       setNotice("Alert destination verified.");
       await loadData();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to verify this destination.");
+      setError(await getSupabaseFunctionErrorMessage(requestError, "Unable to verify this destination."));
     } finally { setSaving(false); }
   }
 
@@ -158,7 +159,7 @@ export default function AlertsSettingsPage() {
       setNotice("Dispatch finished: " + String(data?.sent ?? 0) + " sent, " + String(data?.failed ?? 0) + " failed.");
       await loadData();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to dispatch alerts.");
+      setError(await getSupabaseFunctionErrorMessage(requestError, "Unable to dispatch alerts."));
     } finally { setSaving(false); }
   }
 
