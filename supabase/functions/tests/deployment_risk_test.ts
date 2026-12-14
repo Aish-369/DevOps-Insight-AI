@@ -69,3 +69,25 @@ Deno.test("deployment risk only reports low with enough stable history", () => {
   assertEquals(result.risk_level, "low");
   assertEquals(result.historical_failure_rate, 0);
 });
+
+Deno.test("deployment risk recognizes CI and infrastructure changes", () => {
+  const result = assessDeploymentRisk({
+    sampleSize: 12,
+    failureCount: 0,
+    flakyRunCount: 0,
+    recentFailureCount: 0,
+    changedFiles: [
+      ".github/workflows/deploy.yml",
+      "infra/terraform/main.tf",
+      "Dockerfile",
+    ],
+  });
+  assertEquals(result.risk_level, "medium");
+  assertEquals(result.changed_file_groups.includes("infrastructure_ci"), true);
+  assertEquals(
+    result.recommended_checks.some((item) =>
+      item.includes("workflow YAML")
+    ),
+    true,
+  );
+});
