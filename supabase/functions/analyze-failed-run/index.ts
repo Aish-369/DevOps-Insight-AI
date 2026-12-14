@@ -16,6 +16,7 @@ import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
 import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
 import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
+import { validateFixPlan } from "../_shared/fix-validation.ts";
 
 const MAX_LOG_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_LOG_TEXT_CHARS = 120_000;
@@ -321,6 +322,13 @@ Deno.serve(async (request: Request) => {
         ok: true,
         reused: true,
         analysis: previous,
+        fix_validation: validateFixPlan({
+          category: String(previous.category ?? "unknown"),
+          cause: String(previous.cause ?? ""),
+          fix_steps: Array.isArray(previous.fix_steps) ? previous.fix_steps.filter((item): item is string => typeof item === "string") : [],
+          evidence: Array.isArray(previous.evidence) ? previous.evidence.filter((item): item is string => typeof item === "string") : [],
+          confidence: previous.confidence === "high" || previous.confidence === "medium" ? previous.confidence : "low",
+        }, logText),
         root_cause_comparison: rootCauseComparison,
       });
     }
@@ -423,6 +431,7 @@ Deno.serve(async (request: Request) => {
         ok: true,
         reused: false,
         analysis: saved,
+        fix_validation: validateFixPlan(analysis, logText),
         root_cause_comparison: rootCauseComparison,
       },
       201,
