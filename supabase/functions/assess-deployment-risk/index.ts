@@ -6,7 +6,7 @@ import {
   preflight,
   readJsonObject,
 } from "../_shared/http.ts";
-import { requireAuth, requireTeamRole } from "../_shared/auth.ts";
+import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
 import {
   createInstallationToken,
   githubInstallationRequest,
@@ -84,13 +84,21 @@ Deno.serve(async (request: Request) => {
       );
     }
 
+    if (typeof targetRun.completed_at !== "string") {
+      throw new HttpError(
+        409,
+        "RUN_COMPLETION_TIME_MISSING",
+        "The workflow run has no completion timestamp for a historical comparison.",
+      );
+    }
+
     const repositoryId = Number(targetRun.github_repo_id);
     const repository = await getActiveRepositoryMapping(
       context.admin,
       teamId,
       repositoryId,
     );
-    if (!repository) {
+    if (!repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)) {
       throw new HttpError(
         409,
         "REPOSITORY_NOT_MAPPED",
@@ -107,6 +115,7 @@ Deno.serve(async (request: Request) => {
       .eq("github_repo_id", repositoryId)
       .eq("workflow_name", targetRun.workflow_name)
       .eq("status", "completed")
+      .lte("completed_at", targetRun.completed_at)
       .order("completed_at", { ascending: false })
       .limit(30);
 
@@ -141,6 +150,8 @@ Deno.serve(async (request: Request) => {
       item.conclusion === "success" &&
       typeof item.head_sha === "string" &&
       item.head_sha.length > 0 &&
+      typeof item.completed_at === "string" &&
+      Date.parse(item.completed_at) < Date.parse(targetRun.completed_at) &&
       typeof targetRun.head_sha === "string" &&
       item.head_sha !== targetRun.head_sha
     );
@@ -227,6 +238,19 @@ Deno.serve(async (request: Request) => {
         "The deployment risk assessment could not be saved.",
       );
     }
+
+    await writeAudit(
+      context.admin,
+      teamId,
+      context.user.id,
+      "deployment.risk_assessed",
+      {
+        github_run_id: runId,
+        github_repo_id: repositoryId,
+        risk_level: assessment.risk_level,
+        sample_size: completedRuns.length,
+      },
+    );
 
     return jsonResponse(request, {
       ok: true,
