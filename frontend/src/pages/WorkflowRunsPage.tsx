@@ -57,6 +57,7 @@ type FixValidation = {
 
 type MemoryEntry = {
   id: string;
+  last_seen_run_id: number;
   category: string;
   root_cause: string;
   fix_steps: string[];
@@ -206,7 +207,7 @@ export default function WorkflowRunsPage() {
           .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,fix_validation,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
-        supabase.from("troubleshooting_memory").select("id,source_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at")
+        supabase.from("troubleshooting_memory").select("id,last_seen_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at")
           .eq("team_id", selectedTeamId).order("last_seen_at", { ascending: false }).limit(100),
         supabase.from("deployment_risk_assessments").select("id,github_run_id,risk_level,sample_size,failure_count,historical_failure_rate,flaky_run_count,risk_factors,changed_files,recommended_checks,evidence,limitation,assessed_at")
           .eq("team_id", selectedTeamId).order("assessed_at", { ascending: false }).limit(100),
@@ -236,7 +237,7 @@ export default function WorkflowRunsPage() {
       setFixValidations(restoredFixValidations);
       const restoredMemory: Record<number, MemoryContext> = {};
       for (const row of memoryRows ?? []) {
-        const runId = Number(row.source_run_id);
+        const runId = Number(row.last_seen_run_id);
         if (!restoredMemory[runId]) {
           restoredMemory[runId] = {
             fingerprint: null,
