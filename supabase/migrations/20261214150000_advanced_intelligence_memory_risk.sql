@@ -110,64 +110,7 @@ DECLARE
   saved_id uuid;
 BEGIN
   IF p_error_fingerprint IS NULL
-     OR p_error_fingerprint !~ '^[0-9a-f]{64}
-    RAISE EXCEPTION 'Invalid troubleshooting memory input';
-  END IF;
-
-  INSERT INTO public.troubleshooting_memory AS current_memory (
-    team_id,
-    github_repo_id,
-    error_fingerprint,
-    category,
-    root_cause,
-    fix_steps,
-    evidence,
-    source_analysis_id,
-    source_run_id
-  )
-  VALUES (
-    p_team_id,
-    p_github_repo_id,
-    p_error_fingerprint,
-    trim(p_category),
-    trim(p_root_cause),
-    p_fix_steps,
-    p_evidence,
-    p_source_analysis_id,
-    p_source_run_id
-  )
-  ON CONFLICT (team_id, github_repo_id, error_fingerprint)
-  DO UPDATE SET
-    occurrence_count = current_memory.occurrence_count +
-      CASE WHEN current_memory.source_run_id IS DISTINCT FROM EXCLUDED.source_run_id
-        THEN 1 ELSE 0 END,
-    last_seen_at = now(),
-    category = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.category ELSE current_memory.category END,
-    root_cause = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.root_cause ELSE current_memory.root_cause END,
-    fix_steps = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.fix_steps ELSE current_memory.fix_steps END,
-    evidence = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.evidence ELSE current_memory.evidence END,
-    source_analysis_id = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.source_analysis_id ELSE current_memory.source_analysis_id END,
-    source_run_id = EXCLUDED.source_run_id
-  RETURNING id INTO saved_id;
-
-  RETURN saved_id;
-END;
-$function$;
-
-REVOKE ALL ON FUNCTION public.record_troubleshooting_memory(
-  uuid, bigint, text, text, text, jsonb, jsonb, uuid, bigint
-) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.record_troubleshooting_memory(
-  uuid, bigint, text, text, text, jsonb, jsonb, uuid, bigint
-) TO service_role;
-
-COMMIT;
-
+     OR p_error_fingerprint !~ '^[0-9a-f]{64}$'
      OR p_fix_steps IS NULL
      OR jsonb_typeof(p_fix_steps) <> 'array'
      OR p_evidence IS NULL
