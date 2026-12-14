@@ -64,5 +64,8 @@ Deno.test("fix validator blocks secret exfiltration and security bypass guidance
 Deno.test("fix validator never labels a fix verified solely from log evidence", () => {
   const result = validateFixPlan(base, "error TS2322: Type mismatch");
   assertEquals(result.status, "review_required");
-  assertEquals(result.limitation.includes("not proven to fix"), true);
+  assertEquals(
+    result.limitation.includes("No patch was applied, tested, or proven"),
+    true,
+  );
 });
