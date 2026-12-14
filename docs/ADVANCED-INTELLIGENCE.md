@@ -51,7 +51,9 @@ The historical failure rate is descriptive history only. It is **not** a calibra
 
 ## Release order
 
-1. Apply the additive database migration.
+1. Apply the additive migrations in timestamp order:
+   - `20261214142000_persist_fix_validation_results.sql`
+   - `20261214150000_advanced_intelligence_memory_risk.sql`
 2. Deploy `analyze-failed-run` and `assess-deployment-risk` Edge Functions.
 3. Deploy the frontend.
 4. Sign in and run a controlled failing workflow to validate analysis, memory and workspace isolation.
