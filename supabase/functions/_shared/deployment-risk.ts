@@ -25,9 +25,10 @@ function classifyChangedFile(path: string): string[] {
   const value = path.toLowerCase();
   const groups: string[] = [];
   if (
-    /(^|\/)(supabase\/migrations|prisma\/migrations|db\/migrations|migrations)(\/|$)/.test(
-      value,
-    ) || /(^|\/)[^/]+\.sql$/.test(value)
+    /(^|\/)(supabase\/migrations|prisma\/migrations|db\/migrations|migrations)(\/|$)/
+      .test(
+        value,
+      ) || /(^|\/)[^/]+\.sql$/.test(value)
   ) groups.push("database_migration");
   if (
     /(^|\/)(auth|security|permissions?|policies|rls)(\/|$)/.test(value) ||
@@ -63,18 +64,24 @@ export function assessDeploymentRisk(
     ? failureCount / sampleSize
     : null;
 
-  const groups = [...new Set(
-    input.changedFiles.flatMap(classifyChangedFile),
-  )].sort();
+  const groups = [
+    ...new Set(
+      input.changedFiles.flatMap(classifyChangedFile),
+    ),
+  ].sort();
   const factors: string[] = [];
   const checks = new Set<string>();
 
   if (sampleSize > 0 && historicalFailureRate !== null) {
     factors.push(
-      `Historical workflow failure rate: ${(historicalFailureRate * 100).toFixed(1)}% (${failureCount}/${sampleSize} completed runs).`,
+      `Historical workflow failure rate: ${
+        (historicalFailureRate * 100).toFixed(1)
+      }% (${failureCount}/${sampleSize} completed runs).`,
     );
   } else {
-    factors.push("No completed workflow history is available for this workflow.");
+    factors.push(
+      "No completed workflow history is available for this workflow.",
+    );
   }
   if (recentFailureCount > 0) {
     factors.push(
@@ -85,20 +92,36 @@ export function assessDeploymentRisk(
     factors.push(`${flakyRunCount} historical run(s) are marked flaky.`);
   }
   if (groups.includes("database_migration")) {
-    factors.push("The compared commit changes database migration or SQL files.");
-    checks.add("Review migration ordering, forward-only behavior and data compatibility.");
+    factors.push(
+      "The compared commit changes database migration or SQL files.",
+    );
+    checks.add(
+      "Review migration ordering, forward-only behavior and data compatibility.",
+    );
   }
   if (groups.includes("security_access")) {
-    factors.push("The compared commit changes authentication, authorization or security-sensitive files.");
-    checks.add("Run authentication, RLS, RBAC and cross-workspace denial tests.");
+    factors.push(
+      "The compared commit changes authentication, authorization or security-sensitive files.",
+    );
+    checks.add(
+      "Run authentication, RLS, RBAC and cross-workspace denial tests.",
+    );
   }
   if (groups.includes("dependency")) {
-    factors.push("The compared commit changes dependency manifests or lockfiles.");
-    checks.add("Perform a clean locked install, build and dependency security audit.");
+    factors.push(
+      "The compared commit changes dependency manifests or lockfiles.",
+    );
+    checks.add(
+      "Perform a clean locked install, build and dependency security audit.",
+    );
   }
   if (groups.includes("infrastructure_ci")) {
-    factors.push("The compared commit changes deployment, infrastructure or CI configuration.");
-    checks.add("Validate workflow YAML, container builds and infrastructure plans.");
+    factors.push(
+      "The compared commit changes deployment, infrastructure or CI configuration.",
+    );
+    checks.add(
+      "Validate workflow YAML, container builds and infrastructure plans.",
+    );
   }
 
   let riskLevel: DeploymentRiskLevel;
@@ -134,7 +157,9 @@ export function assessDeploymentRisk(
   }
 
   if (checks.size === 0) {
-    checks.add("Run the deployment smoke tests and verify application health after release.");
+    checks.add(
+      "Run the deployment smoke tests and verify application health after release.",
+    );
   }
   if (riskLevel === "high") {
     checks.add("Require a human release review before production deployment.");
