@@ -167,9 +167,11 @@ export async function updateTroubleshootingMemory(
       fingerprint,
       current_memory: current.data as TroubleshootingMemoryEntry | null,
       similar_incidents: entries,
-      limitation: entries.some((entry) => entry.trust_level === "verified")
-        ? null
-        : "Historical matches are observed incidents, not verified fixes. Review their evidence before reuse.",
+      limitation:
+        current.data?.trust_level === "verified" ||
+          entries.some((entry) => entry.trust_level === "verified")
+          ? null
+          : "This incident is stored as an observed pattern, not a verified fix. Review historical evidence before reusing any suggestion.",
     };
   } catch (error) {
     console.warn("Troubleshooting memory operation failed", {
