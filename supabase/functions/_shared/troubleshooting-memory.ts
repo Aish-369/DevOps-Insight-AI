@@ -126,7 +126,7 @@ export async function updateTroubleshootingMemory(
     }
 
     const columns =
-      "id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at";
+      "id,last_seen_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at";
     const [current, similar] = await Promise.all([
       input.admin.from("troubleshooting_memory").select(columns)
         .eq("team_id", input.teamId)
