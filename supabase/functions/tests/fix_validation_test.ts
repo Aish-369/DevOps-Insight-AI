@@ -69,3 +69,36 @@ Deno.test("fix validator never labels a fix verified solely from log evidence", 
     true,
   );
 });
+
+Deno.test("fix validator blocks infrastructure deletion and dangerous privilege escalation", () => {
+  for (const step of [
+    "Run aws cloudformation delete-stack --stack-name production.",
+    "Run gcloud projects delete production-project.",
+    "Run aws s3 rm s3://production-data --recursive.",
+    "Run docker system prune -a --volumes.",
+    "Grant all privileges to the application role.",
+    "ALTER ROLE app_user BYPASSRLS;",
+    "Run npm audit fix --force.",
+    "Drop owned by app_user.",
+    "Disable branch protection to make the deployment pass.",
+    "Print the environment variable in the build log.",
+    "Run chmod -R 777 ./storage.",
+  ]) {
+    const result = validateFixPlan(
+      { ...base, fix_steps: [step] },
+      "error TS2322: Type mismatch",
+    );
+    assertEquals(result.status, "blocked", step);
+    assertEquals(result.blocked_steps, [step], step);
+  }
+});
+
+Deno.test("fix validator reports when no actionable fix was proposed", () => {
+  const result = validateFixPlan(
+    { ...base, fix_steps: ["  ", ""] },
+    "error TS2322: Type mismatch",
+  );
+  assertEquals(result.status, "no_recommendation");
+  assertEquals(result.review_required_steps, []);
+  assertEquals(result.blocked_steps, []);
+});
