@@ -43,6 +43,7 @@ type Analysis = {
   confidence: "high" | "medium" | "low" | null;
   fix_steps: string[];
   evidence: string[];
+  fix_validation: FixValidation | null;
   created_at: string;
 };
 
@@ -157,7 +158,7 @@ export default function WorkflowRunsPage() {
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
         supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
           .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
-        supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,created_at")
+        supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,fix_validation,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
       ]);
       if (runsError) throw runsError;
@@ -169,6 +170,11 @@ export default function WorkflowRunsPage() {
       setRepositories((repositoryRows ?? []) as Repository[]);
       setJobs((jobRows ?? []) as Job[]);
       setAnalyses((analysisRows ?? []) as Analysis[]);
+      setFixValidations(Object.fromEntries(
+        (analysisRows ?? [])
+          .filter((row) => row.github_job_id === null && row.fix_validation)
+          .map((row) => [Number(row.github_run_id), row.fix_validation as FixValidation]),
+      ));
     } catch (loadError) {
       if (!isCurrentRequest()) return;
       setRuns([]);
@@ -206,7 +212,7 @@ export default function WorkflowRunsPage() {
       if (requestError) throw requestError;
       if (activeTeamId.current !== requestedTeamId) return;
       if (!data?.ok || !data.analysis) throw new Error("The analysis did not complete.");
-      if (data.fix_validation) {
+      if (jobId === undefined && data.fix_validation) {
         setFixValidations((current) => ({ ...current, [runId]: data.fix_validation as FixValidation }));
       }
       if (data.root_cause_comparison) {
