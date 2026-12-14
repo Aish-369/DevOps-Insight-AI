@@ -32,8 +32,25 @@ export interface TroubleshootingMemoryResult {
   limitation: string | null;
 }
 
+function stripAnsi(value: string): string {
+  let result = "";
+  let inEscapeSequence = false;
+  for (const character of value) {
+    if (!inEscapeSequence && character.charCodeAt(0) === 27) {
+      inEscapeSequence = true;
+      continue;
+    }
+    if (inEscapeSequence) {
+      if (/[A-Za-z]/.test(character)) inEscapeSequence = false;
+      continue;
+    }
+    result += character;
+  }
+  return result;
+}
+
 function normalizeEvidence(value: string): string {
-  return value.replace(/\u001b\[[0-9;]*m/g, "")
+  return stripAnsi(value)
     .replace(/\r\n?/g, "\n")
     .replace(/\s+/g, " ")
     .trim()
