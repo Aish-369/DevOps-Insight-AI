@@ -79,6 +79,7 @@ export async function createErrorFingerprint(
 export async function updateTroubleshootingMemory(
   input: TroubleshootingMemoryInput,
 ): Promise<TroubleshootingMemoryResult> {
+  try {
   const safeRootCause = redactSecrets(input.rootCause).slice(0, 2_000);
   const safeFixSteps = input.safeFixSteps.slice(0, 10).map(redactSecrets);
   const safeEvidence = input.verifiedEvidence.slice(0, 10).map(redactSecrets);
@@ -170,4 +171,15 @@ export async function updateTroubleshootingMemory(
       ? null
       : "Historical matches are observed incidents, not verified fixes. Review their evidence before reuse.",
   };
+  } catch (error) {
+    console.warn("Troubleshooting memory operation failed", {
+      error_name: error instanceof Error ? error.name : "UnknownError",
+    });
+    return {
+      fingerprint: null,
+      current_memory: null,
+      similar_incidents: [],
+      limitation: "Troubleshooting memory is temporarily unavailable; the failure analysis was retained.",
+    };
+  }
 }
