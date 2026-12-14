@@ -357,7 +357,7 @@ Deno.serve(async (request: Request) => {
         fix_validation: fixValidation,
         fix_validation_persisted: !validationSaveError &&
           Boolean(validationSaved),
-      root_cause_comparison: rootCauseComparison,
+        root_cause_comparison: rootCauseComparison,
       });
     }
 
