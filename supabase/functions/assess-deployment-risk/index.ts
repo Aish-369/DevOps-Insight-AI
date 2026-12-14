@@ -115,6 +115,7 @@ Deno.serve(async (request: Request) => {
       .eq("github_repo_id", repositoryId)
       .eq("workflow_name", targetRun.workflow_name)
       .eq("status", "completed")
+      .neq("github_run_id", runId)
       .lte("completed_at", targetRun.completed_at)
       .order("completed_at", { ascending: false })
       .limit(30);
