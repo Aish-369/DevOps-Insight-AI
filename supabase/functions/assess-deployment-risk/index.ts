@@ -76,7 +76,9 @@ Deno.serve(async (request: Request) => {
         "The selected workflow run was not found in this workspace.",
       );
     }
-    if (targetRun.status !== "completed" || targetRun.conclusion !== "success") {
+    if (
+      targetRun.status !== "completed" || targetRun.conclusion !== "success"
+    ) {
       throw new HttpError(
         409,
         "RUN_NOT_DEPLOYABLE",
@@ -98,7 +100,10 @@ Deno.serve(async (request: Request) => {
       teamId,
       repositoryId,
     );
-    if (!repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)) {
+    if (
+      !repository ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)
+    ) {
       throw new HttpError(
         409,
         "REPOSITORY_NOT_MAPPED",
@@ -196,7 +201,9 @@ Deno.serve(async (request: Request) => {
       `${failureCount} of those runs ended in failure.`,
       `${flakyRunCount} run(s) are marked flaky.`,
       baselineAvailable
-        ? `Compared commit ${String(baseline?.head_sha).slice(0, 12)} with target ${String(targetRun.head_sha).slice(0, 12)}.`
+        ? `Compared commit ${
+          String(baseline?.head_sha).slice(0, 12)
+        } with target ${String(targetRun.head_sha).slice(0, 12)}.`
         : "A comparable successful commit baseline was unavailable; changed-file analysis is incomplete.",
     ];
 
