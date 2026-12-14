@@ -179,6 +179,16 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261211155524_private_rpc_definer_exposure_hardening.sql
 
+      - name: Apply alert-rule write privileges
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213134608_grant_alert_rules_insert_update_to_authenticated.sql
+
+      - name: Narrow alert-rule writes to configuration columns
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213134712_narrow_alert_rules_column_privileges.sql
+
       - name: Verify PostgREST exposes only public schemas
         run: |
           grep -Eq '^schemas = \["public", "graphql_public"\]$' supabase/config.toml

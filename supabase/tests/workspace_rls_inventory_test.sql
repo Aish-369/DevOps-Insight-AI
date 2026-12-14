@@ -70,6 +70,86 @@ BEGIN
     RAISE EXCEPTION 'Authenticated direct table grants bypass the invitation/member/audit RPC boundary';
   END IF;
 
+  -- Check explicit ACL entries rather than has_column_privilege(): the latter
+  -- also reports privileges inherited from table-level grants and obscures
+  -- which column grant caused a least-privilege regression.
+  IF has_table_privilege('authenticated','public.alert_rules','INSERT')
+     OR has_table_privilege('authenticated','public.alert_rules','UPDATE')
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='team_id'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='branches'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='notify_recovered'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='skip_flaky'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='daily_ai_cap'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='INSERT'
+         AND column_name='updated_at'
+     )
+     OR EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='team_id'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='branches'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='notify_recovered'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='skip_flaky'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='daily_ai_cap'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM information_schema.column_privileges
+       WHERE table_schema='public' AND table_name='alert_rules'
+         AND grantee='authenticated' AND privilege_type='UPDATE'
+         AND column_name='updated_at'
+     ) THEN
+    RAISE EXCEPTION 'alert_rules write grants must remain column-scoped';
+  END IF;
+
   FOREACH v_table IN ARRAY ARRAY[
     'github_installation_states',
     'pending_workflow_jobs',
