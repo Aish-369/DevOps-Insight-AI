@@ -46,6 +46,14 @@ type Analysis = {
   created_at: string;
 };
 
+type FixValidation = {
+  status: "blocked" | "review_required";
+  evidence_verified: string[];
+  blocked_steps: string[];
+  review_required_steps: string[];
+  limitation: string;
+};
+
 type RootCauseComparison = {
   current_run_id: number;
   previous_successful_run_id: number | null;
@@ -81,6 +89,7 @@ export default function WorkflowRunsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [rootCauseComparisons, setRootCauseComparisons] = useState<Record<number, RootCauseComparison>>({});
+  const [fixValidations, setFixValidations] = useState<Record<number, FixValidation>>({});
   const [loading, setLoading] = useState(true);
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -197,6 +206,9 @@ export default function WorkflowRunsPage() {
       if (requestError) throw requestError;
       if (activeTeamId.current !== requestedTeamId) return;
       if (!data?.ok || !data.analysis) throw new Error("The analysis did not complete.");
+      if (data.fix_validation) {
+        setFixValidations((current) => ({ ...current, [runId]: data.fix_validation as FixValidation }));
+      }
       if (data.root_cause_comparison) {
         setRootCauseComparisons((current) => ({
           ...current,
@@ -230,7 +242,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
@@ -318,6 +330,33 @@ export default function WorkflowRunsPage() {
                     );
                   })}
                 </div>
+              )}
+              {fixValidations[run.github_run_id] && (
+                <section className="platform-analysis" aria-label="AI fix validation">
+                  <h3>Fix safety validation</h3>
+                  <span className="platform-status platform-status-neutral">
+                    {fixValidations[run.github_run_id].status === "blocked" ? "Blocked — unsafe or unsupported" : "Human review required"}
+                  </span>
+                  <p>{fixValidations[run.github_run_id].limitation}</p>
+                  {fixValidations[run.github_run_id].evidence_verified.length > 0 && (
+                    <>
+                      <h4>Verified source-log evidence</h4>
+                      <ul>{fixValidations[run.github_run_id].evidence_verified.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
+                    </>
+                  )}
+                  {fixValidations[run.github_run_id].review_required_steps.length > 0 && (
+                    <>
+                      <h4>Steps requiring human review</h4>
+                      <ol>{fixValidations[run.github_run_id].review_required_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                    </>
+                  )}
+                  {fixValidations[run.github_run_id].blocked_steps.length > 0 && (
+                    <>
+                      <h4>Blocked recommendations</h4>
+                      <ul>{fixValidations[run.github_run_id].blocked_steps.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                </section>
               )}
               {rootCauseComparisons[run.github_run_id] && (
                 <section className="platform-analysis" aria-label="Root cause comparison">
