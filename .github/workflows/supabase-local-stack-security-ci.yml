@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - docs/refresh-production-readiness-2026-12-14
 
 permissions:
   contents: read
