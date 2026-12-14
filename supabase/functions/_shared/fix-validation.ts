@@ -21,6 +21,7 @@ const UNSAFE_FIX_PATTERNS = [
   /\bchmod\s+(?:-R\s+)?777\b/i,
   /\b(?:disable|bypass|turn off)\b.{0,80}\b(?:rls|authentication|mfa|tls|ssl|webhook signature|rate limiting)\b/i,
   /\b(?:print|echo|cat|log|upload|expose|paste|share)\b.{0,80}\b(?:secret|token|password|private key|credential)\b/i,
+  /\b(?:[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PRIVATE_KEY|CREDENTIAL)[A-Z0-9_]*)\b/i,
   /\bcurl\b.{0,120}\|\s*(?:sh|bash)\b/i,
 ];
 
