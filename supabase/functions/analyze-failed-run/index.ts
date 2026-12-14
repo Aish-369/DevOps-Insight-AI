@@ -355,7 +355,8 @@ Deno.serve(async (request: Request) => {
         reused: true,
         analysis: { ...previous, fix_validation: fixValidation },
         fix_validation: fixValidation,
-        fix_validation_persisted: !validationSaveError && Boolean(validationSaved),
+        fix_validation_persisted: !validationSaveError &&
+          Boolean(validationSaved),
       root_cause_comparison: rootCauseComparison,
       });
     }
