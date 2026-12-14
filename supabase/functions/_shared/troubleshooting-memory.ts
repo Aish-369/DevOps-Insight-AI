@@ -80,97 +80,97 @@ export async function updateTroubleshootingMemory(
   input: TroubleshootingMemoryInput,
 ): Promise<TroubleshootingMemoryResult> {
   try {
-  const safeRootCause = redactSecrets(input.rootCause).slice(0, 2_000);
-  const safeFixSteps = input.safeFixSteps.slice(0, 10).map(redactSecrets);
-  const safeEvidence = input.verifiedEvidence.slice(0, 10).map(redactSecrets);
-  const fingerprint = await createErrorFingerprint(
-    input.category,
-    safeEvidence,
-  );
-  if (!fingerprint) {
-    return {
-      fingerprint: null,
-      current_memory: null,
-      similar_incidents: [],
-      limitation:
-        "No verified source-log evidence was available; this incident was not added to troubleshooting memory.",
-    };
-  }
+    const safeRootCause = redactSecrets(input.rootCause).slice(0, 2_000);
+    const safeFixSteps = input.safeFixSteps.slice(0, 10).map(redactSecrets);
+    const safeEvidence = input.verifiedEvidence.slice(0, 10).map(redactSecrets);
+    const fingerprint = await createErrorFingerprint(
+      input.category,
+      safeEvidence,
+    );
+    if (!fingerprint) {
+      return {
+        fingerprint: null,
+        current_memory: null,
+        similar_incidents: [],
+        limitation:
+          "No verified source-log evidence was available; this incident was not added to troubleshooting memory.",
+      };
+    }
 
-  const { error: recordError } = await input.admin.rpc(
-    "record_troubleshooting_memory",
-    {
-      p_team_id: input.teamId,
-      p_github_repo_id: input.repositoryId,
-      p_error_fingerprint: fingerprint,
-      p_category: input.category.slice(0, 80),
-      p_root_cause: safeRootCause,
-      p_fix_steps: safeFixSteps,
-      p_evidence: safeEvidence,
-      p_source_analysis_id: input.analysisId,
-      p_source_run_id: input.runId,
-    },
-  );
+    const { error: recordError } = await input.admin.rpc(
+      "record_troubleshooting_memory",
+      {
+        p_team_id: input.teamId,
+        p_github_repo_id: input.repositoryId,
+        p_error_fingerprint: fingerprint,
+        p_category: input.category.slice(0, 80),
+        p_root_cause: safeRootCause,
+        p_fix_steps: safeFixSteps,
+        p_evidence: safeEvidence,
+        p_source_analysis_id: input.analysisId,
+        p_source_run_id: input.runId,
+      },
+    );
 
-  if (recordError) {
-    console.warn("Troubleshooting memory write failed", {
-      error_name: recordError.name,
+    if (recordError) {
+      console.warn("Troubleshooting memory write failed", {
+        error_name: recordError.name,
+      });
+      return {
+        fingerprint,
+        current_memory: null,
+        similar_incidents: [],
+        limitation:
+          "Troubleshooting memory could not be updated for this analysis.",
+      };
+    }
+
+    const columns =
+      "id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at";
+    const [current, similar] = await Promise.all([
+      input.admin.from("troubleshooting_memory").select(columns)
+        .eq("team_id", input.teamId)
+        .eq("github_repo_id", input.repositoryId)
+        .eq("error_fingerprint", fingerprint)
+        .maybeSingle(),
+      input.admin.from("troubleshooting_memory").select(columns)
+        .eq("team_id", input.teamId)
+        .eq("github_repo_id", input.repositoryId)
+        .eq("category", input.category.slice(0, 80))
+        .neq("error_fingerprint", fingerprint)
+        .order("last_seen_at", { ascending: false })
+        .limit(5),
+    ]);
+
+    if (current.error || similar.error) {
+      console.warn("Troubleshooting memory retrieval failed", {
+        error_name: current.error?.name ?? similar.error?.name ?? "UNKNOWN",
+      });
+      return {
+        fingerprint,
+        current_memory: null,
+        similar_incidents: [],
+        limitation:
+          "The incident was recorded, but related memory could not be loaded.",
+      };
+    }
+
+    const entries = (similar.data ?? []) as TroubleshootingMemoryEntry[];
+    entries.sort((left, right) => {
+      const trustRank = (value: string) =>
+        value === "verified" ? 0 : value === "observed" ? 1 : 2;
+      return trustRank(left.trust_level) - trustRank(right.trust_level) ||
+        right.occurrence_count - left.occurrence_count;
     });
+
     return {
       fingerprint,
-      current_memory: null,
-      similar_incidents: [],
-      limitation:
-        "Troubleshooting memory could not be updated for this analysis.",
+      current_memory: current.data as TroubleshootingMemoryEntry | null,
+      similar_incidents: entries,
+      limitation: entries.some((entry) => entry.trust_level === "verified")
+        ? null
+        : "Historical matches are observed incidents, not verified fixes. Review their evidence before reuse.",
     };
-  }
-
-  const columns =
-    "id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at";
-  const [current, similar] = await Promise.all([
-    input.admin.from("troubleshooting_memory").select(columns)
-      .eq("team_id", input.teamId)
-      .eq("github_repo_id", input.repositoryId)
-      .eq("error_fingerprint", fingerprint)
-      .maybeSingle(),
-    input.admin.from("troubleshooting_memory").select(columns)
-      .eq("team_id", input.teamId)
-      .eq("github_repo_id", input.repositoryId)
-      .eq("category", input.category.slice(0, 80))
-      .neq("error_fingerprint", fingerprint)
-      .order("last_seen_at", { ascending: false })
-      .limit(5),
-  ]);
-
-  if (current.error || similar.error) {
-    console.warn("Troubleshooting memory retrieval failed", {
-      error_name: current.error?.name ?? similar.error?.name ?? "UNKNOWN",
-    });
-    return {
-      fingerprint,
-      current_memory: null,
-      similar_incidents: [],
-      limitation:
-        "The incident was recorded, but related memory could not be loaded.",
-    };
-  }
-
-  const entries = (similar.data ?? []) as TroubleshootingMemoryEntry[];
-  entries.sort((left, right) => {
-    const trustRank = (value: string) =>
-      value === "verified" ? 0 : value === "observed" ? 1 : 2;
-    return trustRank(left.trust_level) - trustRank(right.trust_level) ||
-      right.occurrence_count - left.occurrence_count;
-  });
-
-  return {
-    fingerprint,
-    current_memory: current.data as TroubleshootingMemoryEntry | null,
-    similar_incidents: entries,
-    limitation: entries.some((entry) => entry.trust_level === "verified")
-      ? null
-      : "Historical matches are observed incidents, not verified fixes. Review their evidence before reuse.",
-  };
   } catch (error) {
     console.warn("Troubleshooting memory operation failed", {
       error_name: error instanceof Error ? error.name : "UnknownError",
@@ -179,7 +179,8 @@ export async function updateTroubleshootingMemory(
       fingerprint: null,
       current_memory: null,
       similar_incidents: [],
-      limitation: "Troubleshooting memory is temporarily unavailable; the failure analysis was retained.",
+      limitation:
+        "Troubleshooting memory is temporarily unavailable; the failure analysis was retained.",
     };
   }
 }
