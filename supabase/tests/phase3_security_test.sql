@@ -850,4 +850,79 @@ BEGIN
 END
 $fix_validation_schema$;
 
+DO $advanced_intelligence_schema$
+DECLARE
+  memory_rls_enabled boolean;
+  risk_rls_enabled boolean;
+BEGIN
+  SELECT relrowsecurity INTO memory_rls_enabled
+  FROM pg_class
+  WHERE oid = 'public.troubleshooting_memory'::regclass;
+  SELECT relrowsecurity INTO risk_rls_enabled
+  FROM pg_class
+  WHERE oid = 'public.deployment_risk_assessments'::regclass;
+
+  IF memory_rls_enabled IS DISTINCT FROM true
+     OR risk_rls_enabled IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Advanced intelligence tables must enforce RLS';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.troubleshooting_memory', 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting memory client privileges are unsafe';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.deployment_risk_assessments', 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Deployment risk client privileges are unsafe';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'service_role', 'public.troubleshooting_memory', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.troubleshooting_memory', 'UPDATE'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.deployment_risk_assessments', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.deployment_risk_assessments', 'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Service role cannot persist advanced intelligence records';
+  END IF;
+
+  IF has_function_privilege(
+    'authenticated',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) OR has_function_privilege(
+    'anon',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'service_role',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting memory RPC privileges are unsafe';
+  END IF;
+END
+$advanced_intelligence_schema$;
+
 ROLLBACK;
