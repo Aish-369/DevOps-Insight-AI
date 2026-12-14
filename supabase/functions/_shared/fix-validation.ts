@@ -29,7 +29,10 @@ function normalize(value: string): string {
 }
 
 /** Deterministic safety/evidence gate. Never executes or verifies a fix. */
-export function validateFixPlan(analysis: FailureAnalysis, redactedLogs: string): FixValidation {
+export function validateFixPlan(
+  analysis: FailureAnalysis,
+  redactedLogs: string,
+): FixValidation {
   const normalizedLogs = normalize(redactedLogs);
   const evidenceVerified = analysis.evidence.filter((item) => {
     const candidate = normalize(item);
@@ -48,7 +51,8 @@ export function validateFixPlan(analysis: FailureAnalysis, redactedLogs: string)
       evidence_verified: [],
       blocked_steps: [...blockedSteps, ...safeSteps],
       review_required_steps: [],
-      limitation: "No exact supporting log evidence was verified. Do not act on the suggested remediation.",
+      limitation:
+        "No exact supporting log evidence was verified. Do not act on the suggested remediation.",
     };
   }
   if (blockedSteps.length > 0) {
@@ -57,7 +61,8 @@ export function validateFixPlan(analysis: FailureAnalysis, redactedLogs: string)
       evidence_verified: evidenceVerified,
       blocked_steps: blockedSteps,
       review_required_steps: [],
-      limitation: "Potentially unsafe remediation was blocked. No fix was executed.",
+      limitation:
+        "Potentially unsafe remediation was blocked. No fix was executed.",
     };
   }
   return {
@@ -65,6 +70,7 @@ export function validateFixPlan(analysis: FailureAnalysis, redactedLogs: string)
     evidence_verified: evidenceVerified,
     blocked_steps: [],
     review_required_steps: safeSteps,
-    limitation: "Log evidence supports investigation only. No patch was applied, tested, or proven to fix the workflow; review and test changes in a safe branch.",
+    limitation:
+      "Log evidence supports investigation only. No patch was applied, tested, or proven to fix the workflow; review and test changes in a safe branch.",
   };
 }
