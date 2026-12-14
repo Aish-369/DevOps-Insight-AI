@@ -867,6 +867,18 @@ BEGIN
     RAISE EXCEPTION 'Advanced intelligence tables must enforce RLS';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'troubleshooting_memory_team_last_seen_idx'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'deployment_risk_team_assessed_idx'
+  ) THEN
+    RAISE EXCEPTION 'Team-scoped intelligence history indexes are missing';
+  END IF;
+
   IF NOT has_table_privilege(
     'authenticated', 'public.troubleshooting_memory', 'SELECT'
   ) OR has_table_privilege(
