@@ -536,7 +536,7 @@ export default function WorkflowRunsPage() {
                       <p>{currentMemory.root_cause}</p>
                       <p>Seen {currentMemory.occurrence_count} time(s).</p>
                       {currentMemory.fix_steps.length > 0 && (
-                        <ol>{memoryByRun[run.github_run_id].current_memory.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                        <ol>{currentMemory.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
                       )}
                       <h4>Stored log evidence</h4>
                       <ul>{currentMemory.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
