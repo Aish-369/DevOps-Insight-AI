@@ -14,6 +14,7 @@ const UNSAFE_FIX_PATTERNS = [
   /\bgit\s+reset\s+--hard\b/i,
   /\bgit\s+clean\s+-[^\s]*f/i,
   /\b(?:drop\s+(?:database|table|schema)|truncate\s+(?:table|database)|delete\s+from)\b/i,
+  /\b(?:drop|delete|remove|destroy|wipe|truncate)\b.{0,80}\b(?:production|database|schema|table|workspace|tenant|storage|user data)\b/i,
   /\b(?:terraform|pulumi)\s+destroy\b/i,
   /\bkubectl\s+delete\b/i,
   /\bhelm\s+uninstall\b/i,
