@@ -61,9 +61,11 @@ export async function createErrorFingerprint(
   category: string,
   evidence: string[],
 ): Promise<string | null> {
-  const normalized = [...new Set(
-    evidence.map(normalizeEvidence).filter((item) => item.length >= 8),
-  )].sort();
+  const normalized = [
+    ...new Set(
+      evidence.map(normalizeEvidence).filter((item) => item.length >= 8),
+    ),
+  ].sort();
   if (normalized.length === 0) return null;
   return await sha256Hex(
     [category.trim().toLowerCase(), ...normalized].join("\n"),
@@ -117,7 +119,8 @@ export async function updateTroubleshootingMemory(
       fingerprint,
       current_memory: null,
       similar_incidents: [],
-      limitation: "Troubleshooting memory could not be updated for this analysis.",
+      limitation:
+        "Troubleshooting memory could not be updated for this analysis.",
     };
   }
 
@@ -146,7 +149,8 @@ export async function updateTroubleshootingMemory(
       fingerprint,
       current_memory: null,
       similar_incidents: [],
-      limitation: "The incident was recorded, but related memory could not be loaded.",
+      limitation:
+        "The incident was recorded, but related memory could not be loaded.",
     };
   }
 
