@@ -37,6 +37,8 @@ CREATE INDEX troubleshooting_memory_team_repo_category_seen_idx
   ON public.troubleshooting_memory(team_id, github_repo_id, category, last_seen_at DESC);
 CREATE INDEX troubleshooting_memory_team_trust_seen_idx
   ON public.troubleshooting_memory(team_id, trust_level, last_seen_at DESC);
+CREATE INDEX troubleshooting_memory_team_last_seen_idx
+  ON public.troubleshooting_memory(team_id, last_seen_at DESC);
 
 ALTER TABLE public.troubleshooting_memory ENABLE ROW LEVEL SECURITY;
 CREATE POLICY troubleshooting_memory_select_member
@@ -82,6 +84,8 @@ CREATE TABLE public.deployment_risk_assessments (
 
 CREATE INDEX deployment_risk_team_repo_assessed_idx
   ON public.deployment_risk_assessments(team_id, github_repo_id, assessed_at DESC);
+CREATE INDEX deployment_risk_team_assessed_idx
+  ON public.deployment_risk_assessments(team_id, assessed_at DESC);
 
 ALTER TABLE public.deployment_risk_assessments ENABLE ROW LEVEL SECURITY;
 CREATE POLICY deployment_risk_select_member
