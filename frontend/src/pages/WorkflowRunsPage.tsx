@@ -170,11 +170,18 @@ export default function WorkflowRunsPage() {
       setRepositories((repositoryRows ?? []) as Repository[]);
       setJobs((jobRows ?? []) as Job[]);
       setAnalyses((analysisRows ?? []) as Analysis[]);
-      setFixValidations(Object.fromEntries(
-        (analysisRows ?? [])
-          .filter((row) => row.github_job_id === null && row.fix_validation)
-          .map((row) => [Number(row.github_run_id), row.fix_validation as FixValidation]),
-      ));
+      const restoredFixValidations: Record<number, FixValidation> = {};
+      const seenRunIds = new Set<number>();
+      for (const row of analysisRows ?? []) {
+        if (row.github_job_id !== null) continue;
+        const runId = Number(row.github_run_id);
+        if (seenRunIds.has(runId)) continue;
+        seenRunIds.add(runId);
+        if (row.fix_validation) {
+          restoredFixValidations[runId] = row.fix_validation as FixValidation;
+        }
+      }
+      setFixValidations(restoredFixValidations);
     } catch (loadError) {
       if (!isCurrentRequest()) return;
       setRuns([]);
