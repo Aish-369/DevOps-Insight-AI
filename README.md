@@ -63,19 +63,23 @@ The frontend talks to Supabase using only a publishable/anon key. The service-ro
 
 ## Important deployment status
 
-**The frontend production deployment is READY, but the SaaS is NOT production-ready.** The deployed source is main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`. Supabase is ACTIVE_HEALTHY and all 11 deployed Edge Functions report ACTIVE.
+**Deployment is healthy at the platform level; end-to-end product acceptance is still incomplete.**
 
-- Production URL: `https://dev-ops-insight-ai.vercel.app`. Vercel SSO protection is disabled; Supabase application authentication and authorization remain enabled.
-- Hosted Supabase migration history contains 12 versions. The repository has 13 migration files, including one intentionally empty historical placeholder. Two Team Chat migration filenames have version differences from hosted history; do not run `supabase db push`, rewrite history, or reapply migrations until the discrepancy is reconciled.
-- GitHub integration is currently disconnected from a workspace: `github_installations`, `team_repositories`, and `workflow_runs` each contain zero rows.
-- Latest read-only webhook snapshot: 11,155 failed (`INSTALLATION_NOT_MAPPED`), 598 unmatched (`INSTALLATION_NOT_MAPPED`), and 1 processed. The deployed webhook function is ACTIVE but recent health checks reported a 100% failure rate across 62 requests.
-- Ten GitHub installation state records were previously verified expired/unconsumed; a fresh authenticated GitHub App installation callback is required. Do not replay or manually mark old events processed.
-- Current-main remediation PRs #52–#57 are open and unmerged. They contain private Realtime authorization, request correlation, AI log safety, controlled webhook recovery and login-origin fixes; none is deployed to production.
-- Live acceptance for GitHub OAuth/App installation, webhook ingestion, repository/workflow synchronization, two-workspace RBAC, private Realtime WebSockets, failure diagnosis and alert delivery remains incomplete.
-- Workspace invitations use one-time, seven-day copy-and-share links; Resend is not required. Live invitation lifecycle acceptance remains pending.
-- The original workspace foundation SQL is a documented reconstruction. The two hosted Team Chat migration version differences have not been proven byte-for-byte equivalent to repository files.
-- Supabase Free leaked-password protection is disabled (known plan limitation); no paid upgrade or billing change is planned.
-- See [the refreshed production readiness audit](docs/PRODUCTION-READINESS-AUDIT-2026-12-07.md) for the current PR reconciliation, live database counts, blockers and acceptance register.
+Latest verified production evidence (2026-12-14):
+- Production URL: `https://dev-ops-insight-ai.vercel.app` (landing page HTTP 200).
+- Main commit: `db77432ff4aff49c385d49e700c64eda2553a584`; Frontend CI, Edge Functions CI, Database Security CI and Vercel status passed.
+- Supabase project: ACTIVE_HEALTHY.
+- `analyze-failed-run`: ACTIVE, version 12; includes root-cause evidence comparison.
+- `dispatch-alerts`: ACTIVE, version 11; includes delivery-persistence safeguards.
+- PRs #67, #68, #69, #71 and #72 are merged.
+- Live database snapshot: 1 GitHub installation mapping, 1 repository mapping, 120 workflow runs and 0 persisted failure analyses.
+- Webhook snapshot: 13,364 failed, 598 unmatched and 804 processed events. Do not replay historical events until a bounded recovery process and installation ownership are verified.
+- Alert queue: 102 pending (83 recovered, 19 failure), all untouched; 3 sent. Do not dispatch the pending queue without recipient/source audit and explicit approval.
+- Supabase Security Advisor reports private `api_rate_limits` RLS with no client policies (deny-by-default) and leaked-password protection disabled (Free-plan limitation). Performance Advisor lists 30 unused-index candidates; do not remove them without workload evidence.
+
+**Not yet accepted:** authenticated GitHub OAuth/App callback, live webhook idempotency, controlled failing-run analysis, RBAC/two-workspace isolation, private Realtime authorization, alert scheduler/provider delivery, and the remaining advanced intelligence roadmap (Fix Validator, Troubleshooting Memory, Deployment Risk Predictor).
+
+See [the 2026-12-14 production readiness audit](docs/PRODUCTION-READINESS-AUDIT-2026-12-14.md) and [readiness register](docs/PRODUCTION-READINESS-REGISTER.md). A green CI run, ACTIVE Edge Function or HTTP 200 landing page is not proof of end-to-end production readiness.
 
 ## Getting started — frontend
 
