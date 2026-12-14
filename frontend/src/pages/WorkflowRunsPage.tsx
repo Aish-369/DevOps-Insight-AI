@@ -470,13 +470,20 @@ export default function WorkflowRunsPage() {
                 <section className="platform-analysis" aria-label="Deployment risk assessment">
                   <h3><Gauge size={14} /> Deployment risk · {riskByRun[run.github_run_id].risk_level.replace("_", " ")}</h3>
                   <p>
-                    Based on {riskByRun[run.github_run_id].sample_size} completed runs;
+                    Based on {riskByRun[run.github_run_id].sample_size} earlier completed runs
+                    ({riskByRun[run.github_run_id].failure_count} failed, {riskByRun[run.github_run_id].flaky_run_count} flaky);
                     historical failure rate: {riskByRun[run.github_run_id].historical_failure_rate === null
                       ? "unavailable"
                       : (Number(riskByRun[run.github_run_id].historical_failure_rate) * 100).toFixed(1) + "%"}.
                     This is historical data, not a calibrated deployment-failure probability.
                   </p>
                   {riskByRun[run.github_run_id].limitation && <p>{riskByRun[run.github_run_id].limitation}</p>}
+                  {riskByRun[run.github_run_id].evidence.length > 0 && (
+                    <>
+                      <h4>Assessment evidence</h4>
+                      <ul>{riskByRun[run.github_run_id].evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
                   {riskByRun[run.github_run_id].risk_factors.length > 0 && (
                     <>
                       <h4>Risk factors</h4>
@@ -550,6 +557,9 @@ export default function WorkflowRunsPage() {
                         <div key={item.id}>
                           <span className="platform-status platform-status-neutral">{item.trust_level}</span>
                           <p>{item.root_cause}</p>
+                          {item.fix_steps.length > 0 && (
+                            <ol>{item.fix_steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+                          )}
                           <small>Seen {item.occurrence_count} time(s)</small>
                         </div>
                       ))}
