@@ -47,7 +47,7 @@ type Analysis = {
 };
 
 type FixValidation = {
-  status: "blocked" | "review_required";
+  status: "blocked" | "review_required" | "no_recommendation";
   evidence_verified: string[];
   blocked_steps: string[];
   review_required_steps: string[];
@@ -335,7 +335,7 @@ export default function WorkflowRunsPage() {
                 <section className="platform-analysis" aria-label="AI fix validation">
                   <h3>Fix safety validation</h3>
                   <span className="platform-status platform-status-neutral">
-                    {fixValidations[run.github_run_id].status === "blocked" ? "Blocked — unsafe or unsupported" : "Human review required"}
+                    {fixValidations[run.github_run_id].status === "blocked" ? "Blocked — unsafe or unsupported" : fixValidations[run.github_run_id].status === "no_recommendation" ? "No safe fix proposed" : "Human review required"}
                   </span>
                   <p>{fixValidations[run.github_run_id].limitation}</p>
                   {fixValidations[run.github_run_id].evidence_verified.length > 0 && (
