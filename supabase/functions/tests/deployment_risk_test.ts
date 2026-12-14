@@ -85,9 +85,7 @@ Deno.test("deployment risk recognizes CI and infrastructure changes", () => {
   assertEquals(result.risk_level, "medium");
   assertEquals(result.changed_file_groups.includes("infrastructure_ci"), true);
   assertEquals(
-    result.recommended_checks.some((item) =>
-        item.includes("workflow YAML")
-    ),
+    result.recommended_checks.some((item) => item.includes("workflow YAML")),
     true,
   );
 });
