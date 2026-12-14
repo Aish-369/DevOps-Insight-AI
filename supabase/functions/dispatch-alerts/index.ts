@@ -16,6 +16,7 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
+import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
 import {
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
@@ -236,27 +237,41 @@ async function dispatchTeamAlerts(
         providerMessageId = await sendTelegramMessage(channel.target, summary);
       }
 
-      const { error: updateError } = await admin.from("alerts_sent")
-        .update({
-          status: "sent",
-          attempted_at: attemptedAt,
-          sent_at: new Date().toISOString(),
-          provider_message_id: providerMessageId,
-          failure_code: null,
-        })
-        .eq("id", alert.id)
-        .eq("team_id", teamId)
-        .eq("status", "sending")
-        .eq("attempt_count", nextAttempt);
+      const deliveryOutcome = await persistAlertDelivery(
+        () =>
+          admin.from("alerts_sent")
+            .update({
+              status: "sent",
+              attempted_at: attemptedAt,
+              sent_at: new Date().toISOString(),
+              provider_message_id: providerMessageId,
+              failure_code: null,
+            })
+            .eq("id", alert.id)
+            .eq("team_id", teamId)
+            .eq("status", "sending")
+            .eq("attempt_count", nextAttempt)
+            .select("id")
+            .maybeSingle(),
+        () =>
+          admin.from("alerts_sent")
+            .update({
+              status: "delivery_unknown",
+              failure_code: "DELIVERY_OUTCOME_UNKNOWN",
+            })
+            .eq("id", alert.id)
+            .eq("team_id", teamId)
+            .eq("status", "sending")
+            .eq("attempt_count", nextAttempt),
+        (unknownError) => {
+          console.error("Could not persist unknown alert delivery outcome", {
+            alertId: alert.id,
+            code: (unknownError as { code?: string }).code,
+          });
+        },
+      );
 
-      if (updateError) {
-        await admin.from("alerts_sent").update({
-          status: "delivery_unknown",
-          failure_code: "DELIVERY_OUTCOME_UNKNOWN",
-        }).eq("id", alert.id)
-          .eq("team_id", teamId)
-          .eq("status", "sending")
-          .eq("attempt_count", nextAttempt);
+      if (deliveryOutcome !== "sent") {
         failed += 1;
         continue;
       }
