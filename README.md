@@ -61,6 +61,10 @@
 
 The frontend talks to Supabase using only a publishable/anon key. The service-role key and all provider secrets remain in Edge Function/server configuration and are never Vite variables.
 
+## Advanced intelligence
+
+See [Advanced Intelligence Capabilities](docs/ADVANCED-INTELLIGENCE.md) for the troubleshooting memory trust model, deployment risk signals, security boundaries and release order.
+
 ## Important deployment status
 
 **Deployment is healthy at the platform level; end-to-end product acceptance is still incomplete.**
