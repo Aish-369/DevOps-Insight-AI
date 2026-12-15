@@ -193,7 +193,7 @@ jobs:
       - name: Persist Fix Validator results
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261214142000_persist_fix_validation_results.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215054821_persist_fix_validation_results.sql
 
       - name: Apply troubleshooting memory and deployment risk storage
         env:
