@@ -61,6 +61,7 @@ class CloudflareWorkersAIAdapter implements ModelAdapter {
       url,
       {
         method: "POST",
+        redirect: "error",
         headers: {
           authorization: "Bearer " + this.config.apiToken,
           "content-type": "application/json",
