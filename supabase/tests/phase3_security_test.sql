@@ -1020,7 +1020,7 @@ BEGIN
     8001,
     repeat('a', 64),
     'typescript',
-    'Compiler reported a type mismatch.',
+    'Older delayed analysis must not overwrite the newer diagnosis.',
     '["Inspect the compiler diagnostic."]'::jsonb,
     '["error TS2322: Type mismatch"]'::jsonb,
     NULL,
