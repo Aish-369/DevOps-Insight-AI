@@ -28,6 +28,10 @@ if (
   throw new Error("Scheduled alert workflow payload must contain only mode=all.");
 }
 
+if (!workflow.includes("vars.ALERT_SCHEDULER_ENABLED == 'true'")) {
+  throw new Error("Scheduled alert dispatch must remain disabled until explicitly enabled.");
+}
+
 if (!workflow.includes('--data-binary "$payload"')) {
   throw new Error("Scheduler request must send the validated payload using --data-binary.");
 }
