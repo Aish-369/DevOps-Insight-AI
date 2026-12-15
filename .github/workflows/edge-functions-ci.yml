@@ -37,6 +37,8 @@ jobs:
           cache: true
       - name: Install locked Deno dependencies
         run: deno install --frozen
+      - name: Validate function auth gateway configuration
+        run: deno run --allow-read ../../scripts/validate-edge-function-config.mjs
       - name: Check TypeScript
         run: deno task check
       - name: Lint Edge Functions
