@@ -850,4 +850,438 @@ BEGIN
 END
 $fix_validation_schema$;
 
+DO $advanced_intelligence_schema$
+DECLARE
+  memory_rls_enabled boolean;
+  risk_rls_enabled boolean;
+BEGIN
+  SELECT relrowsecurity INTO memory_rls_enabled
+  FROM pg_class
+  WHERE oid = 'public.troubleshooting_memory'::regclass;
+  SELECT relrowsecurity INTO risk_rls_enabled
+  FROM pg_class
+  WHERE oid = 'public.deployment_risk_assessments'::regclass;
+
+  IF memory_rls_enabled IS DISTINCT FROM true
+     OR risk_rls_enabled IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Advanced intelligence tables must enforce RLS';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.fix_verifications'::regclass
+      AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Fix verification evidence must enforce RLS';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'troubleshooting_memory_team_last_seen_idx'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'deployment_risk_team_assessed_idx'
+  ) THEN
+    RAISE EXCEPTION 'Team-scoped intelligence history indexes are missing';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.troubleshooting_memory', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.troubleshooting_memory', 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting memory client privileges are unsafe';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.deployment_risk_assessments', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.deployment_risk_assessments', 'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Deployment risk client privileges are unsafe';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'service_role', 'public.troubleshooting_memory', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.troubleshooting_memory', 'UPDATE'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.deployment_risk_assessments', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.deployment_risk_assessments', 'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Service role cannot persist advanced intelligence records';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.fix_verifications', 'SELECT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.fix_verifications', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.fix_verifications', 'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Fix verification evidence privileges are unsafe';
+  END IF;
+
+  IF has_function_privilege(
+    'authenticated',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) OR has_function_privilege(
+    'anon',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'service_role',
+    'public.record_troubleshooting_memory(uuid,bigint,text,text,text,jsonb,jsonb,uuid,bigint)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting memory RPC privileges are unsafe';
+  END IF;
+END
+$advanced_intelligence_schema$;
+
+
+-- Advanced intelligence: verify tenant isolation, RPC privileges and
+-- occurrence idempotency using synthetic rows inside this rolled-back test.
+DO $advanced_intelligence_schema$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.troubleshooting_memory_occurrences'::regclass
+      AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting occurrence ledger must enforce RLS';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.troubleshooting_memory_occurrences', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.troubleshooting_memory_occurrences', 'SELECT')
+     OR has_table_privilege('anon', 'public.troubleshooting_memory_occurrences', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.troubleshooting_memory_occurrences', 'INSERT') THEN
+    RAISE EXCEPTION 'Client roles can access internal troubleshooting occurrence ledger';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.troubleshooting_memory_occurrences', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.troubleshooting_memory_occurrences', 'SELECT') THEN
+    RAISE EXCEPTION 'Service role cannot maintain troubleshooting occurrence ledger';
+  END IF;
+END
+$advanced_intelligence_schema$;
+
+-- Give the first fixture an earlier completion time and add a newer run in
+-- the same workspace/repository. Re-analysis of either run must count once.
+UPDATE public.workflow_runs
+SET completed_at = now() - interval '1 day'
+WHERE github_run_id = 7001
+  AND team_id = '10000000-0000-0000-0000-000000000001';
+
+INSERT INTO public.workflow_runs(
+  github_run_id, team_id, github_repo_id, workflow_name,
+  run_number, status, conclusion, completed_at
+) VALUES (
+  7003, '10000000-0000-0000-0000-000000000001', 8001,
+  'CI', 11, 'completed', 'failure', now()
+), (
+  7004, '10000000-0000-0000-0000-000000000001', 8001,
+  'CI', 12, 'completed', 'failure', now() + interval '1 hour'
+);
+
+SET LOCAL ROLE service_role;
+DO $memory_occurrence_idempotency$
+DECLARE
+  memory_id uuid;
+  observed_count integer;
+  first_seen timestamptz;
+  last_seen timestamptz;
+  latest_run_id bigint;
+  stored_source_run_id bigint;
+  stored_root_cause text;
+  stored_trust_level text;
+  stored_fix_steps jsonb;
+BEGIN
+  memory_id := public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Compiler reported a type mismatch.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7003
+  );
+
+  -- A retry of the same run must not create a second occurrence.
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Compiler reported a type mismatch.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7003
+  );
+
+  -- A delayed analysis of an older run increases the count but cannot move
+  -- last_seen_at or last_seen_run_id backwards.
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Older delayed analysis must not overwrite the newer diagnosis.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7001
+  );
+
+  SELECT occurrence_count, first_seen_at, last_seen_at, last_seen_run_id,
+         source_run_id, root_cause
+  INTO observed_count, first_seen, last_seen, latest_run_id,
+       stored_source_run_id, stored_root_cause
+  FROM public.troubleshooting_memory
+  WHERE id = memory_id;
+
+  IF observed_count <> 2 THEN
+    RAISE EXCEPTION 'Memory occurrence count should be 2 after retry plus second run; got %', observed_count;
+  END IF;
+  IF latest_run_id <> 7003 OR stored_source_run_id <> 7003 THEN
+    RAISE EXCEPTION 'Delayed older analysis moved the latest source run backwards';
+  END IF;
+  IF stored_root_cause <> 'Compiler reported a type mismatch.' THEN
+    RAISE EXCEPTION 'Delayed older analysis overwrote the latest diagnosis';
+  END IF;
+  IF first_seen >= last_seen THEN
+    RAISE EXCEPTION 'Memory first_seen_at and last_seen_at do not preserve run chronology';
+  END IF;
+
+  -- A later observation cannot downgrade a human-verified memory record.
+  UPDATE public.troubleshooting_memory
+  SET trust_level = 'verified',
+      root_cause = 'Verified diagnosis from isolated regression tests.',
+      fix_steps = '["Verified safe remediation"]'::jsonb
+  WHERE id = memory_id;
+
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Newer unverified observation must not overwrite verified memory.',
+    '["Unverified suggestion"]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7004
+  );
+
+  SELECT occurrence_count, trust_level, root_cause, fix_steps,
+         source_run_id, last_seen_run_id
+  INTO observed_count, stored_trust_level, stored_root_cause, stored_fix_steps,
+       stored_source_run_id, latest_run_id
+  FROM public.troubleshooting_memory
+  WHERE id = memory_id;
+
+  IF observed_count <> 3 OR stored_trust_level <> 'verified'
+     OR stored_root_cause <> 'Verified diagnosis from isolated regression tests.'
+     OR stored_fix_steps <> '["Verified safe remediation"]'::jsonb
+     OR stored_source_run_id <> 7003 OR latest_run_id <> 7004 THEN
+    RAISE EXCEPTION 'A newer observation downgraded or overwrote verified memory';
+  END IF;
+
+  -- A workflow run cannot be recorded under another repository mapping.
+  BEGIN
+    PERFORM public.record_troubleshooting_memory(
+      '10000000-0000-0000-0000-000000000001',
+      8002,
+      repeat('b', 64),
+      'typescript',
+      'Invalid repository association.',
+      '[]'::jsonb,
+      '["error TS2322: Type mismatch"]'::jsonb,
+      NULL,
+      7001
+    );
+    RAISE EXCEPTION 'Memory RPC accepted a run/repository mismatch';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Source workflow run is not completed or does not belong to the supplied workspace repository' THEN
+      RAISE;
+    END IF;
+  END;
+END
+$memory_occurrence_idempotency$;
+RESET ROLE;
+
+
+-- Workspace RLS must isolate both advanced intelligence datasets.
+INSERT INTO public.github_installations(
+  installation_id, team_id, account_login, account_type
+) VALUES (
+  9003, '10000000-0000-0000-0000-000000000003', 'team-three', 'Organization'
+);
+INSERT INTO public.team_repositories(
+  github_repo_id, team_id, installation_id, full_name
+) VALUES (
+  8003, '10000000-0000-0000-0000-000000000003', 9003, 'team-three/service'
+);
+INSERT INTO public.workflow_runs(
+  github_run_id, team_id, github_repo_id, workflow_name,
+  run_number, status, conclusion, completed_at
+) VALUES (
+  7005, '10000000-0000-0000-0000-000000000003', 8003,
+  'CI', 1, 'completed', 'success', now()
+), (
+  7006, '10000000-0000-0000-0000-000000000003', 8003,
+  'CI', 2, 'completed', 'success', now() + interval '1 hour'
+);
+
+SET LOCAL ROLE service_role;
+DO $advanced_intelligence_tenant_fixtures$
+BEGIN
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000003',
+    8003,
+    repeat('c', 64),
+    'python',
+    'Team Three only incident.',
+    '["Inspect the isolated Python failure."]'::jsonb,
+    '["ModuleNotFoundError: fixture_module"]'::jsonb,
+    NULL,
+    7005
+  );
+
+  INSERT INTO public.deployment_risk_assessments(
+    team_id, github_repo_id, github_run_id, risk_level,
+    sample_size, failure_count, historical_failure_rate,
+    flaky_run_count, risk_factors, changed_files,
+    recommended_checks, evidence, limitation
+  ) VALUES
+  (
+    '10000000-0000-0000-0000-000000000001',
+    8001, 7003, 'medium', 5, 1, 0.2, 0,
+    '["Team One risk factor"]'::jsonb, '[]'::jsonb,
+    '["Team One check"]'::jsonb, '["Team One evidence"]'::jsonb, NULL
+  ),
+  (
+    '10000000-0000-0000-0000-000000000003',
+    8003, 7005, 'low', 12, 0, 0, 0,
+    '["Team Three risk factor"]'::jsonb, '[]'::jsonb,
+    '["Team Three check"]'::jsonb, '["Team Three evidence"]'::jsonb, NULL
+  );
+
+  INSERT INTO public.fix_verifications(
+    team_id, github_repo_id, original_run_id, verification_run_id,
+    status, commit_changed, original_commit_sha,
+    verification_commit_sha, evidence, limitation, actor_user_id
+  ) VALUES
+  (
+    '10000000-0000-0000-0000-000000000001',
+    8001, 7001, 7003, 'verification_failed', true,
+    repeat('a', 40), repeat('b', 40),
+    '["Team One verification evidence"]'::jsonb,
+    'Team One follow-up did not pass.',
+    '00000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '10000000-0000-0000-0000-000000000003',
+    8003, 7005, 7006, 'passed_after_change', true,
+    repeat('c', 40), repeat('d', 40),
+    '["Team Three verification evidence"]'::jsonb,
+    'Team Three follow-up passed after a new commit.',
+    '00000000-0000-0000-0000-000000000002'
+  );
+END
+$advanced_intelligence_tenant_fixtures$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-0000-0000-000000000001',
+  true
+);
+DO $advanced_intelligence_team_one_rls$
+BEGIN
+  IF (SELECT count(*) FROM public.troubleshooting_memory) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.troubleshooting_memory
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three troubleshooting memory';
+  END IF;
+  IF (SELECT count(*) FROM public.deployment_risk_assessments) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.deployment_risk_assessments
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three deployment risk assessments';
+  END IF;
+  IF (SELECT count(*) FROM public.fix_verifications) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.fix_verifications
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three fix verification records';
+  END IF;
+END
+$advanced_intelligence_team_one_rls$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-0000-0000-000000000002',
+  true
+);
+DO $advanced_intelligence_team_three_rls$
+BEGIN
+  IF (SELECT count(*) FROM public.troubleshooting_memory) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.troubleshooting_memory
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own troubleshooting memory';
+  END IF;
+  IF (SELECT count(*) FROM public.deployment_risk_assessments) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.deployment_risk_assessments
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own deployment risk assessment';
+  END IF;
+  IF (SELECT count(*) FROM public.fix_verifications) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.fix_verifications
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own fix verification record';
+  END IF;
+END
+$advanced_intelligence_team_three_rls$;
+RESET ROLE;
+
 ROLLBACK;
