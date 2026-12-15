@@ -987,6 +987,8 @@ DECLARE
   first_seen timestamptz;
   last_seen timestamptz;
   latest_run_id bigint;
+  stored_source_run_id bigint;
+  stored_root_cause text;
 BEGIN
   memory_id := public.record_troubleshooting_memory(
     '10000000-0000-0000-0000-000000000001',
@@ -1027,16 +1029,21 @@ BEGIN
     7001
   );
 
-  SELECT occurrence_count, first_seen_at, last_seen_at, last_seen_run_id
-  INTO observed_count, first_seen, last_seen, latest_run_id
+  SELECT occurrence_count, first_seen_at, last_seen_at, last_seen_run_id,
+         source_run_id, root_cause
+  INTO observed_count, first_seen, last_seen, latest_run_id,
+       stored_source_run_id, stored_root_cause
   FROM public.troubleshooting_memory
   WHERE id = memory_id;
 
   IF observed_count <> 2 THEN
     RAISE EXCEPTION 'Memory occurrence count should be 2 after retry plus second run; got %', observed_count;
   END IF;
-  IF latest_run_id <> 7003 THEN
-    RAISE EXCEPTION 'Delayed older analysis moved last_seen_run_id backwards';
+  IF latest_run_id <> 7003 OR stored_source_run_id <> 7003 THEN
+    RAISE EXCEPTION 'Delayed older analysis moved the latest source run backwards';
+  END IF;
+  IF stored_root_cause <> 'Compiler reported a type mismatch.' THEN
+    RAISE EXCEPTION 'Delayed older analysis overwrote the latest diagnosis';
   END IF;
   IF first_seen >= last_seen THEN
     RAISE EXCEPTION 'Memory first_seen_at and last_seen_at do not preserve run chronology';
