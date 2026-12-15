@@ -977,6 +977,9 @@ INSERT INTO public.workflow_runs(
 ) VALUES (
   7003, '10000000-0000-0000-0000-000000000001', 8001,
   'CI', 11, 'completed', 'failure', now()
+), (
+  7004, '10000000-0000-0000-0000-000000000001', 8001,
+  'CI', 12, 'completed', 'failure', now() + interval '1 hour'
 );
 
 SET LOCAL ROLE service_role;
@@ -989,6 +992,8 @@ DECLARE
   latest_run_id bigint;
   stored_source_run_id bigint;
   stored_root_cause text;
+  stored_trust_level text;
+  stored_fix_steps jsonb;
 BEGIN
   memory_id := public.record_troubleshooting_memory(
     '10000000-0000-0000-0000-000000000001',
@@ -1047,6 +1052,39 @@ BEGIN
   END IF;
   IF first_seen >= last_seen THEN
     RAISE EXCEPTION 'Memory first_seen_at and last_seen_at do not preserve run chronology';
+  END IF;
+
+  -- A later observation cannot downgrade a human-verified memory record.
+  UPDATE public.troubleshooting_memory
+  SET trust_level = 'verified',
+      root_cause = 'Verified diagnosis from isolated regression tests.',
+      fix_steps = '["Verified safe remediation"]'::jsonb
+  WHERE id = memory_id;
+
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Newer unverified observation must not overwrite verified memory.',
+    '["Unverified suggestion"]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7004
+  );
+
+  SELECT occurrence_count, trust_level, root_cause, fix_steps,
+         source_run_id, last_seen_run_id
+  INTO observed_count, stored_trust_level, stored_root_cause, stored_fix_steps,
+       stored_source_run_id, latest_run_id
+  FROM public.troubleshooting_memory
+  WHERE id = memory_id;
+
+  IF observed_count <> 3 OR stored_trust_level <> 'verified'
+     OR stored_root_cause <> 'Verified diagnosis from isolated regression tests.'
+     OR stored_fix_steps <> '["Verified safe remediation"]'::jsonb
+     OR stored_source_run_id <> 7003 OR latest_run_id <> 7004 THEN
+    RAISE EXCEPTION 'A newer observation downgraded or overwrote verified memory';
   END IF;
 
   -- A workflow run cannot be recorded under another repository mapping.
