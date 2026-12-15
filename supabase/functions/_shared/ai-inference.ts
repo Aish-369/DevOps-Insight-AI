@@ -29,10 +29,9 @@ export class InferenceService {
     fetchImpl: typeof fetch = fetch,
   ): Promise<InferenceResult | null> {
     for (const provider of this.providers) {
-      const adapter = provider.createAdapter();
-      if (!adapter) continue;
-
       try {
+        const adapter = provider.createAdapter();
+        if (!adapter) continue;
         const response = await adapter.infer(redactedLogs, fetchImpl);
         if (!response) continue;
         const analysis = parseAnalysis(response, redactedLogs);
