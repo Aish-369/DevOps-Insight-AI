@@ -463,11 +463,26 @@ export default function WorkflowRunsPage() {
                                   <ul>{jobAnalysis.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
                                 </>
                               )}
-                              {jobAnalysis.fix_steps?.length > 0 && (
+                              {jobAnalysis.fix_validation && (
                                 <>
-                                  <h4>How to fix</h4>
-                                  <ol>{jobAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                                  <h4>Fix safety validation · {jobAnalysis.fix_validation.status.replace("_", " ")}</h4>
+                                  <p>{jobAnalysis.fix_validation.limitation}</p>
+                                  {jobAnalysis.fix_validation.review_required_steps.length > 0 && (
+                                    <>
+                                      <h4>Steps requiring human review</h4>
+                                      <ol>{jobAnalysis.fix_validation.review_required_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                                    </>
+                                  )}
+                                  {jobAnalysis.fix_validation.blocked_steps.length > 0 && (
+                                    <>
+                                      <h4>Blocked recommendations</h4>
+                                      <ul>{jobAnalysis.fix_validation.blocked_steps.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                                    </>
+                                  )}
                                 </>
+                              )}
+                              {!jobAnalysis.fix_validation && jobAnalysis.fix_steps.length > 0 && (
+                                <p>Remediation has not passed the safety validator and is hidden. Re-run the analysis before reviewing any suggested action.</p>
                               )}
                             </div>
                           )}
@@ -630,11 +645,8 @@ export default function WorkflowRunsPage() {
                       <ul>{runAnalysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
                     </>
                   )}
-                  {runAnalysis.fix_steps?.length > 0 && (
-                    <>
-                      <h3>Suggested next steps</h3>
-                      <ol>{runAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
-                    </>
+                  {!runAnalysis.fix_validation && runAnalysis.fix_steps.length > 0 && (
+                    <p>Remediation has not passed the safety validator and is hidden. Re-run the analysis before reviewing any suggested action.</p>
                   )}
                 </div>
               )}
