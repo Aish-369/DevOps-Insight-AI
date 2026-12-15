@@ -63,6 +63,24 @@ Deno.test("inference service falls back after invalid provider output", async ()
   assertEquals(result?.model, "fallback-provider:good-model");
 });
 
+Deno.test("inference service continues when provider configuration throws", async () => {
+  const service = new InferenceService([
+    {
+      name: "misconfigured-provider",
+      createAdapter() {
+        throw new Error("private configuration detail");
+      },
+    },
+    provider("fallback-provider", adapter("good-model", validResponse)),
+  ]);
+
+  const result = await service.analyze(
+    "src/app.ts: error TS2322: Type mismatch",
+  );
+
+  assertEquals(result?.provider, "fallback-provider");
+});
+
 Deno.test("inference service returns null when every provider is unavailable", async () => {
   const service = new InferenceService([
     provider("first", adapter("first-model", null)),
