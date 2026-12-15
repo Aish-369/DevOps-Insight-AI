@@ -28,8 +28,11 @@ if (
   throw new Error("Scheduled alert workflow payload must contain only mode=all.");
 }
 
-if (!workflow.includes("vars.ALERT_SCHEDULER_ENABLED == 'true'")) {
-  throw new Error("Scheduled alert dispatch must remain disabled until explicitly enabled.");
+if (
+  !workflow.includes("vars.DEVOPS_INSIGHT_ALERT_SCHEDULER_ENABLED == 'true'") ||
+  !workflow.includes("vars.DEVOPS_INSIGHT_ALERT_BACKLOG_REVIEWED == 'true'")
+) {
+  throw new Error("Scheduled alert dispatch must remain disabled until explicitly enabled after backlog review.");
 }
 
 if (!workflow.includes('--data-binary "$payload"')) {
