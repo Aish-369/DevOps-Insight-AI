@@ -50,15 +50,20 @@ function classifyChangedFile(path: string): string[] {
 export function assessDeploymentRisk(
   input: DeploymentRiskInput,
 ): DeploymentRiskResult {
-  const sampleSize = Math.max(0, Math.trunc(input.sampleSize));
+  const asNonNegativeInteger = (value: number): number =>
+    Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+  const sampleSize = asNonNegativeInteger(input.sampleSize);
   const failureCount = Math.min(
     sampleSize,
-    Math.max(0, Math.trunc(input.failureCount)),
+    asNonNegativeInteger(input.failureCount),
   );
-  const flakyRunCount = Math.max(0, Math.trunc(input.flakyRunCount));
-  const recentFailureCount = Math.max(
-    0,
-    Math.trunc(input.recentFailureCount),
+  const flakyRunCount = Math.min(
+    sampleSize,
+    asNonNegativeInteger(input.flakyRunCount),
+  );
+  const recentFailureCount = Math.min(
+    Math.min(10, sampleSize),
+    asNonNegativeInteger(input.recentFailureCount),
   );
   const historicalFailureRate = sampleSize > 0
     ? failureCount / sampleSize
