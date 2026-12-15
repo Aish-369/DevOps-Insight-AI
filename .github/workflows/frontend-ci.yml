@@ -3,6 +3,7 @@ name: Frontend CI
 on:
   push:
     branches:
+      - 'feat/**'
       - main
       - review/database-hardening-and-index-coverage
       - codex/phase1-foundation-2026-11-24
