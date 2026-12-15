@@ -937,4 +937,132 @@ BEGIN
 END
 $advanced_intelligence_schema$;
 
+
+-- Advanced intelligence: verify tenant isolation, RPC privileges and
+-- occurrence idempotency using synthetic rows inside this rolled-back test.
+DO $advanced_intelligence_schema$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.troubleshooting_memory_occurrences'::regclass
+      AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Troubleshooting occurrence ledger must enforce RLS';
+  END IF;
+
+  IF has_table_privilege('anon', 'public.troubleshooting_memory_occurrences', 'SELECT')
+     OR has_table_privilege('authenticated', 'public.troubleshooting_memory_occurrences', 'SELECT')
+     OR has_table_privilege('anon', 'public.troubleshooting_memory_occurrences', 'INSERT')
+     OR has_table_privilege('authenticated', 'public.troubleshooting_memory_occurrences', 'INSERT') THEN
+    RAISE EXCEPTION 'Client roles can access internal troubleshooting occurrence ledger';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.troubleshooting_memory_occurrences', 'INSERT')
+     OR NOT has_table_privilege('service_role', 'public.troubleshooting_memory_occurrences', 'SELECT') THEN
+    RAISE EXCEPTION 'Service role cannot maintain troubleshooting occurrence ledger';
+  END IF;
+END
+$advanced_intelligence_schema$;
+
+-- Give the first fixture an earlier completion time and add a newer run in
+-- the same workspace/repository. Re-analysis of either run must count once.
+UPDATE public.workflow_runs
+SET completed_at = now() - interval '1 day'
+WHERE github_run_id = 7001
+  AND team_id = '10000000-0000-0000-0000-000000000001';
+
+INSERT INTO public.workflow_runs(
+  github_run_id, team_id, github_repo_id, workflow_name,
+  run_number, status, conclusion, completed_at
+) VALUES (
+  7003, '10000000-0000-0000-0000-000000000001', 8001,
+  'CI', 11, 'completed', 'failure', now()
+);
+
+SET LOCAL ROLE service_role;
+DO $memory_occurrence_idempotency$
+DECLARE
+  memory_id uuid;
+  observed_count integer;
+  first_seen timestamptz;
+  last_seen timestamptz;
+  latest_run_id bigint;
+BEGIN
+  memory_id := public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Compiler reported a type mismatch.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7003
+  );
+
+  -- A retry of the same run must not create a second occurrence.
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Compiler reported a type mismatch.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7003
+  );
+
+  -- A delayed analysis of an older run increases the count but cannot move
+  -- last_seen_at or last_seen_run_id backwards.
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000001',
+    8001,
+    repeat('a', 64),
+    'typescript',
+    'Compiler reported a type mismatch.',
+    '["Inspect the compiler diagnostic."]'::jsonb,
+    '["error TS2322: Type mismatch"]'::jsonb,
+    NULL,
+    7001
+  );
+
+  SELECT occurrence_count, first_seen_at, last_seen_at, last_seen_run_id
+  INTO observed_count, first_seen, last_seen, latest_run_id
+  FROM public.troubleshooting_memory
+  WHERE id = memory_id;
+
+  IF observed_count <> 2 THEN
+    RAISE EXCEPTION 'Memory occurrence count should be 2 after retry plus second run; got %', observed_count;
+  END IF;
+  IF latest_run_id <> 7003 THEN
+    RAISE EXCEPTION 'Delayed older analysis moved last_seen_run_id backwards';
+  END IF;
+  IF first_seen >= last_seen THEN
+    RAISE EXCEPTION 'Memory first_seen_at and last_seen_at do not preserve run chronology';
+  END IF;
+
+  -- A workflow run cannot be recorded under another repository mapping.
+  BEGIN
+    PERFORM public.record_troubleshooting_memory(
+      '10000000-0000-0000-0000-000000000001',
+      8002,
+      repeat('b', 64),
+      'typescript',
+      'Invalid repository association.',
+      '[]'::jsonb,
+      '["error TS2322: Type mismatch"]'::jsonb,
+      NULL,
+      7001
+    );
+    RAISE EXCEPTION 'Memory RPC accepted a run/repository mismatch';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM = 'Memory RPC accepted a run/repository mismatch' THEN
+      RAISE;
+    END IF;
+  END;
+END
+$memory_occurrence_idempotency$;
+RESET ROLE;
+
 ROLLBACK;
