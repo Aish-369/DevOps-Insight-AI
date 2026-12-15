@@ -1102,7 +1102,7 @@ BEGIN
     );
     RAISE EXCEPTION 'Memory RPC accepted a run/repository mismatch';
   EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM = 'Memory RPC accepted a run/repository mismatch' THEN
+    IF SQLERRM <> 'Source workflow run is not completed or does not belong to the supplied workspace repository' THEN
       RAISE;
     END IF;
   END;
