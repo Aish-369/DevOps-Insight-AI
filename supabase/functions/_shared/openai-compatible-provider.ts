@@ -91,6 +91,7 @@ class OpenAICompatibleAdapter implements ModelAdapter {
       this.config.baseUrl + "/chat/completions",
       {
         method: "POST",
+        redirect: "error",
         headers,
         body: JSON.stringify({
           model: this.config.model,
