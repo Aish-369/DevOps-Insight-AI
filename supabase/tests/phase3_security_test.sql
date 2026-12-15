@@ -1110,4 +1110,113 @@ END
 $memory_occurrence_idempotency$;
 RESET ROLE;
 
+
+-- Workspace RLS must isolate both advanced intelligence datasets.
+INSERT INTO public.github_installations(
+  installation_id, team_id, account_login, account_type
+) VALUES (
+  9003, '10000000-0000-0000-0000-000000000003', 'team-three', 'Organization'
+);
+INSERT INTO public.team_repositories(
+  github_repo_id, team_id, installation_id, full_name
+) VALUES (
+  8003, '10000000-0000-0000-0000-000000000003', 9003, 'team-three/service'
+);
+INSERT INTO public.workflow_runs(
+  github_run_id, team_id, github_repo_id, workflow_name,
+  run_number, status, conclusion, completed_at
+) VALUES (
+  7005, '10000000-0000-0000-0000-000000000003', 8003,
+  'CI', 1, 'completed', 'success', now()
+);
+
+SET LOCAL ROLE service_role;
+DO $advanced_intelligence_tenant_fixtures$
+BEGIN
+  PERFORM public.record_troubleshooting_memory(
+    '10000000-0000-0000-0000-000000000003',
+    8003,
+    repeat('c', 64),
+    'python',
+    'Team Three only incident.',
+    '["Inspect the isolated Python failure."]'::jsonb,
+    '["ModuleNotFoundError: fixture_module"]'::jsonb,
+    NULL,
+    7005
+  );
+
+  INSERT INTO public.deployment_risk_assessments(
+    team_id, github_repo_id, github_run_id, risk_level,
+    sample_size, failure_count, historical_failure_rate,
+    flaky_run_count, risk_factors, changed_files,
+    recommended_checks, evidence, limitation
+  ) VALUES
+  (
+    '10000000-0000-0000-0000-000000000001',
+    8001, 7003, 'medium', 5, 1, 0.2, 0,
+    '["Team One risk factor"]'::jsonb, '[]'::jsonb,
+    '["Team One check"]'::jsonb, '["Team One evidence"]'::jsonb, NULL
+  ),
+  (
+    '10000000-0000-0000-0000-000000000003',
+    8003, 7005, 'low', 12, 0, 0, 0,
+    '["Team Three risk factor"]'::jsonb, '[]'::jsonb,
+    '["Team Three check"]'::jsonb, '["Team Three evidence"]'::jsonb, NULL
+  );
+END
+$advanced_intelligence_tenant_fixtures$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-0000-0000-000000000001',
+  true
+);
+DO $advanced_intelligence_team_one_rls$
+BEGIN
+  IF (SELECT count(*) FROM public.troubleshooting_memory) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.troubleshooting_memory
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three troubleshooting memory';
+  END IF;
+  IF (SELECT count(*) FROM public.deployment_risk_assessments) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.deployment_risk_assessments
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three deployment risk assessments';
+  END IF;
+END
+$advanced_intelligence_team_one_rls$;
+RESET ROLE;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-0000-0000-000000000002',
+  true
+);
+DO $advanced_intelligence_team_three_rls$
+BEGIN
+  IF (SELECT count(*) FROM public.troubleshooting_memory) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.troubleshooting_memory
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own troubleshooting memory';
+  END IF;
+  IF (SELECT count(*) FROM public.deployment_risk_assessments) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.deployment_risk_assessments
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own deployment risk assessment';
+  END IF;
+END
+$advanced_intelligence_team_three_rls$;
+RESET ROLE;
+
 ROLLBACK;
