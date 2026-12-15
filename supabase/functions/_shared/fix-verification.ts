@@ -101,14 +101,16 @@ export function evaluateFixVerification(
 
   evidence.push(
     commitChanged
-      ? `Commit changed from ${original.head_sha.slice(0, 12)} to ${verification.head_sha.slice(0, 12)}.`
-      : `Both successful and failed runs used commit ${verification.head_sha.slice(0, 12)}.`,
+      ? `Commit changed from ${original.head_sha.slice(0, 12)} to ${
+        verification.head_sha.slice(0, 12)
+      }.`
+      : `Both successful and failed runs used commit ${
+        verification.head_sha.slice(0, 12)
+      }.`,
   );
 
   return {
-    status: commitChanged
-      ? "passed_after_change"
-      : "recovered_without_change",
+    status: commitChanged ? "passed_after_change" : "recovered_without_change",
     commit_changed: commitChanged,
     original_commit_sha: original.head_sha,
     verification_commit_sha: verification.head_sha,
