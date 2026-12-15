@@ -47,3 +47,9 @@ verify_jwt = false
 
 [functions.revoke-team-invitation]
 verify_jwt = false
+
+[functions.assess-deployment-risk]
+verify_jwt = false
+
+[functions.verify-fix]
+verify_jwt = false
