@@ -33,6 +33,12 @@ export function evaluateFixVerification(
   verification: VerificationRunSnapshot,
 ): FixVerificationResult {
   const evidence: string[] = [];
+  const originalCompletedAt = original.completed_at
+    ? Date.parse(original.completed_at)
+    : Number.NaN;
+  const verificationCompletedAt = verification.completed_at
+    ? Date.parse(verification.completed_at)
+    : Number.NaN;
 
   if (
     original.github_run_id === verification.github_run_id ||
@@ -44,9 +50,9 @@ export function evaluateFixVerification(
     !["success", "failure", "timed_out"].includes(
       verification.conclusion ?? "",
     ) ||
-    !original.completed_at ||
-    !verification.completed_at ||
-    Date.parse(verification.completed_at) <= Date.parse(original.completed_at)
+    !Number.isFinite(originalCompletedAt) ||
+    !Number.isFinite(verificationCompletedAt) ||
+    verificationCompletedAt <= originalCompletedAt
   ) {
     return {
       status: "insufficient_data",
