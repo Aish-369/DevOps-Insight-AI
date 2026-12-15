@@ -868,6 +868,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.fix_verifications'::regclass
+      AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Fix verification evidence must enforce RLS';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_indexes
     WHERE schemaname = 'public'
       AND indexname = 'troubleshooting_memory_team_last_seen_idx'
@@ -917,6 +925,24 @@ BEGIN
     'service_role', 'public.deployment_risk_assessments', 'UPDATE'
   ) THEN
     RAISE EXCEPTION 'Service role cannot persist advanced intelligence records';
+  END IF;
+
+  IF NOT has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'SELECT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'INSERT'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'UPDATE'
+  ) OR has_table_privilege(
+    'authenticated', 'public.fix_verifications', 'DELETE'
+  ) OR has_table_privilege(
+    'anon', 'public.fix_verifications', 'SELECT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.fix_verifications', 'INSERT'
+  ) OR NOT has_table_privilege(
+    'service_role', 'public.fix_verifications', 'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Fix verification evidence privileges are unsafe';
   END IF;
 
   IF has_function_privilege(
@@ -1128,6 +1154,9 @@ INSERT INTO public.workflow_runs(
 ) VALUES (
   7005, '10000000-0000-0000-0000-000000000003', 8003,
   'CI', 1, 'completed', 'success', now()
+), (
+  7006, '10000000-0000-0000-0000-000000000003', 8003,
+  'CI', 2, 'completed', 'success', now() + interval '1 hour'
 );
 
 SET LOCAL ROLE service_role;
@@ -1163,6 +1192,28 @@ BEGIN
     '["Team Three risk factor"]'::jsonb, '[]'::jsonb,
     '["Team Three check"]'::jsonb, '["Team Three evidence"]'::jsonb, NULL
   );
+
+  INSERT INTO public.fix_verifications(
+    team_id, github_repo_id, original_run_id, verification_run_id,
+    status, commit_changed, original_commit_sha,
+    verification_commit_sha, evidence, limitation, actor_user_id
+  ) VALUES
+  (
+    '10000000-0000-0000-0000-000000000001',
+    8001, 7001, 7003, 'verification_failed', true,
+    repeat('a', 40), repeat('b', 40),
+    '["Team One verification evidence"]'::jsonb,
+    'Team One follow-up did not pass.',
+    '00000000-0000-0000-0000-000000000001'
+  ),
+  (
+    '10000000-0000-0000-0000-000000000003',
+    8003, 7005, 7006, 'passed_after_change', true,
+    repeat('c', 40), repeat('d', 40),
+    '["Team Three verification evidence"]'::jsonb,
+    'Team Three follow-up passed after a new commit.',
+    '00000000-0000-0000-0000-000000000002'
+  );
 END
 $advanced_intelligence_tenant_fixtures$;
 RESET ROLE;
@@ -1189,6 +1240,13 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'Team One can read Team Three deployment risk assessments';
   END IF;
+  IF (SELECT count(*) FROM public.fix_verifications) <> 1
+     OR EXISTS (
+       SELECT 1 FROM public.fix_verifications
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team One can read Team Three fix verification records';
+  END IF;
 END
 $advanced_intelligence_team_one_rls$;
 RESET ROLE;
@@ -1214,6 +1272,13 @@ BEGIN
        WHERE team_id = '10000000-0000-0000-0000-000000000003'
      ) THEN
     RAISE EXCEPTION 'Team Three owner cannot read only their own deployment risk assessment';
+  END IF;
+  IF (SELECT count(*) FROM public.fix_verifications) <> 1
+     OR NOT EXISTS (
+       SELECT 1 FROM public.fix_verifications
+       WHERE team_id = '10000000-0000-0000-0000-000000000003'
+     ) THEN
+    RAISE EXCEPTION 'Team Three owner cannot read only their own fix verification record';
   END IF;
 END
 $advanced_intelligence_team_three_rls$;
