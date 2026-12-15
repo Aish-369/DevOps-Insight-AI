@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workflowPath = resolve(repositoryRoot, ".github/workflows/scheduled-alert-dispatch.yml");
 const workflow = readFileSync(workflowPath, "utf8");
-const payloadMatch = workflow.match(/^\\s*payload='([^']+)'$/m);
+const payloadMatch = workflow.match(/^\s*payload='([^']+)'$/m);
 
 if (!payloadMatch) {
   throw new Error("Scheduled alert workflow must define a single-quoted JSON payload.");
