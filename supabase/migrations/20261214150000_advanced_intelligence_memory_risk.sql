@@ -208,16 +208,22 @@ BEGIN
   ON CONFLICT (team_id, github_repo_id, error_fingerprint)
   DO UPDATE SET
     category = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.category ELSE current_memory.category END,
     root_cause = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.root_cause ELSE current_memory.root_cause END,
     fix_steps = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.fix_steps ELSE current_memory.fix_steps END,
     evidence = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.evidence ELSE current_memory.evidence END,
     source_analysis_id = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.source_analysis_id ELSE current_memory.source_analysis_id END,
     source_run_id = CASE WHEN current_memory.trust_level = 'observed'
+        AND EXCLUDED.last_seen_at >= current_memory.last_seen_at
       THEN EXCLUDED.source_run_id ELSE current_memory.source_run_id END
   RETURNING id INTO saved_id;
 
