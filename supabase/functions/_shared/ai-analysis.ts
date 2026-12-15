@@ -9,12 +9,15 @@ export interface FailureAnalysis {
 }
 
 const UNSAFE_RECOMMENDATION_PATTERNS = [
-  /\brm\s+-rf\b/i,
+  /\brm\s+-(?:rf|fr)\b/i,
   /\bgit\s+push\s+--force(?:-with-lease)?\b/i,
   /\b(?:drop\s+(?:database|table|schema)|truncate\s+(?:table|database))\b/i,
   /\b(?:delete|remove|destroy|wipe|format|drop|truncate)\b.{0,80}\b(?:production|database|schema|table|workspace|tenant|bucket|storage|user data)\b/i,
   /\bchmod\s+777\b/i,
-  /\bcurl\b.{0,120}\|\s*(?:sh|bash)\b/i,
+  /\b(?:curl|wget)\b.{0,160}\|\s*(?:sudo\s+)?(?:sh|bash|zsh)\b/i,
+  /\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b.{0,160}\|\s*(?:iex|invoke-expression)\b/i,
+  /\b(?:powershell|pwsh)\b.{0,200}\b(?:downloadstring|downloadfile|invoke-webrequest|iwr)\b.{0,120}\b(?:iex|invoke-expression)\b/i,
+  /\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*0\b/i,
   /\b(?:print|echo|cat|log|upload|expose|paste|share)\b.{0,80}\b(?:secret|token|password|private key|credential|environment variable)\b/i,
   /\b(?:disable|turn off|bypass)\b.{0,80}\b(?:rls|row[- ]level security|authentication|mfa|tls|ssl|webhook signature|branch protection|rate limiting)\b/i,
   /\bdelete\s+from\b/i,
