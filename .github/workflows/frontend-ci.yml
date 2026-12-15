@@ -55,6 +55,8 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Check Vite security floor
         run: npm run security:check
+      - name: Validate scheduled alert payload
+        run: node ../scripts/validate-alert-scheduler.mjs
       - name: Run foundation tests
         run: npm test
       - name: Run ESLint
