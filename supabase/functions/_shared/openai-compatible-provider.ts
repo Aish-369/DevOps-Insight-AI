@@ -28,13 +28,9 @@ function getConfig(): ProviderConfig | null {
       parsed.password ||
       parsed.search ||
       parsed.hash ||
-      parsed.hostname.toLowerCase() !== allowedHost ||
-      parsed.hostname === "localhost" ||
-      parsed.hostname.endsWith(".local") ||
-      /^127\./.test(parsed.hostname) ||
-      /^10\./.test(parsed.hostname) ||
-      /^192\.168\./.test(parsed.hostname) ||
-      /^169\.254\./.test(parsed.hostname)
+      !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
+        .test(parsed.hostname) ||
+      parsed.hostname.toLowerCase() !== allowedHost
     ) return null;
     return {
       baseUrl: parsed.toString().replace(/\/$/, ""),
