@@ -3,6 +3,7 @@ name: Frontend CI
 on:
   push:
     branches:
+      - 'feat/**'
       - main
       - review/database-hardening-and-index-coverage
       - codex/phase1-foundation-2026-11-24
@@ -12,7 +13,6 @@ on:
   pull_request:
     branches:
       - main
-      - docs/refresh-production-readiness-2026-12-14
       - codex/phase1-foundation-2026-11-24
       - codex/phase2-auth-lifecycle-2026-11-24
   workflow_dispatch:

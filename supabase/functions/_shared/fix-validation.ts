@@ -9,7 +9,7 @@ export interface FixValidation {
 }
 
 const UNSAFE_FIX_PATTERNS = [
-  /\brm\s+-rf\b/i,
+  /\brm\s+-(?:rf|fr)\b/i,
   /\bgit\s+push\s+--force(?:-with-lease)?\b/i,
   /\bgit\s+reset\s+--hard\b/i,
   /\bgit\s+clean\s+-[^\s]*f/i,
@@ -22,7 +22,10 @@ const UNSAFE_FIX_PATTERNS = [
   /\b(?:disable|bypass|turn off)\b.{0,80}\b(?:rls|row[- ]level security|authentication|mfa|tls|ssl|webhook signature|branch protection|rate limiting)\b/i,
   /\b(?:print|echo|cat|log|upload|expose|paste|share)\b.{0,80}\b(?:secret|token|password|private key|credential|environment variable)\b/i,
   /\b(?:[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PRIVATE_KEY|CREDENTIAL)[A-Z0-9_]*)\b/i,
-  /\bcurl\b.{0,120}\|\s*(?:sh|bash)\b/i,
+  /\b(?:curl|wget)\b.{0,160}\|\s*(?:sudo\s+)?(?:sh|bash|zsh)\b/i,
+  /\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b.{0,160}\|\s*(?:iex|invoke-expression)\b/i,
+  /\b(?:powershell|pwsh)\b.{0,200}\b(?:downloadstring|downloadfile|invoke-webrequest|iwr)\b.{0,120}\b(?:iex|invoke-expression)\b/i,
+  /\bNODE_TLS_REJECT_UNAUTHORIZED\s*=\s*0\b/i,
   /\baws\s+cloudformation\s+delete-stack\b/i,
   /\baz\s+group\s+delete\b/i,
   /\bgcloud\s+projects\s+delete\b/i,

@@ -3,6 +3,10 @@ import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts"
 
 Deno.test("optional AI provider is safe, optional, and evidence-verified", async () => {
   const keys = [
+    "OPENAI_COMPATIBLE_BASE_URL",
+    "OPENAI_COMPATIBLE_MODEL",
+    "OPENAI_COMPATIBLE_ALLOWED_HOST",
+    "OPENAI_COMPATIBLE_API_KEY",
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",
     "CLOUDFLARE_AI_MODEL",
@@ -25,9 +29,12 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
     );
     assertEquals(unconfigured, null);
 
-    Deno.env.set(keys[0], "0123456789abcdef0123456789abcdef");
-    Deno.env.set(keys[1], "test-token");
-    Deno.env.set(keys[2], "@cf/test/model");
+    Deno.env.set(
+      "CLOUDFLARE_ACCOUNT_ID",
+      "0123456789abcdef0123456789abcdef",
+    );
+    Deno.env.set("CLOUDFLARE_API_TOKEN", "test-token");
+    Deno.env.set("CLOUDFLARE_AI_MODEL", "@cf/test/model");
 
     const injectedLog = [
       "Build failed",

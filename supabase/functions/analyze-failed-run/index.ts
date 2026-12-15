@@ -17,6 +17,7 @@ import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
 import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
 import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
 import { validateFixPlan } from "../_shared/fix-validation.ts";
+import { updateTroubleshootingMemory } from "../_shared/troubleshooting-memory.ts";
 
 const MAX_LOG_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_LOG_TEXT_CHARS = 120_000;
@@ -350,6 +351,17 @@ Deno.serve(async (request: Request) => {
           error_name: validationSaveError?.name ?? "ROW_NOT_UPDATED",
         });
       }
+      const troubleshootingMemory = await updateTroubleshootingMemory({
+        admin: context.admin,
+        teamId,
+        repositoryId: Number(run.github_repo_id),
+        analysisId: String(previous.id),
+        runId,
+        category: String(previous.category ?? "unknown"),
+        rootCause: String(previous.cause ?? ""),
+        safeFixSteps: fixValidation.review_required_steps,
+        verifiedEvidence: fixValidation.evidence_verified,
+      });
       return jsonResponse(request, {
         ok: true,
         reused: true,
@@ -357,6 +369,7 @@ Deno.serve(async (request: Request) => {
         fix_validation: fixValidation,
         fix_validation_persisted: !validationSaveError &&
           Boolean(validationSaved),
+        troubleshooting_memory: troubleshootingMemory,
         root_cause_comparison: rootCauseComparison,
       });
     }
@@ -443,6 +456,18 @@ Deno.serve(async (request: Request) => {
       );
     }
 
+    const troubleshootingMemory = await updateTroubleshootingMemory({
+      admin: context.admin,
+      teamId,
+      repositoryId: Number(run.github_repo_id),
+      analysisId: String(saved.id),
+      runId,
+      category: analysis.category,
+      rootCause: analysis.cause,
+      safeFixSteps: fixValidation.review_required_steps,
+      verifiedEvidence: fixValidation.evidence_verified,
+    });
+
     await writeAudit(
       context.admin,
       teamId,
@@ -463,6 +488,7 @@ Deno.serve(async (request: Request) => {
         analysis: saved,
         fix_validation: fixValidation,
         fix_validation_persisted: true,
+        troubleshooting_memory: troubleshootingMemory,
         root_cause_comparison: rootCauseComparison,
       },
       201,
