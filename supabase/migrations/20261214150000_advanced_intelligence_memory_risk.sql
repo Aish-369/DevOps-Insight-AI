@@ -14,7 +14,7 @@ CREATE TABLE public.troubleshooting_memory (
     CHECK (jsonb_typeof(evidence) = 'array'),
   trust_level text NOT NULL DEFAULT 'observed'
     CHECK (trust_level IN ('observed', 'verified', 'rejected')),
-  occurrence_count integer NOT NULL DEFAULT 1 CHECK (occurrence_count > 0),
+  occurrence_count integer NOT NULL DEFAULT 0 CHECK (occurrence_count >= 0),
   source_analysis_id uuid,
   source_run_id bigint NOT NULL,
   last_seen_run_id bigint NOT NULL,
@@ -33,12 +33,28 @@ CREATE TABLE public.troubleshooting_memory (
     REFERENCES public.workflow_runs(github_run_id, team_id) ON DELETE CASCADE
 );
 
+-- Keep one durable record per workflow run so retries and out-of-order
+-- re-analysis cannot inflate an incident's occurrence count.
+CREATE TABLE public.troubleshooting_memory_occurrences (
+  memory_id uuid NOT NULL,
+  team_id uuid NOT NULL,
+  github_run_id bigint NOT NULL,
+  observed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (memory_id, team_id, github_run_id),
+  FOREIGN KEY (memory_id, team_id)
+    REFERENCES public.troubleshooting_memory(id, team_id) ON DELETE CASCADE,
+  FOREIGN KEY (github_run_id, team_id)
+    REFERENCES public.workflow_runs(github_run_id, team_id) ON DELETE CASCADE
+);
+
 CREATE INDEX troubleshooting_memory_team_repo_category_seen_idx
   ON public.troubleshooting_memory(team_id, github_repo_id, category, last_seen_at DESC);
 CREATE INDEX troubleshooting_memory_team_trust_seen_idx
   ON public.troubleshooting_memory(team_id, trust_level, last_seen_at DESC);
 CREATE INDEX troubleshooting_memory_team_last_seen_idx
   ON public.troubleshooting_memory(team_id, last_seen_at DESC);
+CREATE INDEX troubleshooting_memory_occurrences_team_run_idx
+  ON public.troubleshooting_memory_occurrences(team_id, github_run_id);
 
 ALTER TABLE public.troubleshooting_memory ENABLE ROW LEVEL SECURITY;
 CREATE POLICY troubleshooting_memory_select_member
@@ -46,9 +62,13 @@ CREATE POLICY troubleshooting_memory_select_member
   FOR SELECT TO authenticated
   USING (private.is_team_member(team_id));
 
+ALTER TABLE public.troubleshooting_memory_occurrences ENABLE ROW LEVEL SECURITY;
+-- Occurrence rows are internal bookkeeping; no client-facing policy is granted.
 REVOKE ALL PRIVILEGES ON public.troubleshooting_memory FROM anon, authenticated;
 GRANT SELECT ON public.troubleshooting_memory TO authenticated;
 GRANT ALL PRIVILEGES ON public.troubleshooting_memory TO service_role;
+REVOKE ALL PRIVILEGES ON public.troubleshooting_memory_occurrences FROM PUBLIC, anon, authenticated;
+GRANT ALL PRIVILEGES ON public.troubleshooting_memory_occurrences TO service_role;
 
 CREATE TABLE public.deployment_risk_assessments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -115,6 +135,7 @@ SET search_path = ''
 AS $function$
 DECLARE
   saved_id uuid;
+  inserted_occurrence_count integer;
 BEGIN
   IF p_error_fingerprint IS NULL
      OR p_error_fingerprint !~ '^[0-9a-f]{64}$'
@@ -155,10 +176,6 @@ BEGIN
   )
   ON CONFLICT (team_id, github_repo_id, error_fingerprint)
   DO UPDATE SET
-    occurrence_count = current_memory.occurrence_count +
-      CASE WHEN current_memory.last_seen_run_id IS DISTINCT FROM EXCLUDED.last_seen_run_id
-        THEN 1 ELSE 0 END,
-    last_seen_at = now(),
     category = CASE WHEN current_memory.trust_level = 'observed'
       THEN EXCLUDED.category ELSE current_memory.category END,
     root_cause = CASE WHEN current_memory.trust_level = 'observed'
@@ -170,9 +187,27 @@ BEGIN
     source_analysis_id = CASE WHEN current_memory.trust_level = 'observed'
       THEN EXCLUDED.source_analysis_id ELSE current_memory.source_analysis_id END,
     source_run_id = CASE WHEN current_memory.trust_level = 'observed'
-      THEN EXCLUDED.source_run_id ELSE current_memory.source_run_id END,
-    last_seen_run_id = EXCLUDED.last_seen_run_id
+      THEN EXCLUDED.source_run_id ELSE current_memory.source_run_id END
   RETURNING id INTO saved_id;
+
+  INSERT INTO public.troubleshooting_memory_occurrences (
+    memory_id,
+    team_id,
+    github_run_id
+  )
+  VALUES (saved_id, p_team_id, p_source_run_id)
+  ON CONFLICT (memory_id, team_id, github_run_id) DO NOTHING;
+
+  GET DIAGNOSTICS inserted_occurrence_count = ROW_COUNT;
+
+  IF inserted_occurrence_count > 0 THEN
+    UPDATE public.troubleshooting_memory
+    SET occurrence_count = occurrence_count + 1,
+        last_seen_run_id = p_source_run_id,
+        last_seen_at = now()
+    WHERE id = saved_id
+      AND team_id = p_team_id;
+  END IF;
 
   RETURN saved_id;
 END;
