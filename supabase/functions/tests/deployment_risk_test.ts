@@ -14,6 +14,22 @@ Deno.test("deployment risk requires a minimum history sample", () => {
   assertEquals(result.limitation?.includes("five completed runs"), true);
 });
 
+Deno.test("deployment risk clamps invalid counters to the available sample", () => {
+  const result = assessDeploymentRisk({
+    sampleSize: 5,
+    failureCount: 99,
+    flakyRunCount: Number.NaN,
+    recentFailureCount: 99,
+    changedFiles: [],
+  });
+  assertEquals(result.historical_failure_rate, 1);
+  assertEquals(result.risk_level, "high");
+  assertEquals(
+    result.risk_factors.some((item) => item.includes("99")),
+    false,
+  );
+});
+
 Deno.test("deployment risk identifies repeated workflow failures as high", () => {
   const result = assessDeploymentRisk({
     sampleSize: 10,
