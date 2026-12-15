@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
-  InferenceService,
   type AIProvider,
+  InferenceService,
   type ModelAdapter,
 } from "../_shared/ai-inference.ts";
 
