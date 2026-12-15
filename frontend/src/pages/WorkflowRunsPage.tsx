@@ -57,6 +57,8 @@ type FixValidation = {
 
 type MemoryEntry = {
   id: string;
+  github_repo_id: number;
+  error_fingerprint: string;
   last_seen_run_id: number;
   category: string;
   root_cause: string;
@@ -207,7 +209,7 @@ export default function WorkflowRunsPage() {
           .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,fix_validation,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
-        supabase.from("troubleshooting_memory").select("id,last_seen_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at")
+        supabase.from("troubleshooting_memory").select("id,github_repo_id,error_fingerprint,last_seen_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at")
           .eq("team_id", selectedTeamId).order("last_seen_at", { ascending: false }).limit(100),
         supabase.from("deployment_risk_assessments").select("id,github_run_id,risk_level,sample_size,failure_count,historical_failure_rate,flaky_run_count,risk_factors,changed_files,recommended_checks,evidence,limitation,assessed_at")
           .eq("team_id", selectedTeamId).order("assessed_at", { ascending: false }).limit(100),
@@ -236,18 +238,32 @@ export default function WorkflowRunsPage() {
       }
       setFixValidations(restoredFixValidations);
       const restoredMemory: Record<number, MemoryContext> = {};
-      for (const row of memoryRows ?? []) {
+      const orderedMemory = (memoryRows ?? []) as MemoryEntry[];
+      for (const row of orderedMemory) {
         const runId = Number(row.last_seen_run_id);
-        if (!restoredMemory[runId]) {
-          restoredMemory[runId] = {
-            fingerprint: null,
-            current_memory: row as MemoryEntry,
-            similar_incidents: [],
-            limitation: row.trust_level === "verified"
-              ? null
-              : "Stored incident pattern is observed history, not a verified fix.",
-          };
-        }
+        if (restoredMemory[runId]) continue;
+        const similarIncidents = orderedMemory
+          .filter((candidate) =>
+            candidate.id !== row.id &&
+            candidate.github_repo_id === row.github_repo_id &&
+            candidate.category === row.category
+          )
+          .sort((left, right) => {
+            const trustRank = (value: MemoryEntry["trust_level"]) =>
+              value === "verified" ? 0 : value === "observed" ? 1 : 2;
+            return trustRank(left.trust_level) - trustRank(right.trust_level) ||
+              right.occurrence_count - left.occurrence_count;
+          })
+          .slice(0, 5);
+        restoredMemory[runId] = {
+          fingerprint: row.error_fingerprint,
+          current_memory: row,
+          similar_incidents: similarIncidents,
+          limitation: row.trust_level === "verified" ||
+              similarIncidents.some((entry) => entry.trust_level === "verified")
+            ? null
+            : "Stored incident pattern is observed history, not a verified fix.",
+        };
       }
       setMemoryByRun(restoredMemory);
       const restoredRisk: Record<number, DeploymentRiskAssessment> = {};
