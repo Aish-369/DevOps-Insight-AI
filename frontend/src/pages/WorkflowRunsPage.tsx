@@ -372,6 +372,43 @@ export default function WorkflowRunsPage() {
     }
   }
 
+  async function verifyFix(originalRunId: number, verificationRunId: number) {
+    const requestedTeamId = teamId;
+    setFixVerifyingRun(originalRunId);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: requestError } = await supabase.functions.invoke(
+        "verify-fix",
+        {
+          body: {
+            team_id: requestedTeamId,
+            original_run_id: originalRunId,
+            verification_run_id: verificationRunId,
+          },
+        },
+      );
+      if (requestError) throw requestError;
+      if (activeTeamId.current !== requestedTeamId) return;
+      if (!data?.ok || !data.verification) {
+        throw new Error("The workflow fix verification did not complete.");
+      }
+      setFixVerificationByRun((current) => ({
+        ...current,
+        [originalRunId]: data.verification as FixVerification,
+      }));
+      setNotice("Workflow verification evidence saved. Review its limitation before accepting the fix.");
+    } catch (verificationError) {
+      if (activeTeamId.current === requestedTeamId) {
+        setError(verificationError instanceof Error
+          ? verificationError.message
+          : "Unable to verify the workflow fix.");
+      }
+    } finally {
+      if (activeTeamId.current === requestedTeamId) setFixVerifyingRun(null);
+    }
+  }
+
   async function assessRisk(runId: number) {
     const requestedTeamId = teamId;
     setRiskAssessingRun(runId);
@@ -413,7 +450,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setMemoryByRun({}); setRiskByRun({}); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setMemoryByRun({}); setRiskByRun({}); setFixVerificationByRun({}); setFixVerifyingRun(null); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
@@ -435,6 +472,22 @@ export default function WorkflowRunsPage() {
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
           const runFailed = run.status === "completed" && run.conclusion !== "success";
+          const verificationCandidate = run.conclusion === "failure" && run.completed_at
+            ? runs
+              .filter((candidate) =>
+                candidate.github_run_id !== run.github_run_id &&
+                candidate.github_repo_id === run.github_repo_id &&
+                candidate.workflow_name === run.workflow_name &&
+                candidate.status === "completed" &&
+                ["success", "failure", "timed_out"].includes(candidate.conclusion ?? "") &&
+                Boolean(candidate.completed_at) &&
+                Date.parse(candidate.completed_at ?? "") > Date.parse(run.completed_at ?? "")
+              )
+              .sort((left, right) =>
+                Date.parse(right.completed_at ?? "") - Date.parse(left.completed_at ?? "")
+              )[0]
+            : undefined;
+          const fixVerification = fixVerificationByRun[run.github_run_id];
           return (
             <article className="platform-run-card" key={run.github_run_id}>
               <div className="platform-run-heading">
@@ -455,6 +508,18 @@ export default function WorkflowRunsPage() {
                   <button type="button" onClick={() => void analyze(run.github_run_id)} disabled={analyzingKey === "run:" + run.github_run_id}>
                     <Search size={15} /> {analyzingKey === "run:" + run.github_run_id ? "Analyzing…" : runAnalysis ? "Re-analyze workflow" : "Analyze workflow"}
                   </button>
+                  {verificationCandidate && (
+                    <button
+                      type="button"
+                      className="platform-secondary"
+                      onClick={() => void verifyFix(run.github_run_id, verificationCandidate.github_run_id)}
+                      disabled={fixVerifyingRun === run.github_run_id}
+                    >
+                      {fixVerifyingRun === run.github_run_id
+                        ? "Verifying…"
+                        : "Verify with run #" + verificationCandidate.run_number}
+                    </button>
+                  )}
                   </>
                 )}
                 {run.status === "completed" && run.conclusion === "success" && (
@@ -524,6 +589,27 @@ export default function WorkflowRunsPage() {
                     );
                   })}
                 </div>
+              )}
+              {fixVerification && (
+                <section className="platform-analysis" aria-label="Workflow fix verification">
+                  <h3>Workflow fix verification</h3>
+                  <span className="platform-status platform-status-neutral">
+                    {fixVerification.status === "passed_after_change"
+                      ? "Passed after a new commit"
+                      : fixVerification.status === "recovered_without_change"
+                        ? "Passed on the same commit · retry recovery"
+                        : fixVerification.status === "verification_failed"
+                          ? "Follow-up workflow still failed"
+                          : "Insufficient verification evidence"}
+                  </span>
+                  <p>{fixVerification.limitation}</p>
+                  {fixVerification.evidence.length > 0 && (
+                    <>
+                      <h4>Verification evidence</h4>
+                      <ul>{fixVerification.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                </section>
               )}
               {riskByRun[run.github_run_id] && (
                 <section className="platform-analysis" aria-label="Deployment risk assessment">
