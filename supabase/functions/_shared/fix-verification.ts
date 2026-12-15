@@ -70,11 +70,9 @@ export function evaluateFixVerification(
     `Follow-up workflow run #${verification.run_number} completed with ${verification.conclusion}.`,
   );
 
-  const commitChanged = Boolean(
-    original.head_sha &&
-      verification.head_sha &&
-      original.head_sha !== verification.head_sha,
-  );
+  const commitChanged = original.head_sha && verification.head_sha
+    ? original.head_sha !== verification.head_sha
+    : null;
 
   if (verification.conclusion !== "success") {
     evidence.push("The follow-up workflow did not complete successfully.");
