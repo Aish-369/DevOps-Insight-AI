@@ -13,7 +13,7 @@ Only the following are persisted:
 - The analysis root-cause hypothesis and source run reference.
 - Occurrence count and first/last-seen timestamps.
 
-A separate internal occurrence ledger stores one unique record per memory entry and workflow run. The database uniqueness constraint makes retries and out-of-order re-analysis idempotent; the occurrence counter advances only when a new run record is inserted. Clients cannot read or write this internal ledger.
+A separate internal occurrence ledger stores one unique record per memory entry and workflow run. The database uniqueness constraint makes retries idempotent; the occurrence counter advances only when a new run record is inserted. Completion timestamps determine first/last-seen ordering, so delayed analysis of an older run cannot overwrite a newer diagnosis or move the latest-seen pointer backwards. The RPC also verifies that the source run is completed and belongs to the exact workspace/repository pair, and that a supplied analysis belongs to that run. Clients cannot read or write this internal ledger.
 
 The memory retrieval order prioritizes verified records when they exist, then observed records with more occurrences. Exact fingerprint matches are updated idempotently for the same workflow run; repeat analysis of one run does not inflate the occurrence count.
 
@@ -59,7 +59,7 @@ The historical failure rate is descriptive history only. It is **not** a calibra
    - `20261214150000_advanced_intelligence_memory_risk.sql`
 2. Deploy `analyze-failed-run` and `assess-deployment-risk` Edge Functions.
 3. Deploy the frontend.
-4. Sign in and run a controlled failing workflow to validate analysis, memory and workspace isolation.
+4. Sign in and run a controlled failing workflow to validate analysis, memory, refresh persistence and workspace isolation.
 5. Run a successful CI workflow to validate the risk assessment.
 6. Review actual evidence and logs before treating any observed fix as verified.
 
