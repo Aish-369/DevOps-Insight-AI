@@ -21,6 +21,17 @@ The memory retrieval order prioritizes verified records when they exist, then ob
 
 This first version uses exact fingerprints and same-category retrieval. It does not require embeddings, model fine-tuning, or a paid inference API.
 
+## Workflow fix verification
+
+The Workflow Runs page can compare a failed run with a later completed run from the same repository and workflow. The verification endpoint requires both runs to belong to the selected workspace and requires the follow-up run to be later.
+
+- **Passed after a new commit:** the follow-up workflow passed on a different commit. This is positive verification evidence, not proof that the code change caused the recovery.
+- **Recovered without change:** the same commit passed on a later run. Treat this as a retry or transient recovery, not a verified code fix.
+- **Verification failed:** the follow-up run failed or timed out.
+- **Insufficient data:** the runs are unrelated, incomplete, out of order, or missing commit metadata.
+
+Results are persisted in a workspace-scoped table with read-only member access and service-role writes. The endpoint does not rerun workflows, modify source code, merge changes, or promote troubleshooting memory to a verified trust level. Human review of the diff and test evidence is still required.
+
 ## Deployment Risk Predictor
 
 The predictor is available for completed successful workflow runs. It analyzes up to 30 earlier completed runs for the same workspace, repository and workflow, then compares the target commit with the nearest earlier successful commit when GitHub comparison is available.
@@ -75,7 +86,8 @@ The self-hosted adapter requires HTTPS and a hostname allowlist; it rejects IP-l
 1. Apply the additive migrations in timestamp order:
    - `20261214142000_persist_fix_validation_results.sql`
    - `20261214150000_advanced_intelligence_memory_risk.sql`
-2. Deploy `analyze-failed-run` and `assess-deployment-risk` Edge Functions.
+   - `20261215120000_fix_verification_evidence.sql`
+2. Deploy `analyze-failed-run`, `assess-deployment-risk` and `verify-fix` Edge Functions.
 3. Deploy the frontend.
 4. Sign in and run a controlled failing workflow to validate analysis, memory, refresh persistence and workspace isolation.
 5. Run a successful CI workflow to validate the risk assessment.
