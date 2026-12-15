@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   dispatch:
-    if: ${{ vars.ALERT_SCHEDULER_ENABLED == 'true' }}
+    if: ${{ vars.DEVOPS_INSIGHT_ALERT_SCHEDULER_ENABLED == 'true' && vars.DEVOPS_INSIGHT_ALERT_BACKLOG_REVIEWED == 'true' }}
     name: Dispatch queued workspace alerts
     runs-on: ubuntu-latest
     timeout-minutes: 5
