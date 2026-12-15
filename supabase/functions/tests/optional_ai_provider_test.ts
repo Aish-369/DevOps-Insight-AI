@@ -3,6 +3,10 @@ import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts"
 
 Deno.test("optional AI provider is safe, optional, and evidence-verified", async () => {
   const keys = [
+    "OPENAI_COMPATIBLE_BASE_URL",
+    "OPENAI_COMPATIBLE_MODEL",
+    "OPENAI_COMPATIBLE_ALLOWED_HOST",
+    "OPENAI_COMPATIBLE_API_KEY",
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",
     "CLOUDFLARE_AI_MODEL",
