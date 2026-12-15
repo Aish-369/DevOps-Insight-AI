@@ -8,8 +8,8 @@ import {
 function adapter(model: string, response: string | null): ModelAdapter {
   return {
     model,
-    async infer() {
-      return response;
+    infer() {
+      return Promise.resolve(response);
     },
   };
 }
