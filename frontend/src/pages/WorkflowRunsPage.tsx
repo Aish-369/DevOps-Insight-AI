@@ -322,7 +322,7 @@ export default function WorkflowRunsPage() {
     } finally {
       if (isCurrentRequest()) setLoading(false);
     }
-  }, [teamId]);
+  }, [teamId, advancedIntelligenceEnabled]);
 
   useEffect(() => {
     let active = true;
