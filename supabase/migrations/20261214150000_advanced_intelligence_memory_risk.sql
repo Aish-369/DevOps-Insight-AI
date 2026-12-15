@@ -136,6 +136,7 @@ AS $function$
 DECLARE
   saved_id uuid;
   inserted_occurrence_count integer;
+  run_observed_at timestamptz;
 BEGIN
   IF p_error_fingerprint IS NULL
      OR p_error_fingerprint !~ '^[0-9a-f]{64}$'
@@ -150,6 +151,32 @@ BEGIN
     RAISE EXCEPTION 'Invalid troubleshooting memory input';
   END IF;
 
+  -- Bind the run to the exact workspace/repository pair before persisting.
+  SELECT COALESCE(wr.completed_at, now())
+  INTO run_observed_at
+  FROM public.workflow_runs AS wr
+  JOIN public.team_repositories AS tr
+    ON tr.github_repo_id = wr.github_repo_id
+   AND tr.team_id = wr.team_id
+  WHERE wr.github_run_id = p_source_run_id
+    AND wr.team_id = p_team_id
+    AND wr.github_repo_id = p_github_repo_id
+    AND wr.status = 'completed';
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Source workflow run is not completed or does not belong to the supplied workspace repository';
+  END IF;
+
+  IF p_source_analysis_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM public.failure_analyses AS fa
+    WHERE fa.id = p_source_analysis_id
+      AND fa.team_id = p_team_id
+      AND fa.github_run_id = p_source_run_id
+  ) THEN
+    RAISE EXCEPTION 'Source analysis does not belong to the supplied workflow run';
+  END IF;
+
   INSERT INTO public.troubleshooting_memory AS current_memory (
     team_id,
     github_repo_id,
@@ -160,7 +187,9 @@ BEGIN
     evidence,
     source_analysis_id,
     source_run_id,
-    last_seen_run_id
+    last_seen_run_id,
+    first_seen_at,
+    last_seen_at
   )
   VALUES (
     p_team_id,
@@ -172,7 +201,9 @@ BEGIN
     p_evidence,
     p_source_analysis_id,
     p_source_run_id,
-    p_source_run_id
+    p_source_run_id,
+    run_observed_at,
+    run_observed_at
   )
   ON CONFLICT (team_id, github_repo_id, error_fingerprint)
   DO UPDATE SET
@@ -193,9 +224,10 @@ BEGIN
   INSERT INTO public.troubleshooting_memory_occurrences (
     memory_id,
     team_id,
-    github_run_id
+    github_run_id,
+    observed_at
   )
-  VALUES (saved_id, p_team_id, p_source_run_id)
+  VALUES (saved_id, p_team_id, p_source_run_id, run_observed_at)
   ON CONFLICT (memory_id, team_id, github_run_id) DO NOTHING;
 
   GET DIAGNOSTICS inserted_occurrence_count = ROW_COUNT;
@@ -203,8 +235,12 @@ BEGIN
   IF inserted_occurrence_count > 0 THEN
     UPDATE public.troubleshooting_memory
     SET occurrence_count = occurrence_count + 1,
-        last_seen_run_id = p_source_run_id,
-        last_seen_at = now()
+        first_seen_at = LEAST(first_seen_at, run_observed_at),
+        last_seen_run_id = CASE
+          WHEN run_observed_at >= last_seen_at THEN p_source_run_id
+          ELSE last_seen_run_id
+        END,
+        last_seen_at = GREATEST(last_seen_at, run_observed_at)
     WHERE id = saved_id
       AND team_id = p_team_id;
   END IF;
