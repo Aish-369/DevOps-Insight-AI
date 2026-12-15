@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - main
+      - docs/refresh-production-readiness-2026-12-14
       - codex/phase2-auth-lifecycle-2026-11-24
   workflow_dispatch:
 

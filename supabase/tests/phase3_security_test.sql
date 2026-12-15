@@ -802,4 +802,52 @@ BEGIN
 END
 $webhook_replay_rpc$;
 
+DO $fix_validation_schema$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'failure_analyses'
+      AND column_name = 'fix_validation'
+      AND data_type = 'jsonb'
+  ) THEN
+    RAISE EXCEPTION 'failure_analyses.fix_validation JSONB column is missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.failure_analyses'::regclass
+      AND conname = 'failure_analyses_fix_validation_object'
+      AND contype = 'c'
+  ) THEN
+    RAISE EXCEPTION 'Fix validation JSON object constraint is missing';
+  END IF;
+
+  IF has_column_privilege(
+    'authenticated',
+    'public.failure_analyses',
+    'fix_validation',
+    'UPDATE'
+  ) OR has_column_privilege(
+    'anon',
+    'public.failure_analyses',
+    'fix_validation',
+    'SELECT'
+  ) THEN
+    RAISE EXCEPTION 'Client roles have unsafe Fix Validator column privileges';
+  END IF;
+
+  IF NOT has_column_privilege(
+    'service_role',
+    'public.failure_analyses',
+    'fix_validation',
+    'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Service role cannot persist Fix Validator results';
+  END IF;
+END
+$fix_validation_schema$;
+
 ROLLBACK;

@@ -1,8 +1,8 @@
 # Production Readiness Register
 
-Last reviewed: 2026-12-07  
+Last reviewed: 2026-12-14  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`  
+Production main commit: `db77432ff4aff49c385d49e700c64eda2553a584`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -93,3 +93,20 @@ All inspected current-main PR heads #51–#56 passed Frontend CI, Edge Functions
 **NOT READY.** The frontend deployment is READY and the hosted backend is healthy at the platform level, but the core GitHub integration is disconnected, webhook deliveries are failing, private Realtime authorization is incomplete, remediation PRs remain unmerged, and live end-to-end acceptance is missing.
 
 See [Production Readiness Audit — 2026-12-07](./PRODUCTION-READINESS-AUDIT-2026-12-07.md) for the evidence-backed detailed report.
+
+
+## 2026-12-14 verified update
+
+The latest read-only verification supersedes the older snapshot above:
+
+- Main: `db77432ff4aff49c385d49e700c64eda2553a584`; PRs #67, #68, #69, #71 and #72 are merged.
+- Main push: Frontend CI, Edge Functions CI and Database Security CI passed; Vercel status passed.
+- Production landing page returned HTTP 200.
+- Supabase `analyze-failed-run` is ACTIVE version 12; `dispatch-alerts` is ACTIVE version 11.
+- Live rows: 1 GitHub installation mapping, 1 team repository, 120 workflow runs, 0 persisted failure analyses.
+- Alerts: 102 pending (83 recovered, 19 failure), all untouched with attempt_count 0 and provider_started_at NULL; 3 sent.
+- Webhook events: 13,364 failed, 598 unmatched, 804 processed. Do not replay the backlog without an approved bounded recovery process.
+- Security Advisor: private.api_rate_limits RLS/no client policies (INFO); leaked-password protection disabled (WARN). Performance Advisor reports 30 unused-index candidates; do not drop them without workload evidence.
+- Authenticated browser OAuth, controlled failing-run analysis, RBAC/two-workspace isolation, private Realtime and alert delivery remain unaccepted.
+
+See [Production Readiness Audit — 2026-12-14](./PRODUCTION-READINESS-AUDIT-2026-12-14.md) for the current evidence and release checklist.

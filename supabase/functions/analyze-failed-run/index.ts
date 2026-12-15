@@ -16,6 +16,7 @@ import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
 import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
 import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
+import { validateFixPlan } from "../_shared/fix-validation.ts";
 
 const MAX_LOG_ARCHIVE_BYTES = 20 * 1024 * 1024;
 const MAX_LOG_TEXT_CHARS = 120_000;
@@ -289,7 +290,7 @@ Deno.serve(async (request: Request) => {
     const { data: previous } = await context.admin
       .from("failure_analyses")
       .select(
-        "id,category,cause,fix_steps,evidence,confidence,model,created_at",
+        "id,category,cause,fix_steps,evidence,confidence,model,created_at,fix_validation",
       )
       .eq("team_id", teamId)
       .eq("signature", signature)
@@ -317,10 +318,45 @@ Deno.serve(async (request: Request) => {
           )
           : [],
       }, createInstallationToken);
+      const fixValidation = validateFixPlan({
+        category: String(previous.category ?? "unknown"),
+        cause: String(previous.cause ?? ""),
+        fix_steps: Array.isArray(previous.fix_steps)
+          ? previous.fix_steps.filter((item): item is string =>
+            typeof item === "string"
+          )
+          : [],
+        evidence: Array.isArray(previous.evidence)
+          ? previous.evidence.filter((item): item is string =>
+            typeof item === "string"
+          )
+          : [],
+        confidence:
+          previous.confidence === "high" || previous.confidence === "medium"
+            ? previous.confidence
+            : "low",
+      }, logText);
+      const { data: validationSaved, error: validationSaveError } =
+        await context.admin
+          .from("failure_analyses")
+          .update({ fix_validation: fixValidation })
+          .eq("id", previous.id)
+          .eq("team_id", teamId)
+          .select("id")
+          .maybeSingle();
+      if (validationSaveError || !validationSaved) {
+        console.warn("Fix validation persistence failed", {
+          runId,
+          error_name: validationSaveError?.name ?? "ROW_NOT_UPDATED",
+        });
+      }
       return jsonResponse(request, {
         ok: true,
         reused: true,
-        analysis: previous,
+        analysis: { ...previous, fix_validation: fixValidation },
+        fix_validation: fixValidation,
+        fix_validation_persisted: !validationSaveError &&
+          Boolean(validationSaved),
         root_cause_comparison: rootCauseComparison,
       });
     }
@@ -369,6 +405,7 @@ Deno.serve(async (request: Request) => {
       },
       errorEvidence: analysis.evidence,
     }, createInstallationToken);
+    const fixValidation = validateFixPlan(analysis, logText);
     const tokensIn: number | null = null;
     const tokensOut: number | null = null;
     const { data: saved, error: saveError } = await context.admin.from(
@@ -383,6 +420,7 @@ Deno.serve(async (request: Request) => {
       cause: analysis.cause,
       fix_steps: analysis.fix_steps,
       evidence: analysis.evidence,
+      fix_validation: fixValidation,
       confidence: analysis.confidence,
       model,
       prompt_version: ANALYSIS_RULESET_VERSION,
@@ -394,7 +432,7 @@ Deno.serve(async (request: Request) => {
         : null,
       completed_at: new Date().toISOString(),
     }).select(
-      "id,category,cause,fix_steps,evidence,confidence,model,created_at",
+      "id,category,cause,fix_steps,evidence,confidence,model,created_at,fix_validation",
     ).single();
 
     if (saveError || !saved) {
@@ -423,6 +461,8 @@ Deno.serve(async (request: Request) => {
         ok: true,
         reused: false,
         analysis: saved,
+        fix_validation: fixValidation,
+        fix_validation_persisted: true,
         root_cause_comparison: rootCauseComparison,
       },
       201,

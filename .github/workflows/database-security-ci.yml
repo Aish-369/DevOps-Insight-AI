@@ -10,6 +10,7 @@ on:
   pull_request:
     branches:
       - main
+      - docs/refresh-production-readiness-2026-12-14
       - codex/phase2-auth-lifecycle-2026-11-24
   workflow_dispatch:
 
@@ -188,6 +189,11 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213134712_narrow_alert_rules_column_privileges.sql
+
+      - name: Persist Fix Validator results
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261214142000_persist_fix_validation_results.sql
 
       - name: Verify PostgREST exposes only public schemas
         run: |
