@@ -13,6 +13,8 @@ Only the following are persisted:
 - The analysis root-cause hypothesis and source run reference.
 - Occurrence count and first/last-seen timestamps.
 
+A separate internal occurrence ledger stores one unique record per memory entry and workflow run. The database uniqueness constraint makes retries and out-of-order re-analysis idempotent; the occurrence counter advances only when a new run record is inserted. Clients cannot read or write this internal ledger.
+
 The memory retrieval order prioritizes verified records when they exist, then observed records with more occurrences. Exact fingerprint matches are updated idempotently for the same workflow run; repeat analysis of one run does not inflate the occurrence count.
 
 **Trust boundary:** a stored diagnosis is an observed incident, not proof that the suggested fix worked. The current product does not mark a fix verified merely because it was suggested, approved, or stored. A future verification workflow must pass actual isolated tests before raising a memory entry to `verified`.
@@ -41,8 +43,9 @@ The historical failure rate is descriptive history only. It is **not** a calibra
 
 ## Data protection
 
-- Both tables are workspace-scoped and protected by RLS.
-- Authenticated workspace members can read records only for their own teams.
+- Troubleshooting memory and deployment risk records are workspace-scoped and protected by RLS.
+- Authenticated workspace members can read only their own team's memory and risk assessments.
+- The occurrence ledger is RLS-enabled with no client policies or client table privileges; it is internal bookkeeping.
 - Client roles cannot insert, update or delete memory or risk records.
 - Writes use service-role Edge Function paths only.
 - The memory RPC is executable only by `service_role`.
