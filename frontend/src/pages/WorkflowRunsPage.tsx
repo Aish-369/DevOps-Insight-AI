@@ -119,6 +119,17 @@ function statusClass(run: Run): string {
   return "platform-status-neutral";
 }
 
+type FixVerification = {
+  id: string;
+  original_run_id: number;
+  verification_run_id: number;
+  status: "passed_after_change" | "recovered_without_change" | "verification_failed" | "insufficient_data";
+  commit_changed: boolean | null;
+  evidence: string[];
+  limitation: string;
+  checked_at: string;
+};
+
 export default function WorkflowRunsPage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamId, setTeamId] = useState("");
@@ -131,6 +142,8 @@ export default function WorkflowRunsPage() {
   const [fixValidations, setFixValidations] = useState<Record<number, FixValidation>>({});
   const [memoryByRun, setMemoryByRun] = useState<Record<number, MemoryContext>>({});
   const [riskByRun, setRiskByRun] = useState<Record<number, DeploymentRiskAssessment>>({});
+  const [fixVerificationByRun, setFixVerificationByRun] = useState<Record<number, FixVerification>>({});
+  const [fixVerifyingRun, setFixVerifyingRun] = useState<number | null>(null);
   const [riskAssessingRun, setRiskAssessingRun] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
@@ -179,6 +192,7 @@ export default function WorkflowRunsPage() {
         setFixValidations({});
         setMemoryByRun({});
         setRiskByRun({});
+        setFixVerificationByRun({});
         if (selectedTeamId) return;
       }
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
@@ -191,6 +205,7 @@ export default function WorkflowRunsPage() {
         setFixValidations({});
         setMemoryByRun({});
         setRiskByRun({});
+        setFixVerificationByRun({});
         return;
       }
 
@@ -201,6 +216,7 @@ export default function WorkflowRunsPage() {
         { data: analysisRows, error: analysisError },
         { data: memoryRows, error: memoryError },
         { data: riskRows, error: riskError },
+        { data: fixVerificationRows, error: fixVerificationError },
       ] = await Promise.all([
         supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
           .eq("team_id", selectedTeamId).order("run_started_at", { ascending: false }).limit(100),
@@ -213,6 +229,8 @@ export default function WorkflowRunsPage() {
           .eq("team_id", selectedTeamId).order("last_seen_at", { ascending: false }).limit(100),
         supabase.from("deployment_risk_assessments").select("id,github_run_id,risk_level,sample_size,failure_count,historical_failure_rate,flaky_run_count,risk_factors,changed_files,recommended_checks,evidence,limitation,assessed_at")
           .eq("team_id", selectedTeamId).order("assessed_at", { ascending: false }).limit(100),
+        supabase.from("fix_verifications").select("id,original_run_id,verification_run_id,status,commit_changed,evidence,limitation,checked_at")
+          .eq("team_id", selectedTeamId).order("checked_at", { ascending: false }).limit(100),
       ]);
       if (runsError) throw runsError;
       if (repositoryError) throw repositoryError;
@@ -220,6 +238,7 @@ export default function WorkflowRunsPage() {
       if (analysisError) throw analysisError;
       if (memoryError) throw memoryError;
       if (riskError) throw riskError;
+      if (fixVerificationError) throw fixVerificationError;
       if (!isCurrentRequest()) return;
       setRuns((runRows ?? []) as Run[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
@@ -274,6 +293,14 @@ export default function WorkflowRunsPage() {
         }
       }
       setRiskByRun(restoredRisk);
+      const restoredFixVerifications: Record<number, FixVerification> = {};
+      for (const row of fixVerificationRows ?? []) {
+        const runId = Number(row.original_run_id);
+        if (!restoredFixVerifications[runId]) {
+          restoredFixVerifications[runId] = row as FixVerification;
+        }
+      }
+      setFixVerificationByRun(restoredFixVerifications);
     } catch (loadError) {
       if (!isCurrentRequest()) return;
       setRuns([]);
@@ -283,6 +310,7 @@ export default function WorkflowRunsPage() {
       setFixValidations({});
       setMemoryByRun({});
       setRiskByRun({});
+      setFixVerificationByRun({});
       setError(loadError instanceof Error ? loadError.message : "Unable to load workflow history.");
     } finally {
       if (isCurrentRequest()) setLoading(false);
