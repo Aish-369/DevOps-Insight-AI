@@ -41,6 +41,24 @@ Risk levels:
 
 The historical failure rate is descriptive history only. It is **not** a calibrated probability that the next deployment will fail. Missing GitHub compare data is reported as a limitation rather than silently treated as no changed files.
 
+## AI provider architecture
+
+Failure analysis uses the provider-neutral `AIProvider → ModelAdapter → InferenceService` boundary. The current adapter order is:
+
+1. **Self-hosted OpenAI-compatible endpoint** (for example, an Ollama server exposed through a secured HTTPS endpoint). No API key is required when the self-hosted service does not require one.
+2. **Cloudflare Workers AI** as an optional provider using its account allocation.
+3. **Deterministic rule analysis** when no model provider is configured, unavailable, rate-limited, or returns invalid/unverifiable output.
+
+Configure optional providers only as Supabase Edge Function secrets; never add provider credentials to Vite/frontend variables:
+
+- `OPENAI_COMPATIBLE_BASE_URL`: HTTPS base URL, usually ending in `/v1`.
+- `OPENAI_COMPATIBLE_MODEL`: model identifier accepted by the self-hosted server.
+- `OPENAI_COMPATIBLE_ALLOWED_HOST`: exact public hostname allowlist; the endpoint is rejected unless it matches.
+- `OPENAI_COMPATIBLE_API_KEY`: optional, only when the self-hosted server requires it.
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AI_MODEL`: optional Cloudflare adapter settings.
+
+The self-hosted adapter requires HTTPS and a hostname allowlist; it rejects IP-literal/private/local hosts to reduce SSRF risk. Model output is parsed and exact evidence is checked against redacted logs before it can be accepted. A model response never verifies a fix; the deterministic Fix Validator still requires human review. Provider quotas and pricing are controlled by the provider account, so do not enable an adapter unless its account is configured within the intended free/self-hosted limits. The application does not change billing settings.
+
 ## Data protection
 
 - Troubleshooting memory and deployment risk records are workspace-scoped and protected by RLS.
