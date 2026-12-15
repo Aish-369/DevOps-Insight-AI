@@ -10,6 +10,26 @@ interface ProviderConfig {
   apiKey: string;
 }
 
+export function isAllowedOpenAICompatibleEndpoint(
+  baseUrl: string,
+  allowedHost: string,
+): boolean {
+  if (!baseUrl || !allowedHost) return false;
+  try {
+    const parsed = new URL(baseUrl);
+    return parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash &&
+      /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
+        .test(parsed.hostname) &&
+      parsed.hostname.toLowerCase() === allowedHost.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function getConfig(): ProviderConfig | null {
   const baseUrl = Deno.env.get("OPENAI_COMPATIBLE_BASE_URL")?.trim() ?? "";
   const model = Deno.env.get("OPENAI_COMPATIBLE_MODEL")?.trim() ?? "";
@@ -20,18 +40,9 @@ function getConfig(): ProviderConfig | null {
   if (!baseUrl || !model || !allowedHost) return null;
   if (model.length > 160 || !/^[a-zA-Z0-9._:/-]+$/.test(model)) return null;
 
+  if (!isAllowedOpenAICompatibleEndpoint(baseUrl, allowedHost)) return null;
   try {
     const parsed = new URL(baseUrl);
-    if (
-      parsed.protocol !== "https:" ||
-      parsed.username ||
-      parsed.password ||
-      parsed.search ||
-      parsed.hash ||
-      !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
-        .test(parsed.hostname) ||
-      parsed.hostname.toLowerCase() !== allowedHost
-    ) return null;
     return {
       baseUrl: parsed.toString().replace(/\/$/, ""),
       model,
