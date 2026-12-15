@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
+import { BrainCircuit, Gauge, MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { createRequestSequence } from "../lib/requestSequence";
@@ -55,6 +55,44 @@ type FixValidation = {
   limitation: string;
 };
 
+type MemoryEntry = {
+  id: string;
+  github_repo_id: number;
+  error_fingerprint: string;
+  last_seen_run_id: number;
+  category: string;
+  root_cause: string;
+  fix_steps: string[];
+  evidence: string[];
+  trust_level: "observed" | "verified" | "rejected";
+  occurrence_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+};
+
+type MemoryContext = {
+  fingerprint: string | null;
+  current_memory: MemoryEntry | null;
+  similar_incidents: MemoryEntry[];
+  limitation: string | null;
+};
+
+type DeploymentRiskAssessment = {
+  id: string;
+  github_run_id: number;
+  risk_level: "low" | "medium" | "high" | "insufficient_data";
+  sample_size: number;
+  failure_count: number;
+  historical_failure_rate: number | string | null;
+  flaky_run_count: number;
+  risk_factors: string[];
+  changed_files: string[];
+  recommended_checks: string[];
+  evidence: string[];
+  limitation: string | null;
+  assessed_at: string;
+};
+
 type RootCauseComparison = {
   current_run_id: number;
   previous_successful_run_id: number | null;
@@ -81,6 +119,17 @@ function statusClass(run: Run): string {
   return "platform-status-neutral";
 }
 
+type FixVerification = {
+  id: string;
+  original_run_id: number;
+  verification_run_id: number;
+  status: "passed_after_change" | "recovered_without_change" | "verification_failed" | "insufficient_data";
+  commit_changed: boolean | null;
+  evidence: string[];
+  limitation: string;
+  checked_at: string;
+};
+
 export default function WorkflowRunsPage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [teamId, setTeamId] = useState("");
@@ -91,6 +140,11 @@ export default function WorkflowRunsPage() {
   const [analyses, setAnalyses] = useState<Analysis[]>([]);
   const [rootCauseComparisons, setRootCauseComparisons] = useState<Record<number, RootCauseComparison>>({});
   const [fixValidations, setFixValidations] = useState<Record<number, FixValidation>>({});
+  const [memoryByRun, setMemoryByRun] = useState<Record<number, MemoryContext>>({});
+  const [riskByRun, setRiskByRun] = useState<Record<number, DeploymentRiskAssessment>>({});
+  const [fixVerificationByRun, setFixVerificationByRun] = useState<Record<number, FixVerification>>({});
+  const [fixVerifyingRun, setFixVerifyingRun] = useState<number | null>(null);
+  const [riskAssessingRun, setRiskAssessingRun] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyzingKey, setAnalyzingKey] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -135,6 +189,10 @@ export default function WorkflowRunsPage() {
         setRepositories([]);
         setJobs([]);
         setAnalyses([]);
+        setFixValidations({});
+        setMemoryByRun({});
+        setRiskByRun({});
+        setFixVerificationByRun({});
         if (selectedTeamId) return;
       }
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
@@ -144,6 +202,10 @@ export default function WorkflowRunsPage() {
         setRepositories([]);
         setJobs([]);
         setAnalyses([]);
+        setFixValidations({});
+        setMemoryByRun({});
+        setRiskByRun({});
+        setFixVerificationByRun({});
         return;
       }
 
@@ -152,6 +214,9 @@ export default function WorkflowRunsPage() {
         { data: repositoryRows, error: repositoryError },
         { data: jobRows, error: jobsError },
         { data: analysisRows, error: analysisError },
+        { data: memoryRows, error: memoryError },
+        { data: riskRows, error: riskError },
+        { data: fixVerificationRows, error: fixVerificationError },
       ] = await Promise.all([
         supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
           .eq("team_id", selectedTeamId).order("run_started_at", { ascending: false }).limit(100),
@@ -160,11 +225,20 @@ export default function WorkflowRunsPage() {
           .eq("team_id", selectedTeamId).order("started_at", { ascending: true }).limit(500),
         supabase.from("failure_analyses").select("id,github_run_id,github_job_id,category,cause,confidence,fix_steps,evidence,fix_validation,created_at")
           .eq("team_id", selectedTeamId).order("created_at", { ascending: false }).limit(100),
+        supabase.from("troubleshooting_memory").select("id,github_repo_id,error_fingerprint,last_seen_run_id,category,root_cause,fix_steps,evidence,trust_level,occurrence_count,first_seen_at,last_seen_at")
+          .eq("team_id", selectedTeamId).order("last_seen_at", { ascending: false }).limit(100),
+        supabase.from("deployment_risk_assessments").select("id,github_run_id,risk_level,sample_size,failure_count,historical_failure_rate,flaky_run_count,risk_factors,changed_files,recommended_checks,evidence,limitation,assessed_at")
+          .eq("team_id", selectedTeamId).order("assessed_at", { ascending: false }).limit(100),
+        supabase.from("fix_verifications").select("id,original_run_id,verification_run_id,status,commit_changed,evidence,limitation,checked_at")
+          .eq("team_id", selectedTeamId).order("checked_at", { ascending: false }).limit(100),
       ]);
       if (runsError) throw runsError;
       if (repositoryError) throw repositoryError;
       if (jobsError) throw jobsError;
       if (analysisError) throw analysisError;
+      if (memoryError) throw memoryError;
+      if (riskError) throw riskError;
+      if (fixVerificationError) throw fixVerificationError;
       if (!isCurrentRequest()) return;
       setRuns((runRows ?? []) as Run[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
@@ -182,12 +256,61 @@ export default function WorkflowRunsPage() {
         }
       }
       setFixValidations(restoredFixValidations);
+      const restoredMemory: Record<number, MemoryContext> = {};
+      const orderedMemory = (memoryRows ?? []) as MemoryEntry[];
+      for (const row of orderedMemory) {
+        const runId = Number(row.last_seen_run_id);
+        if (restoredMemory[runId]) continue;
+        const similarIncidents = orderedMemory
+          .filter((candidate) =>
+            candidate.id !== row.id &&
+            candidate.github_repo_id === row.github_repo_id &&
+            candidate.category === row.category
+          )
+          .sort((left, right) => {
+            const trustRank = (value: MemoryEntry["trust_level"]) =>
+              value === "verified" ? 0 : value === "observed" ? 1 : 2;
+            return trustRank(left.trust_level) - trustRank(right.trust_level) ||
+              right.occurrence_count - left.occurrence_count;
+          })
+          .slice(0, 5);
+        restoredMemory[runId] = {
+          fingerprint: row.error_fingerprint,
+          current_memory: row,
+          similar_incidents: similarIncidents,
+          limitation: row.trust_level === "verified" ||
+              similarIncidents.some((entry) => entry.trust_level === "verified")
+            ? null
+            : "Stored incident pattern is observed history, not a verified fix.",
+        };
+      }
+      setMemoryByRun(restoredMemory);
+      const restoredRisk: Record<number, DeploymentRiskAssessment> = {};
+      for (const row of riskRows ?? []) {
+        const runId = Number(row.github_run_id);
+        if (!restoredRisk[runId]) {
+          restoredRisk[runId] = row as DeploymentRiskAssessment;
+        }
+      }
+      setRiskByRun(restoredRisk);
+      const restoredFixVerifications: Record<number, FixVerification> = {};
+      for (const row of fixVerificationRows ?? []) {
+        const runId = Number(row.original_run_id);
+        if (!restoredFixVerifications[runId]) {
+          restoredFixVerifications[runId] = row as FixVerification;
+        }
+      }
+      setFixVerificationByRun(restoredFixVerifications);
     } catch (loadError) {
       if (!isCurrentRequest()) return;
       setRuns([]);
       setRepositories([]);
       setJobs([]);
       setAnalyses([]);
+      setFixValidations({});
+      setMemoryByRun({});
+      setRiskByRun({});
+      setFixVerificationByRun({});
       setError(loadError instanceof Error ? loadError.message : "Unable to load workflow history.");
     } finally {
       if (isCurrentRequest()) setLoading(false);
@@ -222,6 +345,12 @@ export default function WorkflowRunsPage() {
       if (jobId === undefined && data.fix_validation) {
         setFixValidations((current) => ({ ...current, [runId]: data.fix_validation as FixValidation }));
       }
+      if (jobId === undefined && data.troubleshooting_memory) {
+        setMemoryByRun((current) => ({
+          ...current,
+          [runId]: data.troubleshooting_memory as MemoryContext,
+        }));
+      }
       if (data.root_cause_comparison) {
         setRootCauseComparisons((current) => ({
           ...current,
@@ -243,6 +372,72 @@ export default function WorkflowRunsPage() {
     }
   }
 
+  async function verifyFix(originalRunId: number, verificationRunId: number) {
+    const requestedTeamId = teamId;
+    setFixVerifyingRun(originalRunId);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: requestError } = await supabase.functions.invoke(
+        "verify-fix",
+        {
+          body: {
+            team_id: requestedTeamId,
+            original_run_id: originalRunId,
+            verification_run_id: verificationRunId,
+          },
+        },
+      );
+      if (requestError) throw requestError;
+      if (activeTeamId.current !== requestedTeamId) return;
+      if (!data?.ok || !data.verification) {
+        throw new Error("The workflow fix verification did not complete.");
+      }
+      setFixVerificationByRun((current) => ({
+        ...current,
+        [originalRunId]: data.verification as FixVerification,
+      }));
+      setNotice("Workflow verification evidence saved. Review its limitation before accepting the fix.");
+    } catch (verificationError) {
+      if (activeTeamId.current === requestedTeamId) {
+        setError(verificationError instanceof Error
+          ? verificationError.message
+          : "Unable to verify the workflow fix.");
+      }
+    } finally {
+      if (activeTeamId.current === requestedTeamId) setFixVerifyingRun(null);
+    }
+  }
+
+  async function assessRisk(runId: number) {
+    const requestedTeamId = teamId;
+    setRiskAssessingRun(runId);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: requestError } = await supabase.functions.invoke(
+        "assess-deployment-risk",
+        { body: { team_id: requestedTeamId, run_id: runId } },
+      );
+      if (requestError) throw requestError;
+      if (activeTeamId.current !== requestedTeamId) return;
+      if (!data?.ok || !data.assessment) {
+        throw new Error("The deployment risk assessment did not complete.");
+      }
+      setRiskByRun((current) => ({
+        ...current,
+        [runId]: data.assessment as DeploymentRiskAssessment,
+      }));
+      setNotice("Deployment risk assessment saved with historical evidence.");
+    } catch (assessmentError) {
+      setError(assessmentError instanceof Error
+        ? assessmentError.message
+        : "Unable to assess deployment risk.");
+    } finally {
+      setRiskAssessingRun(null);
+    }
+  }
+
   return (
     <main className="platform-page platform-wide">
       <header className="platform-header">
@@ -255,7 +450,7 @@ export default function WorkflowRunsPage() {
       </header>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
-        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
+        <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setMemoryByRun({}); setRiskByRun({}); setFixVerificationByRun({}); setFixVerifyingRun(null); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
         <div className="platform-actions">
@@ -273,7 +468,26 @@ export default function WorkflowRunsPage() {
         ) : runs.map((run) => {
           const runAnalysis = analyses.find((item) => item.github_run_id === run.github_run_id && item.github_job_id === null);
           const runJobs = jobs.filter((job) => job.github_run_id === run.github_run_id);
+          const runMemory = memoryByRun[run.github_run_id];
+          const currentMemory = runMemory?.current_memory;
+          const similarMemory = runMemory?.similar_incidents ?? [];
           const runFailed = run.status === "completed" && run.conclusion !== "success";
+          const verificationCandidate = run.conclusion === "failure" && run.completed_at
+            ? runs
+              .filter((candidate) =>
+                candidate.github_run_id !== run.github_run_id &&
+                candidate.github_repo_id === run.github_repo_id &&
+                candidate.workflow_name === run.workflow_name &&
+                candidate.status === "completed" &&
+                ["success", "failure", "timed_out"].includes(candidate.conclusion ?? "") &&
+                Boolean(candidate.completed_at) &&
+                Date.parse(candidate.completed_at ?? "") > Date.parse(run.completed_at ?? "")
+              )
+              .sort((left, right) =>
+                Date.parse(right.completed_at ?? "") - Date.parse(left.completed_at ?? "")
+              )[0]
+            : undefined;
+          const fixVerification = fixVerificationByRun[run.github_run_id];
           return (
             <article className="platform-run-card" key={run.github_run_id}>
               <div className="platform-run-heading">
@@ -294,7 +508,24 @@ export default function WorkflowRunsPage() {
                   <button type="button" onClick={() => void analyze(run.github_run_id)} disabled={analyzingKey === "run:" + run.github_run_id}>
                     <Search size={15} /> {analyzingKey === "run:" + run.github_run_id ? "Analyzing…" : runAnalysis ? "Re-analyze workflow" : "Analyze workflow"}
                   </button>
+                  {verificationCandidate && (
+                    <button
+                      type="button"
+                      className="platform-secondary"
+                      onClick={() => void verifyFix(run.github_run_id, verificationCandidate.github_run_id)}
+                      disabled={fixVerifyingRun === run.github_run_id}
+                    >
+                      {fixVerifyingRun === run.github_run_id
+                        ? "Verifying…"
+                        : "Verify with run #" + verificationCandidate.run_number}
+                    </button>
+                  )}
                   </>
+                )}
+                {run.status === "completed" && run.conclusion === "success" && (
+                  <button type="button" className="platform-secondary" onClick={() => void assessRisk(run.github_run_id)} disabled={riskAssessingRun === run.github_run_id}>
+                    <Gauge size={15} /> {riskAssessingRun === run.github_run_id ? "Assessing…" : riskByRun[run.github_run_id] ? "Refresh risk assessment" : "Assess deployment risk"}
+                  </button>
                 )}
               </div>
               {runJobs.length > 0 && (
@@ -325,11 +556,26 @@ export default function WorkflowRunsPage() {
                                   <ul>{jobAnalysis.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
                                 </>
                               )}
-                              {jobAnalysis.fix_steps?.length > 0 && (
+                              {jobAnalysis.fix_validation && (
                                 <>
-                                  <h4>How to fix</h4>
-                                  <ol>{jobAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                                  <h4>Fix safety validation · {jobAnalysis.fix_validation.status.replace("_", " ")}</h4>
+                                  <p>{jobAnalysis.fix_validation.limitation}</p>
+                                  {jobAnalysis.fix_validation.review_required_steps.length > 0 && (
+                                    <>
+                                      <h4>Steps requiring human review</h4>
+                                      <ol>{jobAnalysis.fix_validation.review_required_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                                    </>
+                                  )}
+                                  {jobAnalysis.fix_validation.blocked_steps.length > 0 && (
+                                    <>
+                                      <h4>Blocked recommendations</h4>
+                                      <ul>{jobAnalysis.fix_validation.blocked_steps.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                                    </>
+                                  )}
                                 </>
+                              )}
+                              {!jobAnalysis.fix_validation && jobAnalysis.fix_steps.length > 0 && (
+                                <p>Remediation has not passed the safety validator and is hidden. Re-run the analysis before reviewing any suggested action.</p>
                               )}
                             </div>
                           )}
@@ -343,6 +589,65 @@ export default function WorkflowRunsPage() {
                     );
                   })}
                 </div>
+              )}
+              {fixVerification && (
+                <section className="platform-analysis" aria-label="Workflow fix verification">
+                  <h3>Workflow fix verification</h3>
+                  <span className="platform-status platform-status-neutral">
+                    {fixVerification.status === "passed_after_change"
+                      ? "Passed after a new commit"
+                      : fixVerification.status === "recovered_without_change"
+                        ? "Passed on the same commit · retry recovery"
+                        : fixVerification.status === "verification_failed"
+                          ? "Follow-up workflow still failed"
+                          : "Insufficient verification evidence"}
+                  </span>
+                  <p>{fixVerification.limitation}</p>
+                  {fixVerification.evidence.length > 0 && (
+                    <>
+                      <h4>Verification evidence</h4>
+                      <ul>{fixVerification.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                </section>
+              )}
+              {riskByRun[run.github_run_id] && (
+                <section className="platform-analysis" aria-label="Deployment risk assessment">
+                  <h3><Gauge size={14} /> Deployment risk · {riskByRun[run.github_run_id].risk_level.replace("_", " ")}</h3>
+                  <p>
+                    Based on {riskByRun[run.github_run_id].sample_size} earlier completed runs
+                    ({riskByRun[run.github_run_id].failure_count} failed, {riskByRun[run.github_run_id].flaky_run_count} flaky);
+                    historical failure rate: {riskByRun[run.github_run_id].historical_failure_rate === null
+                      ? "unavailable"
+                      : (Number(riskByRun[run.github_run_id].historical_failure_rate) * 100).toFixed(1) + "%"}.
+                    This is historical data, not a calibrated deployment-failure probability.
+                  </p>
+                  {riskByRun[run.github_run_id].limitation && <p>{riskByRun[run.github_run_id].limitation}</p>}
+                  {riskByRun[run.github_run_id].evidence.length > 0 && (
+                    <>
+                      <h4>Assessment evidence</h4>
+                      <ul>{riskByRun[run.github_run_id].evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                  {riskByRun[run.github_run_id].risk_factors.length > 0 && (
+                    <>
+                      <h4>Risk factors</h4>
+                      <ul>{riskByRun[run.github_run_id].risk_factors.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                  {riskByRun[run.github_run_id].recommended_checks.length > 0 && (
+                    <>
+                      <h4>Recommended pre-deployment checks</h4>
+                      <ul>{riskByRun[run.github_run_id].recommended_checks.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                    </>
+                  )}
+                  {riskByRun[run.github_run_id].changed_files.length > 0 && (
+                    <>
+                      <h4>Changed files</h4>
+                      <ul>{riskByRun[run.github_run_id].changed_files.map((item) => <li key={item}><code>{item}</code></li>)}</ul>
+                    </>
+                  )}
+                </section>
               )}
               {fixValidations[run.github_run_id] && (
                 <section className="platform-analysis" aria-label="AI fix validation">
@@ -369,6 +674,43 @@ export default function WorkflowRunsPage() {
                       <ul>{fixValidations[run.github_run_id].blocked_steps.map((item, index) => <li key={index}>{item}</li>)}</ul>
                     </>
                   )}
+                </section>
+              )}
+              {runMemory && (
+                <section className="platform-analysis" aria-label="Troubleshooting memory">
+                  <h3><BrainCircuit size={14} /> Troubleshooting memory</h3>
+                  {currentMemory && (
+                    <>
+                      <span className="platform-status platform-status-neutral">
+                        {currentMemory.trust_level === "verified"
+                          ? "Verified historical fix"
+                          : "Observed incident · not verified"}
+                      </span>
+                      <p>{currentMemory.root_cause}</p>
+                      <p>Seen {currentMemory.occurrence_count} time(s).</p>
+                      {currentMemory.fix_steps.length > 0 && (
+                        <ol>{currentMemory.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
+                      )}
+                      <h4>Stored log evidence</h4>
+                      <ul>{currentMemory.evidence.map((item, index) => <li key={index}><code>{item}</code></li>)}</ul>
+                    </>
+                  )}
+                  {similarMemory.length > 0 && (
+                    <>
+                      <h4>Similar historical incidents</h4>
+                      {similarMemory.map((item) => (
+                        <div key={item.id}>
+                          <span className="platform-status platform-status-neutral">{item.trust_level}</span>
+                          <p>{item.root_cause}</p>
+                          {item.fix_steps.length > 0 && (
+                            <ol>{item.fix_steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+                          )}
+                          <small>Seen {item.occurrence_count} time(s)</small>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                  {runMemory.limitation && <p>{memoryByRun[run.github_run_id].limitation}</p>}
                 </section>
               )}
               {rootCauseComparisons[run.github_run_id] && (
@@ -417,11 +759,8 @@ export default function WorkflowRunsPage() {
                       <ul>{runAnalysis.evidence.map((item, index) => <li key={index}>{item}</li>)}</ul>
                     </>
                   )}
-                  {runAnalysis.fix_steps?.length > 0 && (
-                    <>
-                      <h3>Suggested next steps</h3>
-                      <ol>{runAnalysis.fix_steps.map((item, index) => <li key={index}>{item}</li>)}</ol>
-                    </>
+                  {!runAnalysis.fix_validation && runAnalysis.fix_steps.length > 0 && (
+                    <p>Remediation has not passed the safety validator and is hidden. Re-run the analysis before reviewing any suggested action.</p>
                   )}
                 </div>
               )}
