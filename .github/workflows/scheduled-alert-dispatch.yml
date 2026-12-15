@@ -34,10 +34,13 @@ jobs:
           SUPABASE_FUNCTIONS_URL: ${{ vars.SUPABASE_FUNCTIONS_URL || secrets.SUPABASE_FUNCTIONS_URL }}
           ALERT_SCHEDULER_SECRET: ${{ secrets.ALERT_SCHEDULER_SECRET }}
         run: |
+          set -euo pipefail
+          payload='{"mode":"all"}'
+          printf '%s' "$payload" | jq -e '.mode == "all"' >/dev/null
           response="$(curl --fail-with-body --silent --show-error --retry 2 --retry-all-errors \
             -X POST "${SUPABASE_FUNCTIONS_URL%/}/dispatch-alerts" \
             -H "content-type: application/json" \
             -H "x-scheduler-secret: $ALERT_SCHEDULER_SECRET" \
-            --data '{"mode":"all}')"
-          printf '%s\n' "$response"
+            --data-binary "$payload")"
+          printf '%s\\n' "$response"
           printf '%s' "$response" | jq -e '.ok == true'
