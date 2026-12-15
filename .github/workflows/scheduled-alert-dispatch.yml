@@ -42,5 +42,5 @@ jobs:
             -H "content-type: application/json" \
             -H "x-scheduler-secret: $ALERT_SCHEDULER_SECRET" \
             --data-binary "$payload")"
-          printf '%s\\n' "$response"
+          echo "$response"
           printf '%s' "$response" | jq -e '.ok == true'
