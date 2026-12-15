@@ -1,4 +1,4 @@
-import { parseAnalysis, type FailureAnalysis } from "./ai-analysis.ts";
+import { type FailureAnalysis, parseAnalysis } from "./ai-analysis.ts";
 
 export interface ModelAdapter {
   readonly model: string;
