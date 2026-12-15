@@ -29,9 +29,12 @@ Deno.test("optional AI provider is safe, optional, and evidence-verified", async
     );
     assertEquals(unconfigured, null);
 
-    Deno.env.set(keys[0], "0123456789abcdef0123456789abcdef");
-    Deno.env.set(keys[1], "test-token");
-    Deno.env.set(keys[2], "@cf/test/model");
+    Deno.env.set(
+      "CLOUDFLARE_ACCOUNT_ID",
+      "0123456789abcdef0123456789abcdef",
+    );
+    Deno.env.set("CLOUDFLARE_API_TOKEN", "test-token");
+    Deno.env.set("CLOUDFLARE_AI_MODEL", "@cf/test/model");
 
     const injectedLog = [
       "Build failed",
