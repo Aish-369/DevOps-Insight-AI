@@ -198,12 +198,12 @@ jobs:
       - name: Apply troubleshooting memory and deployment risk storage
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215110000_advanced_intelligence_memory_risk.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261216054331_advanced_intelligence_memory_risk.sql
 
       - name: Apply workflow fix verification evidence storage
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261215120000_fix_verification_evidence.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261216054343_fix_verification_evidence.sql
 
       - name: Verify PostgREST exposes only public schemas
         run: |
