@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { isIncidentChatEligible } from "../lib/incidentEligibility";
 import "./IncidentChatPage.css";
 
 type IncidentRun = {
@@ -103,7 +104,7 @@ export default function IncidentChatPage() {
         if (!runRow) {
           throw new Error("Incident not found, or you do not have access to this workspace.");
         }
-        if (runRow.status !== "completed" || runRow.conclusion !== "failure") {
+        if (!isIncidentChatEligible(runRow.status, runRow.conclusion)) {
           throw new Error("Chat is available only for completed failed workflow runs.");
         }
         if (!active) return;

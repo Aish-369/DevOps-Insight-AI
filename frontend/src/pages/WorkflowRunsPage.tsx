@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BrainCircuit, Gauge, MessageCircle, RefreshCw, Search, Workflow } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { isIncidentChatEligible } from "../lib/incidentEligibility";
 import { createRequestSequence } from "../lib/requestSequence";
 import "./PlatformPages.css";
 
@@ -480,7 +481,7 @@ export default function WorkflowRunsPage() {
           const runMemory = memoryByRun[run.github_run_id];
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
-          const runFailed = run.status === "completed" && run.conclusion !== "success";
+          const runFailed = isIncidentChatEligible(run.status, run.conclusion);
           const verificationCandidate = run.conclusion === "failure" && run.completed_at
             ? runs
               .filter((candidate) =>
