@@ -15,7 +15,8 @@ interface DiagnosticRule {
 
 const RULES: DiagnosticRule[] = [
   {
-    pattern: /\bGHSA-[a-z0-9-]+\b|\bCVE-\d{4}-\d+\b|node-semver has .*ReDoS|npm audit.*(?:vulnerabilit|security advisory)/i,
+    pattern:
+      /\bGHSA-[a-z0-9-]+\b|\bCVE-\d{4}-\d+\b|node-semver has .*ReDoS|npm audit.*(?:vulnerabilit|security advisory)/i,
     category: "dependency-vulnerability",
     cause:
       "The dependency audit identified a known security advisory affecting an installed package. This is a dependency security risk, not a compilation failure.",
