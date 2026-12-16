@@ -182,7 +182,11 @@ Deno.test("rule analysis identifies npm audit security advisories with exact evi
   assertEquals(analysis.confidence, "medium");
   assertEquals(analysis.fix_steps.length, 2);
   assertEquals(
-    analysis.fix_steps.some((step) => step.includes("--force")),
+    analysis.fix_steps.some((step) => step.includes("npm audit fix --force")),
     false,
+  );
+  assertEquals(
+    analysis.fix_steps.some((step) => step.includes("do not use --force")),
+    true,
   );
 });
