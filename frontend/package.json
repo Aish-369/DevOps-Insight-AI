@@ -12,7 +12,8 @@
     "security:check": "node scripts/check-vite-security.mjs",
     "test:foundation": "node scripts/test-foundation-utils.mjs",
     "test:team-chat": "node scripts/test-team-chat-messages.mjs",
-    "test": "npm run test:foundation && npm run test:workspace-selection && npm run test:team-permissions && npm run test:team-chat",
+    "test:incident-eligibility": "node scripts/test-incident-eligibility.mjs",
+    "test": "npm run test:foundation && npm run test:workspace-selection && npm run test:team-permissions && npm run test:team-chat && npm run test:incident-eligibility",
     "test:workspace-selection": "node scripts/test-workspace-selection.mjs",
     "test:e2e": "playwright test",
     "test:team-permissions": "node scripts/test-team-permissions.mjs"
