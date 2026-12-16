@@ -168,3 +168,21 @@ Deno.test("rule analysis identifies runner disk exhaustion", () => {
     "write /tmp/cache: no space left on device",
   ]);
 });
+
+Deno.test("rule analysis identifies npm audit security advisories with exact evidence", () => {
+  const advisory =
+    "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing - https://github.com/advisories/GHSA-rfgr-cjwv-66j6";
+  const analysis = analyzeLogsWithRules(
+    "npm audit report\nsemver  6.0.0 - 6.3.1\nSeverity: moderate\n" +
+      advisory +
+      "\nfix available via npm audit fix",
+  );
+  assertEquals(analysis.category, "dependency-vulnerability");
+  assertEquals(analysis.evidence, [advisory]);
+  assertEquals(analysis.confidence, "medium");
+  assertEquals(analysis.fix_steps.length, 2);
+  assertEquals(
+    analysis.fix_steps.some((step) => step.includes("--force")),
+    false,
+  );
+});
