@@ -480,7 +480,7 @@ export default function WorkflowRunsPage() {
           const runMemory = memoryByRun[run.github_run_id];
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
-          const runFailed = run.status === "completed" && run.conclusion !== "success";
+          const runFailed = run.status === "completed" && run.conclusion === "failure";
           const verificationCandidate = run.conclusion === "failure" && run.completed_at
             ? runs
               .filter((candidate) =>
