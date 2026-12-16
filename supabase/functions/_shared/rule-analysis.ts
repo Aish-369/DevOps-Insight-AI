@@ -15,6 +15,17 @@ interface DiagnosticRule {
 
 const RULES: DiagnosticRule[] = [
   {
+    pattern:
+      /\bGHSA-[a-z0-9-]+\b|\bCVE-\d{4}-\d+\b|node-semver has .*ReDoS|npm audit.*(?:vulnerabilit|security advisory)/i,
+    category: "dependency-vulnerability",
+    cause:
+      "The dependency audit identified a known security advisory affecting an installed package. This is a dependency security risk, not a compilation failure.",
+    fixSteps: [
+      "Review the advisory and affected dependency path, then apply the compatible remediation with npm audit fix (do not use --force).",
+      "Inspect the lockfile diff, rerun npm audit and the full test/build checks, and confirm the vulnerable version is no longer installed.",
+    ],
+  },
+  {
     pattern: /npm ERR! code ERESOLVE|unable to resolve dependency tree/i,
     category: "dependency-conflict",
     cause:
