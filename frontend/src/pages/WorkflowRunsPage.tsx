@@ -4,6 +4,7 @@ import { BrainCircuit, Gauge, MessageCircle, RefreshCw, Search, Workflow } from 
 import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { createRequestSequence } from "../lib/requestSequence";
+import { isIncidentChatEligible } from "../lib/incidentChatEligibility";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
@@ -480,7 +481,7 @@ export default function WorkflowRunsPage() {
           const runMemory = memoryByRun[run.github_run_id];
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
-          const runFailed = run.status === "completed" && run.conclusion === "failure";
+          const runFailed = isIncidentChatEligible(run.status, run.conclusion);
           const verificationCandidate = run.conclusion === "failure" && run.completed_at
             ? runs
               .filter((candidate) =>
