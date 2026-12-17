@@ -17,7 +17,8 @@ const DEPENDENCY_AUDIT_RULE: DiagnosticRule = {
   // Require real npm audit report context before interpreting advisory IDs.
   // This prevents source-code snippets (for example, regex literals printed by
   // deno fmt) from being mistaken for installed vulnerable dependencies.
-  pattern: /\b(?:GHSA-[a-z0-9-]+|CVE-\d{4}-\d+)\b|node-semver has .*ReDoS|found \d+ .*severity vulnerabilit/i,
+  pattern:
+    /\b(?:GHSA-[a-z0-9-]+|CVE-\d{4}-\d+)\b|node-semver has .*ReDoS|found \d+ .*severity vulnerabilit/i,
   category: "dependency-vulnerability",
   cause:
     "The dependency audit identified a known security advisory affecting an installed package. This is a dependency security risk, not a compilation failure.",
