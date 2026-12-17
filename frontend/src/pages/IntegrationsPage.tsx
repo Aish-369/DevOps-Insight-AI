@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { createRequestSequence } from "../lib/requestSequence";
+import { canManageWorkspaceIntegrations } from "../lib/teamPermissions.js";
 import "./PlatformPages.css";
 
-type Team = { id: string; name: string };
+type Team = { id: string; name: string; role: string };
 type Installation = {
   installation_id: number;
   team_id: string;
@@ -37,6 +39,10 @@ export default function IntegrationsPage() {
   const [syncing, setSyncing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestSequence = useRef(createRequestSequence());
+
+  const selectedTeam = teams.find((team) => team.id === teamId);
+  const canManageIntegration = canManageWorkspaceIntegrations(selectedTeam?.role ?? "");
 
   const activeInstallations = useMemo(
     () => installations.filter((item) => item.team_id === teamId && !item.deleted_at),
@@ -44,17 +50,29 @@ export default function IntegrationsPage() {
   );
 
   const loadData = useCallback(async () => {
+    const requestId = requestSequence.current.start();
+    const isCurrentRequest = () => requestSequence.current.isCurrent(requestId);
     setLoading(true);
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (!isCurrentRequest()) return;
       if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
       setUserId(authData.user.id);
 
-      const { data: teamRows, error: teamsError } = await supabase
-        .from("teams").select("id,name").order("created_at", { ascending: true });
+      const [{ data: teamRows, error: teamsError }, { data: membershipRows, error: membershipError }] = await Promise.all([
+        supabase.from("teams").select("id,name").order("created_at", { ascending: true }),
+        supabase.from("team_members").select("team_id,role").eq("user_id", authData.user.id),
+      ]);
       if (teamsError) throw teamsError;
-      const loadedTeams = (teamRows ?? []) as Team[];
+      if (membershipError) throw membershipError;
+      if (!isCurrentRequest()) return;
+      const roles = new Map((membershipRows ?? []).map((membership) => [membership.team_id, String(membership.role)]));
+      const loadedTeams: Team[] = (teamRows ?? []).map((team) => ({
+        id: team.id,
+        name: team.name,
+        role: roles.get(team.id) ?? "member",
+      }));
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
       setTeams(loadedTeams);
@@ -76,22 +94,25 @@ export default function IntegrationsPage() {
       ]);
       if (installationError) throw installationError;
       if (repositoryError) throw repositoryError;
+      if (!isCurrentRequest()) return;
       setInstallations((installationRows ?? []) as Installation[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load GitHub integrations.");
+      if (isCurrentRequest()) setError(loadError instanceof Error ? loadError.message : "Unable to load GitHub integrations.");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [teamId]);
 
   useEffect(() => {
+    const sequence = requestSequence.current;
     let active = true;
     queueMicrotask(() => {
       if (active) void loadData();
     });
     return () => {
       active = false;
+      sequence.invalidate();
     };
   }, [loadData]);
 
@@ -160,8 +181,9 @@ export default function IntegrationsPage() {
         <select id="integration-team" value={teamId} onChange={(event) => { const nextId = event.target.value; setTeamId(nextId); saveActiveWorkspaceId(userId, nextId || null); }} disabled={loading || teams.length === 0}>
           {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
         </select>
+        {!canManageIntegration && teamId && <p className="platform-muted">Only workspace owners and admins can connect or sync GitHub installations.</p>}
         <div className="platform-actions">
-          <button type="button" onClick={() => void connectGithub()} disabled={!teamId || connecting || loading}>
+          <button type="button" onClick={() => void connectGithub()} disabled={!teamId || !canManageIntegration || connecting || loading}>
             <GitBranch size={16} />
             {connecting ? "Opening GitHub…" : "Connect GitHub App"}
           </button>
@@ -185,7 +207,7 @@ export default function IntegrationsPage() {
               {installation.suspended_at && <p className="platform-error">Installation is suspended.</p>}
               <small>Last synced: {installation.last_reconciled_at ? new Date(installation.last_reconciled_at).toLocaleString() : "Not yet synced"}</small>
             </div>
-            <button type="button" onClick={() => void syncInstallation(installation.installation_id)} disabled={syncing === installation.installation_id || Boolean(installation.suspended_at)}>
+            <button type="button" onClick={() => void syncInstallation(installation.installation_id)} disabled={!canManageIntegration || syncing === installation.installation_id || Boolean(installation.suspended_at)}>
               <RefreshCw size={15} /> {syncing === installation.installation_id ? "Syncing…" : "Sync repositories"}
             </button>
           </article>

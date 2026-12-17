@@ -9,3 +9,5 @@ export function canManageTeamMember(
   targetRole: TeamRole,
   isSelf?: boolean,
 ): boolean;
+
+export function canManageWorkspaceIntegrations(role: string): boolean;

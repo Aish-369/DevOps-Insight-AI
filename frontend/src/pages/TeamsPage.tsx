@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
+import { createRequestSequence } from "../lib/requestSequence";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { canManageTeamMember, isValidTeamInvitationEmail } from "../lib/teamPermissions.js";
 import "../styles/TeamsPage.css";
@@ -112,6 +114,7 @@ export default function TeamsPage() {
   const [noticeTone, setNoticeTone] = useState<"success" | "error" | "info">("success");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const requestSequence = useRef(createRequestSequence());
 
   function showNotice(message: string, tone: "success" | "error" | "info" = "success") {
     setNoticeTone(tone);
@@ -131,6 +134,8 @@ export default function TeamsPage() {
 
   // Load workspaces and their related database records.
   const loadTeams = useCallback(async () => {
+    const requestId = requestSequence.current.start();
+    const isCurrentRequest = () => requestSequence.current.isCurrent(requestId);
     setLoading(true);
 
     try {
@@ -140,6 +145,7 @@ export default function TeamsPage() {
         error: authError,
       } = await supabase.auth.getUser();
 
+      if (!isCurrentRequest()) return;
       if (authError) throw authError;
 
       if (!user) {
@@ -158,6 +164,7 @@ export default function TeamsPage() {
         .maybeSingle();
 
       if (profileError) throw profileError;
+      if (!isCurrentRequest()) return;
 
       const currentName =
         profile?.display_name ||
@@ -172,6 +179,7 @@ export default function TeamsPage() {
         .order("created_at", { ascending: false });
 
       if (teamsError) throw teamsError;
+      if (!isCurrentRequest()) return;
 
       const rows = teamRows ?? [];
 
@@ -195,6 +203,7 @@ export default function TeamsPage() {
         .order("created_at", { ascending: false });
 
       if (invitationsError) throw invitationsError;
+      if (!isCurrentRequest()) return;
       setPendingInvitations((invitationRows ?? []).map((invitation) => ({
         id: invitation.id,
         teamId: invitation.team_id,
@@ -210,6 +219,7 @@ export default function TeamsPage() {
         .in("team_id", teamIds);
 
       if (membersError) throw membersError;
+      if (!isCurrentRequest()) return;
 
       // Fetch actual projects.
       const { data: projectRows, error: projectsError } = await supabase
@@ -218,6 +228,7 @@ export default function TeamsPage() {
         .in("team_id", teamIds);
 
       if (projectsError) throw projectsError;
+      if (!isCurrentRequest()) return;
 
       const memberships = memberRows ?? [];
       const projects = projectRows ?? [];
@@ -283,6 +294,7 @@ export default function TeamsPage() {
         return selectedId;
       });
     } catch (error) {
+      if (!isCurrentRequest()) return;
       console.error("Workspace loading failed:", error);
 
       showNotice(
@@ -290,18 +302,22 @@ export default function TeamsPage() {
         "error",
       );
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, []);
 
   // Schedule the initial workspace load after the component mounts.
   // This avoids synchronously triggering state updates inside the effect.
   useEffect(() => {
+    const sequence = requestSequence.current;
     const timeoutId = window.setTimeout(() => {
       void loadTeams();
     }, 0);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      window.clearTimeout(timeoutId);
+      sequence.invalidate();
+    };
   }, [loadTeams]);
 
   // Find the selected workspace.

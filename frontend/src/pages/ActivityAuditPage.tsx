@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from "react";
+﻿import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -63,6 +63,7 @@ export default function ActivityAuditPage() {
   // Track commit details loading and errors.
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState("");
+  const detailRequestRef = useRef<AbortController | null>(null);
 
   // Store form validation or username-saving errors.
   const [error, setError] = useState("");
@@ -174,6 +175,17 @@ export default function ActivityAuditPage() {
     reposError,
   ]);
 
+  // Abort commit-detail requests when the selected repository changes or the page unmounts.
+  useEffect(() => {
+    detailRequestRef.current?.abort();
+    detailRequestRef.current = null;
+
+    return () => {
+      detailRequestRef.current?.abort();
+      detailRequestRef.current = null;
+    };
+  }, [activeSelectedRepo]);
+
   // Validate and save the username to the signed-in user's profile.
   async function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -187,8 +199,11 @@ export default function ActivityAuditPage() {
     }
 
     setError("");
+    detailRequestRef.current?.abort();
+    detailRequestRef.current = null;
     setDetailsError("");
     setSelectedCommit(null);
+    setDetailsLoading(false);
     setSelectedRepo("");
 
     // Save the username through Supabase.
@@ -206,7 +221,10 @@ export default function ActivityAuditPage() {
 
   // Refresh the currently selected repository's commits.
   function handleRefresh() {
+    detailRequestRef.current?.abort();
+    detailRequestRef.current = null;
     setSelectedCommit(null);
+    setDetailsLoading(false);
     setDetailsError("");
     setRefreshKey((previous) => previous + 1);
   }
@@ -225,6 +243,9 @@ export default function ActivityAuditPage() {
 
     if (!owner || !repo) return;
 
+    detailRequestRef.current?.abort();
+    const controller = new AbortController();
+    detailRequestRef.current = controller;
     setSelectedCommit(null);
     setDetailsError("");
     setDetailsLoading(true);
@@ -234,18 +255,26 @@ export default function ActivityAuditPage() {
       const details = await fetchCommitDetails(
         owner,
         repo,
-        commit.sha
+        commit.sha,
+        controller.signal
       );
 
-      setSelectedCommit(details);
+      if (!controller.signal.aborted && detailRequestRef.current === controller) {
+        setSelectedCommit(details);
+      }
     } catch (err) {
-      setDetailsError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load commit details."
-      );
+      if (!controller.signal.aborted && detailRequestRef.current === controller) {
+        setDetailsError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load commit details."
+        );
+      }
     } finally {
-      setDetailsLoading(false);
+      if (detailRequestRef.current === controller) {
+        detailRequestRef.current = null;
+        setDetailsLoading(false);
+      }
     }
   }
 
@@ -318,9 +347,12 @@ export default function ActivityAuditPage() {
             id="audit-repository"
             value={activeSelectedRepo}
             onChange={(event) => {
+              detailRequestRef.current?.abort();
+              detailRequestRef.current = null;
               setSelectedRepo(event.target.value);
               setSelectedCommit(null);
               setDetailsError("");
+              setDetailsLoading(false);
             }}
             disabled={profileLoading || repositories.length === 0}
           >
