@@ -8,7 +8,7 @@ type CallbackResult = { status: string; message: string };
 
 export default function GithubInstallationCallbackPage() {
   const [params] = useSearchParams();
-  const requestRef = useRef<Promise<CallbackResult> | null>(null);
+  const requestRef = useRef<{ key: string; promise: Promise<CallbackResult> } | null>(null);
   const [status, setStatus] = useState("processing");
   const [message, setMessage] = useState("Verifying the GitHub installation…");
 
@@ -17,6 +17,7 @@ export default function GithubInstallationCallbackPage() {
   const setupAction = params.get("setup_action");
   const callbackPath = window.location.pathname + window.location.search;
   const loginHref = "/login?next=" + encodeURIComponent(callbackPath);
+  const requestKey = [installationId, state, setupAction ?? ""].join(":");
 
   useEffect(() => {
     let active = true;
@@ -66,8 +67,10 @@ export default function GithubInstallationCallbackPage() {
     }
 
     // React StrictMode replays effects in development; reuse one promise per mounted callback.
-    if (!requestRef.current) requestRef.current = complete();
-    void requestRef.current.then((result) => {
+    if (!requestRef.current || requestRef.current.key !== requestKey) {
+      requestRef.current = { key: requestKey, promise: complete() };
+    }
+    void requestRef.current.promise.then((result) => {
       if (!active) return;
       setStatus(result.status);
       setMessage(result.message);
