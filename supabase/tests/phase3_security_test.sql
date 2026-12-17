@@ -34,6 +34,25 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Workspace owners cannot select their newly created workspace';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'teams'
+      AND policyname = 'teams_update_admin'
+      AND cmd = 'UPDATE'
+  ) THEN
+    RAISE EXCEPTION 'Workspace admins must not update workspace settings';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'teams'
+      AND policyname = 'teams_update_owner'
+      AND cmd = 'UPDATE'
+      AND roles = ARRAY['authenticated']::name[]
+      AND qual LIKE '%owner_id%'
+      AND with_check LIKE '%owner_id%'
+  ) THEN
+    RAISE EXCEPTION 'Workspace settings must be updateable by owners only';
+  END IF;
   IF has_table_privilege('anon', 'public.profiles', 'INSERT') THEN
     RAISE EXCEPTION 'anon unexpectedly has INSERT on profiles';
   END IF;
