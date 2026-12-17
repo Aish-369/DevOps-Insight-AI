@@ -13,18 +13,29 @@ interface DiagnosticRule {
   fixSteps: string[];
 }
 
+const DEPENDENCY_AUDIT_RULE: DiagnosticRule = {
+  // Require real npm audit report context before interpreting advisory IDs.
+  // This prevents source-code snippets (for example, regex literals printed by
+  // deno fmt) from being mistaken for installed vulnerable dependencies.
+  pattern: /\b(?:GHSA-[a-z0-9-]+|CVE-\d{4}-\d+)\b|node-semver has .*ReDoS|found \d+ .*severity vulnerabilit/i,
+  category: "dependency-vulnerability",
+  cause:
+    "The dependency audit identified a known security advisory affecting an installed package. This is a dependency security risk, not a compilation failure.",
+  fixSteps: [
+    "Review the advisory and affected dependency path, then apply the compatible remediation with npm audit fix (do not use --force).",
+    "Inspect the lockfile diff, rerun npm audit and the full test/build checks, and confirm the vulnerable version is no longer installed.",
+  ],
+};
+
+function findDependencyAuditEvidence(logs: string): string | null {
+  const hasAuditReport = /^\s*# npm audit report\s*$/im.test(logs) ||
+    /^\s*npm ERR! audit\b/im.test(logs) ||
+    /^\s*npm audit (?:found|reported)\b/im.test(logs);
+  if (!hasAuditReport) return null;
+  return findEvidenceLine(logs, DEPENDENCY_AUDIT_RULE.pattern);
+}
+
 const RULES: DiagnosticRule[] = [
-  {
-    pattern:
-      /\bGHSA-[a-z0-9-]+\b|\bCVE-\d{4}-\d+\b|node-semver has .*ReDoS|npm audit.*(?:vulnerabilit|security advisory)/i,
-    category: "dependency-vulnerability",
-    cause:
-      "The dependency audit identified a known security advisory affecting an installed package. This is a dependency security risk, not a compilation failure.",
-    fixSteps: [
-      "Review the advisory and affected dependency path, then apply the compatible remediation with npm audit fix (do not use --force).",
-      "Inspect the lockfile diff, rerun npm audit and the full test/build checks, and confirm the vulnerable version is no longer installed.",
-    ],
-  },
   {
     pattern: /npm ERR! code ERESOLVE|unable to resolve dependency tree/i,
     category: "dependency-conflict",
