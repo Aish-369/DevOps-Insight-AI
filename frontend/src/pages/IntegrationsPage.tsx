@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { RefreshCw, GitBranch } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
+import { createRequestSequence } from "../lib/requestSequence";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string };
@@ -37,6 +38,7 @@ export default function IntegrationsPage() {
   const [syncing, setSyncing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestSequence = useRef(createRequestSequence());
 
   const activeInstallations = useMemo(
     () => installations.filter((item) => item.team_id === teamId && !item.deleted_at),
@@ -44,16 +46,20 @@ export default function IntegrationsPage() {
   );
 
   const loadData = useCallback(async () => {
+    const requestId = requestSequence.current.start();
+    const isCurrentRequest = () => requestSequence.current.isCurrent(requestId);
     setLoading(true);
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (!isCurrentRequest()) return;
       if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
       setUserId(authData.user.id);
 
       const { data: teamRows, error: teamsError } = await supabase
         .from("teams").select("id,name").order("created_at", { ascending: true });
       if (teamsError) throw teamsError;
+      if (!isCurrentRequest()) return;
       const loadedTeams = (teamRows ?? []) as Team[];
       const selectedTeamId = resolveActiveWorkspaceId(authData.user.id, teamId, loadedTeams) ?? "";
       saveActiveWorkspaceId(authData.user.id, selectedTeamId || null);
@@ -76,12 +82,13 @@ export default function IntegrationsPage() {
       ]);
       if (installationError) throw installationError;
       if (repositoryError) throw repositoryError;
+      if (!isCurrentRequest()) return;
       setInstallations((installationRows ?? []) as Installation[]);
       setRepositories((repositoryRows ?? []) as Repository[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load GitHub integrations.");
+      if (isCurrentRequest()) setError(loadError instanceof Error ? loadError.message : "Unable to load GitHub integrations.");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [teamId]);
 
@@ -92,6 +99,7 @@ export default function IntegrationsPage() {
     });
     return () => {
       active = false;
+      requestSequence.current.invalidate();
     };
   }, [loadData]);
 
