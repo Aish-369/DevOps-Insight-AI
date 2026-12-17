@@ -216,6 +216,17 @@ function findEvidenceLine(logs: string, pattern: RegExp): string | null {
  * is present in the redacted source logs.
  */
 export function analyzeLogsWithRules(logs: string): FailureAnalysis {
+  const dependencyEvidence = findDependencyAuditEvidence(logs);
+  if (dependencyEvidence) {
+    return {
+      category: DEPENDENCY_AUDIT_RULE.category,
+      cause: DEPENDENCY_AUDIT_RULE.cause,
+      fix_steps: [...DEPENDENCY_AUDIT_RULE.fixSteps],
+      evidence: [dependencyEvidence],
+      confidence: "medium",
+    };
+  }
+
   for (const rule of RULES) {
     const evidence = findEvidenceLine(logs, rule.pattern);
     if (evidence) {
