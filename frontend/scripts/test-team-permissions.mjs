@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   canManageTeamMember,
+  canManageWorkspaceIntegrations,
   isValidEmailAddress,
   isValidTeamInvitationEmail,
 } from "../src/lib/teamPermissions.js";
@@ -45,5 +46,10 @@ for (const actor of roles) {
 }
 assert.equal(canManageTeamMember("Owner", "Member", true), false);
 assert.equal(canManageTeamMember("Admin", "Member", true), false);
+
+assert.equal(canManageWorkspaceIntegrations("owner"), true);
+assert.equal(canManageWorkspaceIntegrations("admin"), true);
+assert.equal(canManageWorkspaceIntegrations("member"), false);
+assert.equal(canManageWorkspaceIntegrations("unknown"), false);
 
 console.log("Email validation and team RBAC matrix passed.");
