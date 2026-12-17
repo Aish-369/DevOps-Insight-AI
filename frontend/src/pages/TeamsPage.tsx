@@ -131,7 +131,7 @@ export default function TeamsPage() {
 
     return () => {
       window.clearTimeout(timeoutId);
-      requestSequence.current.invalidate();
+      sequence.invalidate();
     };
   }, [notice]);
 
@@ -312,6 +312,7 @@ export default function TeamsPage() {
   // Schedule the initial workspace load after the component mounts.
   // This avoids synchronously triggering state updates inside the effect.
   useEffect(() => {
+    const sequence = requestSequence.current;
     const timeoutId = window.setTimeout(() => {
       void loadTeams();
     }, 0);
