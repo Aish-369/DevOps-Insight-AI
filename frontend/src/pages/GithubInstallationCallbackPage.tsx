@@ -83,7 +83,7 @@ export default function GithubInstallationCallbackPage() {
     return () => {
       active = false;
     };
-  }, [installationId, state, setupAction]);
+  }, [installationId, state, setupAction, requestKey]);
 
   return (
     <main className="platform-page">
