@@ -191,7 +191,6 @@ Deno.test("rule analysis identifies npm audit security advisories with exact evi
   );
 });
 
-
 Deno.test("source-code regex snippets do not trigger dependency vulnerability diagnosis", () => {
   const logs = [
     "Check formatting",
