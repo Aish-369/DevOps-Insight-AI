@@ -105,13 +105,14 @@ export default function IntegrationsPage() {
   }, [teamId]);
 
   useEffect(() => {
+    const sequence = requestSequence.current;
     let active = true;
     queueMicrotask(() => {
       if (active) void loadData();
     });
     return () => {
       active = false;
-      requestSequence.current.invalidate();
+      sequence.invalidate();
     };
   }, [loadData]);
 
