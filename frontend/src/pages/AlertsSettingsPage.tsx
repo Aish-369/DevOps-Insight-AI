@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createRequestSequence } from "../lib/requestSequence";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -26,15 +27,19 @@ export default function AlertsSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const requestSequence = useRef(createRequestSequence());
 
   const selectedTeam = teams.find((team) => team.id === teamId);
   const canManage = selectedTeam?.role === "owner" || selectedTeam?.role === "admin";
 
   const loadData = useCallback(async () => {
+    const requestId = requestSequence.current.start();
+    const isCurrentRequest = () => requestSequence.current.isCurrent(requestId);
     setLoading(true);
     setError("");
     try {
       const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (!isCurrentRequest()) return;
       if (authError || !authData.user) throw new Error("Your sign-in session has expired.");
       const [{ data: teamRows, error: teamsError }, { data: membershipRows, error: memberError }] = await Promise.all([
         supabase.from("teams").select("id,name").order("created_at", { ascending: true }),
@@ -42,6 +47,7 @@ export default function AlertsSettingsPage() {
       ]);
       if (teamsError) throw teamsError;
       if (memberError) throw memberError;
+      if (!isCurrentRequest()) return;
       const roles = new Map((membershipRows ?? []).map((row) => [row.team_id, String(row.role)]));
       const loaded = (teamRows ?? []).map((team) => ({ id: team.id, name: team.name, role: roles.get(team.id) ?? "member" }));
       const selected = teamId && loaded.some((team) => team.id === teamId) ? teamId : loaded[0]?.id ?? "";
@@ -57,6 +63,7 @@ export default function AlertsSettingsPage() {
       if (channelError) throw channelError;
       if (ruleError) throw ruleError;
       if (alertsError) throw alertsError;
+      if (!isCurrentRequest()) return;
       setChannels((channelRows ?? []) as Channel[]);
       setAlerts((alertRows ?? []) as Alert[]);
       if (rule) {
@@ -71,9 +78,9 @@ export default function AlertsSettingsPage() {
         setDailyCap(30);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load alert settings.");
+      if (isCurrentRequest()) setError(loadError instanceof Error ? loadError.message : "Unable to load alert settings.");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [teamId]);
 
@@ -84,6 +91,7 @@ export default function AlertsSettingsPage() {
     });
     return () => {
       active = false;
+      requestSequence.current.invalidate();
     };
   }, [loadData]);
 
