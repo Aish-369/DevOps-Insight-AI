@@ -190,3 +190,32 @@ Deno.test("rule analysis identifies npm audit security advisories with exact evi
     true,
   );
 });
+
+
+Deno.test("source-code regex snippets do not trigger dependency vulnerability diagnosis", () => {
+  const logs = [
+    "Check formatting",
+    "18 | -    pattern: /\\bGHSA-[a-z0-9-]+\\b|\\bCVE-\\d{4}-\\d+\\b|npm audit.*(?:vulnerabilit|security advisory)/i,",
+    "error: Formatting issues found in 1 file",
+  ].join("\n");
+
+  const analysis = analyzeLogsWithRules(logs);
+  assertEquals(analysis.category, "unknown");
+  assertEquals(analysis.confidence, "low");
+  assertEquals(analysis.evidence, []);
+});
+
+Deno.test("npm audit report advisory is classified as a dependency vulnerability", () => {
+  const logs = [
+    "npm audit report",
+    "semver  6.0.0 - 6.3.1",
+    "Severity: moderate",
+    "node-semver has Regular Expression Denial of Service (ReDoS) in range parsing - https://github.com/advisories/GHSA-rfgr-cjwv-66j6",
+    "fix available via npm audit fix",
+  ].join("\n");
+
+  const analysis = analyzeLogsWithRules(logs);
+  assertEquals(analysis.category, "dependency-vulnerability");
+  assertEquals(analysis.confidence, "medium");
+  assertEquals(analysis.evidence.length, 1);
+});
