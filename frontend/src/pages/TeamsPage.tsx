@@ -317,7 +317,10 @@ export default function TeamsPage() {
       void loadTeams();
     }, 0);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => {
+      window.clearTimeout(timeoutId);
+      sequence.invalidate();
+    };
   }, [loadTeams]);
 
   // Find the selected workspace.
