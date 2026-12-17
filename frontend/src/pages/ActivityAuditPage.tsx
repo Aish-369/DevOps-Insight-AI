@@ -179,9 +179,6 @@ export default function ActivityAuditPage() {
   useEffect(() => {
     detailRequestRef.current?.abort();
     detailRequestRef.current = null;
-    setSelectedCommit(null);
-    setDetailsError("");
-    setDetailsLoading(false);
 
     return () => {
       detailRequestRef.current?.abort();
@@ -202,8 +199,11 @@ export default function ActivityAuditPage() {
     }
 
     setError("");
+    detailRequestRef.current?.abort();
+    detailRequestRef.current = null;
     setDetailsError("");
     setSelectedCommit(null);
+    setDetailsLoading(false);
     setSelectedRepo("");
 
     // Save the username through Supabase.
@@ -221,7 +221,10 @@ export default function ActivityAuditPage() {
 
   // Refresh the currently selected repository's commits.
   function handleRefresh() {
+    detailRequestRef.current?.abort();
+    detailRequestRef.current = null;
     setSelectedCommit(null);
+    setDetailsLoading(false);
     setDetailsError("");
     setRefreshKey((previous) => previous + 1);
   }
@@ -344,9 +347,12 @@ export default function ActivityAuditPage() {
             id="audit-repository"
             value={activeSelectedRepo}
             onChange={(event) => {
+              detailRequestRef.current?.abort();
+              detailRequestRef.current = null;
               setSelectedRepo(event.target.value);
               setSelectedCommit(null);
               setDetailsError("");
+              setDetailsLoading(false);
             }}
             disabled={profileLoading || repositories.length === 0}
           >
