@@ -129,10 +129,7 @@ export default function TeamsPage() {
       setNotice("");
     }, 3500);
 
-    return () => {
-      window.clearTimeout(timeoutId);
-      sequence.invalidate();
-    };
+    return () => window.clearTimeout(timeoutId);
   }, [notice]);
 
   // Load workspaces and their related database records.
