@@ -14,3 +14,7 @@ export function canManageTeamMember(actorRole, targetRole, isSelf = false) {
   if (actorRole === "Owner") return true;
   return actorRole === "Admin" && targetRole === "Member";
 }
+
+export function canManageWorkspaceIntegrations(role) {
+  return role === "owner" || role === "admin";
+}
