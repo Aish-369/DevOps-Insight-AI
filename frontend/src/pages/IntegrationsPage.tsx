@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { createRequestSequence } from "../lib/requestSequence";
+import { canManageWorkspaceIntegrations } from "../lib/teamPermissions.js";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
@@ -41,7 +42,7 @@ export default function IntegrationsPage() {
   const requestSequence = useRef(createRequestSequence());
 
   const selectedTeam = teams.find((team) => team.id === teamId);
-  const canManageIntegration = selectedTeam?.role === "owner" || selectedTeam?.role === "admin";
+  const canManageIntegration = canManageWorkspaceIntegrations(selectedTeam?.role ?? "");
 
   const activeInstallations = useMemo(
     () => installations.filter((item) => item.team_id === teamId && !item.deleted_at),
