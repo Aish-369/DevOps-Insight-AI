@@ -28,9 +28,9 @@ const DEPENDENCY_AUDIT_RULE: DiagnosticRule = {
 };
 
 function findDependencyAuditEvidence(logs: string): string | null {
-  const hasAuditReport = /^\s*# npm audit report\s*$/im.test(logs) ||
+  const hasAuditReport = /^\s*#?\s*npm audit report\s*$/im.test(logs) ||
     /^\s*npm ERR! audit\b/im.test(logs) ||
-    /^\s*npm audit (?:found|reported)\b/im.test(logs);
+    /^\s*found \d+ .*severity vulnerabilit/im.test(logs);
   if (!hasAuditReport) return null;
   return findEvidenceLine(logs, DEPENDENCY_AUDIT_RULE.pattern);
 }
