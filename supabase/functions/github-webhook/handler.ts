@@ -756,7 +756,9 @@ export async function handleGithubWebhook(
   if (deliveryError?.code === "23505") {
     const { data: existingDelivery, error: lookupError } = await admin
       .from("webhook_events")
-      .select("status,attempts,processing_started_at,dead,last_error,payload_sha256")
+      .select(
+        "status,attempts,processing_started_at,dead,last_error,payload_sha256",
+      )
       .eq("delivery_id", deliveryId)
       .maybeSingle();
     if (lookupError || !existingDelivery) {
@@ -768,9 +770,10 @@ export async function handleGithubWebhook(
     }
     // A delivery ID is an idempotency key, not permission to substitute
     // different signed content. Reject ID reuse with a different raw payload.
-    const storedPayloadHash = typeof existingDelivery.payload_sha256 === "string"
-      ? existingDelivery.payload_sha256
-      : null;
+    const storedPayloadHash =
+      typeof existingDelivery.payload_sha256 === "string"
+        ? existingDelivery.payload_sha256
+        : null;
     if (storedPayloadHash && storedPayloadHash !== payloadHash) {
       return jsonResponse(
         request,
