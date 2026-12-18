@@ -14,7 +14,9 @@ import { redactSecrets, sha256Hex } from "../_shared/security.ts";
 import { unzipSync } from "fflate";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { analyzeLogsWithRules } from "../_shared/rule-analysis.ts";
-import { analyzeWithOptionalProvider } from "../_shared/optional-ai-provider.ts";
+import { InferenceService } from "../_shared/ai-inference.ts";
+import { CloudflareWorkersAIProvider } from "../_shared/cloudflare-workers-ai.ts";
+import { OpenAICompatibleProvider } from "../_shared/openai-compatible-provider.ts";
 import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
 import { validateFixPlan } from "../_shared/fix-validation.ts";
 import { updateTroubleshootingMemory } from "../_shared/troubleshooting-memory.ts";
@@ -395,10 +397,15 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    // Rules are the default. Optional AI is used only when rules cannot classify the failure.
+    // Deterministic rules remain the default. Only unclassified failures are
+    // sent to configured providers, in the documented self-hosted-first order.
+    // The inference service validates model output against these redacted logs.
     const ruleAnalysis = analyzeLogsWithRules(logText);
     const providerAnalysis = ruleAnalysis.category === "unknown"
-      ? await analyzeWithOptionalProvider(logText)
+      ? await new InferenceService([
+        new OpenAICompatibleProvider(),
+        new CloudflareWorkersAIProvider(),
+      ]).analyze(logText)
       : null;
     const analysis = providerAnalysis?.analysis ?? ruleAnalysis;
     const model = providerAnalysis?.model ?? "rules-v1";
