@@ -755,6 +755,33 @@ Deno.test("installation creation preserves existing repository mappings", async 
   assertEquals(mock.config.active, true);
 });
 
+Deno.test("duplicate webhook with a malformed stored digest fails closed", async () => {
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    duplicateStatus: "processed",
+    duplicatePayloadHash: "not-a-sha256-digest",
+  });
+  const req = await request(
+    workflowJobPayload(456, 123),
+    "workflow_job",
+    "delivery-malformed-payload-digest",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 409);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_DELIVERY_ID_CONFLICT",
+  });
+  assertEquals(mock.writes.pendingJobs.length, 0);
+  assertEquals(mock.writes.webhookEventUpdates.length, 0);
+});
+
 Deno.test("duplicate webhook without a valid stored digest fails closed", async () => {
   const mock = mockAdmin({
     installationId: 456,
