@@ -153,6 +153,7 @@ interface RepositoryMockConfig {
   suspendedAt?: string | null;
   deletedAt?: string | null;
   duplicateStatus?: string;
+  duplicatePayloadHash?: string;
   pendingJobTeamId?: string;
   failUpdateTables?: string[];
 }
@@ -263,6 +264,7 @@ class MockSupabaseQuery
           processing_started_at: null,
           dead: false,
           last_error: null,
+          payload_sha256: this.config.duplicatePayloadHash ?? null,
         },
         error: null,
       });
@@ -494,7 +496,19 @@ Deno.test("workflow_job webhook rejects a repository mapped to another installat
   assertEquals(mock.writes.pendingJobs.length, 0);
 });
 
+async function sha256ForTest(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(
+    new Uint8Array(digest),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 Deno.test("processed duplicate webhook delivery is acknowledged without reprocessing", async () => {
+  const body = workflowJobPayload(456, 123);
   const mock = mockAdmin({
     installationId: 456,
     repositoryId: 123,
@@ -502,9 +516,10 @@ Deno.test("processed duplicate webhook delivery is acknowledged without reproces
     teamId: "team-a",
     active: true,
     duplicateStatus: "processed",
+    duplicatePayloadHash: await sha256ForTest(body),
   });
   const req = await request(
-    workflowJobPayload(456, 123),
+    body,
     "workflow_job",
     "delivery-already-processed",
   );
@@ -515,6 +530,34 @@ Deno.test("processed duplicate webhook delivery is acknowledged without reproces
   assertEquals(response.status, 200);
   assertEquals(await responseBody(response), { ok: true, duplicate: true });
   assertEquals(mock.writes.pendingJobs.length, 0);
+});
+
+Deno.test("webhook delivery ID cannot be reused with a different signed payload", async () => {
+  const body = workflowJobPayload(456, 123);
+  const mock = mockAdmin({
+    installationId: 456,
+    repositoryId: 123,
+    repositoryInstallationId: 456,
+    teamId: "team-a",
+    active: true,
+    duplicateStatus: "processed",
+    duplicatePayloadHash: "0".repeat(64),
+  });
+  const req = await request(
+    body,
+    "workflow_job",
+    "delivery-payload-conflict",
+  );
+  const response = await handleGithubWebhook(
+    req,
+    dependencies({ createAdminClient: () => mock.client }),
+  );
+  assertEquals(response.status, 409);
+  assertEquals(await responseBody(response), {
+    error: "WEBHOOK_DELIVERY_ID_CONFLICT",
+  });
+  assertEquals(mock.writes.pendingJobs.length, 0);
+  assertEquals(mock.writes.webhookEventUpdates.length, 0);
 });
 
 Deno.test("repository removal deactivates mapping and blocks later workflow job events", async () => {
