@@ -774,7 +774,11 @@ export async function handleGithubWebhook(
       typeof existingDelivery.payload_sha256 === "string"
         ? existingDelivery.payload_sha256
         : null;
-    if (storedPayloadHash && storedPayloadHash !== payloadHash) {
+    if (
+      !storedPayloadHash ||
+      !/^[0-9a-f]{64}$/.test(storedPayloadHash) ||
+      storedPayloadHash !== payloadHash
+    ) {
       return jsonResponse(
         request,
         { error: "WEBHOOK_DELIVERY_ID_CONFLICT" },
