@@ -53,8 +53,8 @@ BEGIN
 END
 $owner_isolation$;
 
--- Admin: can update workspace metadata and read invitations for their own team,
--- but cannot see or mutate a different workspace.
+-- Admin: can read invitations for their own team, but cannot update workspace
+-- settings or see/mutate a different workspace.
 SELECT set_config('request.jwt.claim.sub', '20000000-0000-0000-0000-000000000003', true);
 DO $admin_permissions$
 DECLARE affected integer;
@@ -65,11 +65,11 @@ BEGIN
   IF (SELECT count(email) FROM public.team_invitations) <> 1 THEN
     RAISE EXCEPTION 'Admin cannot read own-team invitations or can read another team invitation';
   END IF;
-  UPDATE public.teams SET name = 'Permission Team One Updated'
+  UPDATE public.teams SET name = 'Admin Workspace Mutation Attempt'
   WHERE id = '21000000-0000-0000-0000-000000000001';
   GET DIAGNOSTICS affected = ROW_COUNT;
-  IF affected <> 1 THEN
-    RAISE EXCEPTION 'Admin cannot update own workspace metadata';
+  IF affected <> 0 THEN
+    RAISE EXCEPTION 'Admin updated workspace metadata';
   END IF;
   UPDATE public.teams SET name = 'Cross-workspace mutation'
   WHERE id = '21000000-0000-0000-0000-000000000002';
