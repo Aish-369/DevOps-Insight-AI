@@ -18,6 +18,7 @@ import { InferenceService } from "../_shared/ai-inference.ts";
 import { CloudflareWorkersAIProvider } from "../_shared/cloudflare-workers-ai.ts";
 import { OpenAICompatibleProvider } from "../_shared/openai-compatible-provider.ts";
 import { buildRootCauseComparison } from "../_shared/workflow-comparison.ts";
+import { resolveWorkflowRunCompletedAt } from "../_shared/workflow-attempts.ts";
 import { validateFixPlan } from "../_shared/fix-validation.ts";
 import { updateTroubleshootingMemory } from "../_shared/troubleshooting-memory.ts";
 
@@ -224,7 +225,7 @@ Deno.serve(async (request: Request) => {
     const { data: run, error: runError } = await context.admin
       .from("workflow_runs")
       .select(
-        "github_run_id,team_id,github_repo_id,workflow_name,conclusion,status,head_sha,head_branch,completed_at",
+        "github_run_id,team_id,github_repo_id,workflow_name,conclusion,status,head_sha,head_branch,completed_at,github_updated_at",
       )
       .eq("team_id", teamId)
       .eq("github_run_id", runId)
@@ -313,7 +314,11 @@ Deno.serve(async (request: Request) => {
           head_sha: run.head_sha,
           head_branch: run.head_branch,
           conclusion: run.conclusion,
-          completed_at: run.completed_at,
+          completed_at: resolveWorkflowRunCompletedAt(
+            run.status,
+            run.completed_at,
+            run.github_updated_at,
+          ),
         },
         errorEvidence: Array.isArray(previous.evidence)
           ? previous.evidence.filter((item): item is string =>

@@ -23,6 +23,7 @@ type Run = {
   html_url: string | null;
   run_started_at: string | null;
   completed_at: string | null;
+  github_updated_at: string | null;
 };
 type Repository = { github_repo_id: number; full_name: string };
 type Job = {
@@ -112,6 +113,10 @@ type RootCauseComparison = {
   }>;
   limitation: string | null;
 };
+
+function completedAtForRun(run: Pick<Run, "completed_at" | "github_updated_at">): string | null {
+  return run.completed_at ?? run.github_updated_at;
+}
 
 function statusClass(run: Run): string {
   if (run.status !== "completed") return "platform-status-running";
@@ -220,7 +225,7 @@ export default function WorkflowRunsPage() {
         { data: riskRows, error: riskError },
         { data: fixVerificationRows, error: fixVerificationError },
       ] = await Promise.all([
-        supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at")
+        supabase.from("workflow_runs").select("github_run_id,team_id,github_repo_id,workflow_name,run_number,run_attempt,head_branch,head_sha,event,status,conclusion,html_url,run_started_at,completed_at,github_updated_at")
           .eq("team_id", selectedTeamId).order("run_started_at", { ascending: false }).limit(100),
         supabase.from("team_repositories").select("github_repo_id,full_name").eq("team_id", selectedTeamId),
         supabase.from("workflow_jobs").select("github_job_id,github_run_id,name,status,conclusion,failed_step_name,started_at,completed_at")
@@ -482,19 +487,22 @@ export default function WorkflowRunsPage() {
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
           const runFailed = isIncidentChatEligible(run.status, run.conclusion);
-          const verificationCandidate = run.conclusion === "failure" && run.completed_at
+          const runCompletedAt = completedAtForRun(run);
+          const verificationCandidate = run.conclusion === "failure" && runCompletedAt
             ? runs
-              .filter((candidate) =>
-                candidate.github_run_id !== run.github_run_id &&
-                candidate.github_repo_id === run.github_repo_id &&
-                candidate.workflow_name === run.workflow_name &&
-                candidate.status === "completed" &&
-                ["success", "failure", "timed_out"].includes(candidate.conclusion ?? "") &&
-                Boolean(candidate.completed_at) &&
-                Date.parse(candidate.completed_at ?? "") > Date.parse(run.completed_at ?? "")
-              )
+              .filter((candidate) => {
+                const candidateCompletedAt = completedAtForRun(candidate);
+                return candidate.github_run_id !== run.github_run_id &&
+                  candidate.github_repo_id === run.github_repo_id &&
+                  candidate.workflow_name === run.workflow_name &&
+                  candidate.status === "completed" &&
+                  ["success", "failure", "timed_out"].includes(candidate.conclusion ?? "") &&
+                  Boolean(candidateCompletedAt) &&
+                  Date.parse(candidateCompletedAt ?? "") > Date.parse(runCompletedAt);
+              })
               .sort((left, right) =>
-                Date.parse(right.completed_at ?? "") - Date.parse(left.completed_at ?? "")
+                Date.parse(completedAtForRun(right) ?? "") -
+                Date.parse(completedAtForRun(left) ?? "")
               )[0]
             : undefined;
           const fixVerification = fixVerificationByRun[run.github_run_id];
@@ -504,7 +512,7 @@ export default function WorkflowRunsPage() {
                 <div>
                   <strong>{run.workflow_name}</strong>
                   <p>{repositoryNames.get(run.github_repo_id) ?? "Repository " + run.github_repo_id} · #{run.run_number} · {run.head_branch ?? "unknown branch"}</p>
-                  <small>{run.completed_at ? new Date(run.completed_at).toLocaleString() : run.run_started_at ? new Date(run.run_started_at).toLocaleString() : "Date unavailable"}</small>
+                  <small>{runCompletedAt ? new Date(runCompletedAt).toLocaleString() : run.run_started_at ? new Date(run.run_started_at).toLocaleString() : "Date unavailable"}</small>
                 </div>
                 <span className={"platform-status " + statusClass(run)}>{run.conclusion ?? run.status ?? "unknown"}</span>
               </div>

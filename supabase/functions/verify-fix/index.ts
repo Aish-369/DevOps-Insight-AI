@@ -9,6 +9,7 @@ import {
 import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { evaluateFixVerification } from "../_shared/fix-verification.ts";
+import { resolveWorkflowRunCompletedAt } from "../_shared/workflow-attempts.ts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,7 +60,7 @@ Deno.serve(async (request: Request) => {
     const { data: runRows, error: runsError } = await context.admin
       .from("workflow_runs")
       .select(
-        "github_run_id,team_id,github_repo_id,workflow_name,run_number,head_sha,status,conclusion,completed_at",
+        "github_run_id,team_id,github_repo_id,workflow_name,run_number,head_sha,status,conclusion,completed_at,github_updated_at",
       )
       .eq("team_id", teamId)
       .in("github_run_id", [originalRunId, verificationRunId]);
@@ -125,9 +126,11 @@ Deno.serve(async (request: Request) => {
         conclusion: typeof original.conclusion === "string"
           ? original.conclusion
           : null,
-        completed_at: typeof original.completed_at === "string"
-          ? original.completed_at
-          : null,
+        completed_at: resolveWorkflowRunCompletedAt(
+          original.status,
+          original.completed_at,
+          original.github_updated_at,
+        ),
       },
       {
         github_run_id: Number(verification.github_run_id),
@@ -143,9 +146,11 @@ Deno.serve(async (request: Request) => {
         conclusion: typeof verification.conclusion === "string"
           ? verification.conclusion
           : null,
-        completed_at: typeof verification.completed_at === "string"
-          ? verification.completed_at
-          : null,
+        completed_at: resolveWorkflowRunCompletedAt(
+          verification.status,
+          verification.completed_at,
+          verification.github_updated_at,
+        ),
       },
     );
 

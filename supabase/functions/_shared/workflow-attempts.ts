@@ -18,3 +18,20 @@ export function isFlakyWorkflowAttempts(
       attempt.conclusion === "failure"
     );
 }
+
+/**
+ * GitHub's workflow-run webhook/API object exposes updated_at but may omit
+ * completed_at. For completed runs, updated_at is the best available terminal timestamp
+ * and a safe fallback for historical comparisons.
+ */
+export function resolveWorkflowRunCompletedAt(
+  status: string | null,
+  completedAt: string | null,
+  updatedAt: string | null,
+): string | null {
+  if (status !== "completed") return null;
+  for (const candidate of [completedAt, updatedAt]) {
+    if (candidate && Number.isFinite(Date.parse(candidate))) return candidate;
+  }
+  return null;
+}
