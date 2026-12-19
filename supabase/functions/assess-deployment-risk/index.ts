@@ -157,16 +157,21 @@ Deno.serve(async (request: Request) => {
 
     let changedFiles: string[] = [];
     let baselineAvailable = false;
-    const baseline = completedRuns.find((item) =>
-      Number(item.github_run_id) !== runId &&
-      item.conclusion === "success" &&
-      typeof item.head_sha === "string" &&
-      item.head_sha.length > 0 &&
-      typeof (item.completed_at ?? item.github_updated_at) === "string" &&
-      Date.parse(item.completed_at ?? item.github_updated_at) < Date.parse(targetCompletedAt) &&
-      typeof targetRun.head_sha === "string" &&
-      item.head_sha !== targetRun.head_sha
-    );
+    const baseline = completedRuns.find((item) => {
+      const itemCompletedAt = resolveWorkflowRunCompletedAt(
+        item.status,
+        item.completed_at,
+        item.github_updated_at,
+      );
+      return Number(item.github_run_id) !== runId &&
+        item.conclusion === "success" &&
+        typeof item.head_sha === "string" &&
+        item.head_sha.length > 0 &&
+        Boolean(itemCompletedAt) &&
+        Date.parse(itemCompletedAt ?? "") < Date.parse(targetCompletedAt) &&
+        typeof targetRun.head_sha === "string" &&
+        item.head_sha !== targetRun.head_sha;
+    });
 
     if (baseline && targetRun.head_sha) {
       try {
