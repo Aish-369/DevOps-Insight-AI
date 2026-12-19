@@ -13,6 +13,7 @@ import {
 } from "../_shared/github.ts";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { assessDeploymentRisk } from "../_shared/deployment-risk.ts";
+import { resolveWorkflowRunCompletedAt } from "../_shared/workflow-attempts.ts";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,7 +57,7 @@ Deno.serve(async (request: Request) => {
     const { data: targetRun, error: targetError } = await context.admin
       .from("workflow_runs")
       .select(
-        "github_run_id,team_id,github_repo_id,workflow_name,head_sha,status,conclusion,completed_at",
+        "github_run_id,team_id,github_repo_id,workflow_name,head_sha,status,conclusion,completed_at,github_updated_at",
       )
       .eq("team_id", teamId)
       .eq("github_run_id", runId)
@@ -86,7 +87,13 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    if (typeof targetRun.completed_at !== "string") {
+    const targetCompletedAt = resolveWorkflowRunCompletedAt(
+      targetRun.status,
+      targetRun.completed_at,
+      targetRun.github_updated_at,
+    );
+
+    if (!targetCompletedAt) {
       throw new HttpError(
         409,
         "RUN_COMPLETION_TIME_MISSING",
@@ -114,15 +121,15 @@ Deno.serve(async (request: Request) => {
     const { data: history, error: historyError } = await context.admin
       .from("workflow_runs")
       .select(
-        "github_run_id,head_sha,conclusion,is_flaky,completed_at,status",
+        "github_run_id,head_sha,conclusion,is_flaky,completed_at,github_updated_at,status",
       )
       .eq("team_id", teamId)
       .eq("github_repo_id", repositoryId)
       .eq("workflow_name", targetRun.workflow_name)
       .eq("status", "completed")
       .neq("github_run_id", runId)
-      .lte("completed_at", targetRun.completed_at)
-      .order("completed_at", { ascending: false })
+      .lte("github_updated_at", targetCompletedAt)
+      .order("github_updated_at", { ascending: false })
       .limit(30);
 
     if (historyError) {
@@ -155,8 +162,8 @@ Deno.serve(async (request: Request) => {
       item.conclusion === "success" &&
       typeof item.head_sha === "string" &&
       item.head_sha.length > 0 &&
-      typeof item.completed_at === "string" &&
-      Date.parse(item.completed_at) < Date.parse(targetRun.completed_at) &&
+      typeof (item.completed_at ?? item.github_updated_at) === "string" &&
+      Date.parse(item.completed_at ?? item.github_updated_at) < Date.parse(targetCompletedAt) &&
       typeof targetRun.head_sha === "string" &&
       item.head_sha !== targetRun.head_sha
     );
