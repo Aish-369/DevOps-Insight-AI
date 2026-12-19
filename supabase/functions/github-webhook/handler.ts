@@ -1,7 +1,10 @@
 import { createAdminClient } from "../_shared/auth.ts";
 import { HttpError, jsonResponse, readRequestBytes } from "../_shared/http.ts";
 import { verifyGithubWebhookSignature } from "../_shared/webhook-security.ts";
-import { isFlakyWorkflowAttempts } from "../_shared/workflow-attempts.ts";
+import {
+  isFlakyWorkflowAttempts,
+  resolveWorkflowRunCompletedAt,
+} from "../_shared/workflow-attempts.ts";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { getWebhookDeliveryDisposition } from "../_shared/webhook-delivery.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -366,6 +369,11 @@ async function processWorkflowRun(
   const conclusion = stringAt(run, "conclusion");
   const branch = stringAt(run, "head_branch");
   const githubUpdatedAt = stringAt(run, "updated_at");
+  const completedAt = resolveWorkflowRunCompletedAt(
+    status,
+    stringAt(run, "completed_at"),
+    githubUpdatedAt,
+  );
 
   const { error } = await admin.from("workflow_runs").upsert({
     github_run_id: runId,
@@ -382,7 +390,7 @@ async function processWorkflowRun(
     actor_login: stringAt(objectAt(run, "actor"), "login"),
     html_url: stringAt(run, "html_url"),
     run_started_at: stringAt(run, "run_started_at"),
-    completed_at: stringAt(run, "completed_at"),
+    completed_at: completedAt,
     github_updated_at: githubUpdatedAt,
   }, { onConflict: "github_run_id,team_id" });
 
@@ -409,7 +417,7 @@ async function processWorkflowRun(
       run_attempt: runAttempt,
       status,
       conclusion,
-      completed_at: stringAt(run, "completed_at"),
+      completed_at: completedAt,
       github_updated_at: githubUpdatedAt,
     }, { onConflict: "github_run_id,run_attempt,team_id" });
   if (attemptError) {
