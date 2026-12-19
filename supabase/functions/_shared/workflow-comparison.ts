@@ -28,7 +28,7 @@ export async function buildRootCauseComparison(
   const { data: baseline, error } = await input.admin
     .from("workflow_runs")
     .select(
-      "github_run_id,github_repo_id,workflow_name,head_sha,head_branch,conclusion,completed_at",
+      "github_run_id,github_repo_id,workflow_name,head_sha,head_branch,conclusion,completed_at,github_updated_at",
     )
     .eq("team_id", input.teamId)
     .eq("github_repo_id", input.currentRun.github_repo_id)
@@ -37,7 +37,7 @@ export async function buildRootCauseComparison(
     .eq("conclusion", "success")
     .not("head_sha", "is", null)
     .neq("github_run_id", input.currentRun.github_run_id)
-    .order("completed_at", { ascending: false })
+    .order("github_updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
@@ -52,7 +52,7 @@ export async function buildRootCauseComparison(
     head_sha: baseline.head_sha,
     head_branch: baseline.head_branch,
     conclusion: baseline.conclusion,
-    completed_at: baseline.completed_at,
+    completed_at: baseline.completed_at ?? baseline.github_updated_at,
   };
 
   if (
