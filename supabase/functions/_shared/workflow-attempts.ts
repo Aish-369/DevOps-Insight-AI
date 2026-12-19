@@ -21,8 +21,8 @@ export function isFlakyWorkflowAttempts(
 
 /**
  * GitHub's workflow-run webhook/API object exposes updated_at but may omit
- * completed_at. For completed runs, updated_at is the authoritative last
- * transition timestamp and is the safe fallback for historical comparisons.
+ * completed_at. For completed runs, updated_at is the best available terminal timestamp
+ * and a safe fallback for historical comparisons.
  */
 export function resolveWorkflowRunCompletedAt(
   status: string | null,
