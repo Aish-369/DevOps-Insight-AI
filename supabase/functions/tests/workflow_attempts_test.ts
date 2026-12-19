@@ -1,5 +1,8 @@
 import { assertEquals } from "@std/assert";
-import { isFlakyWorkflowAttempts } from "../_shared/workflow-attempts.ts";
+import {
+  isFlakyWorkflowAttempts,
+  resolveWorkflowRunCompletedAt,
+} from "../_shared/workflow-attempts.ts";
 
 Deno.test("a failed first attempt followed by a successful latest retry is flaky", () => {
   assertEquals(
@@ -48,5 +51,45 @@ Deno.test("attempt arrival order does not affect classification", () => {
       { run_attempt: 1, status: "completed", conclusion: "failure" },
     ]),
     true,
+  );
+});
+
+Deno.test("completed workflow runs use GitHub updated_at when completed_at is omitted", () => {
+  assertEquals(
+    resolveWorkflowRunCompletedAt(
+      "completed",
+      null,
+      "2026-12-19T06:00:00.000Z",
+    ),
+    "2026-12-19T06:00:00.000Z",
+  );
+});
+
+Deno.test("explicit valid completed_at takes precedence over updated_at", () => {
+  assertEquals(
+    resolveWorkflowRunCompletedAt(
+      "completed",
+      "2026-12-19T05:59:00.000Z",
+      "2026-12-19T06:00:00.000Z",
+    ),
+    "2026-12-19T05:59:00.000Z",
+  );
+});
+
+Deno.test("invalid completed_at falls back to a valid updated_at", () => {
+  assertEquals(
+    resolveWorkflowRunCompletedAt("completed", "not-a-date", "2026-12-19T06:00:00.000Z"),
+    "2026-12-19T06:00:00.000Z",
+  );
+});
+
+Deno.test("in-progress workflow runs never receive a completion timestamp", () => {
+  assertEquals(
+    resolveWorkflowRunCompletedAt(
+      "in_progress",
+      null,
+      "2026-12-19T06:00:00.000Z",
+    ),
+    null,
   );
 });
