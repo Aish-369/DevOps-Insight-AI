@@ -70,7 +70,7 @@ function describeMission(event: MissionEvent): MissionNotice {
       return {
         id: event.event_id,
         title: "Code pushed",
-        message: `${actor} pushed ${activityTitle}.`,
+        message: `${actor}: ${activityTitle}.`,
         tone: "info",
         url: event.url ?? null,
       };
