@@ -233,13 +233,12 @@ async function queueAlerts(
     );
     if (failureRunIds.length === 0) return;
 
-    const { data: failureDeliveries, error: failureDeliveryError } =
-      await admin
-        .from("alerts_sent")
-        .select("channel_id,status")
-        .eq("team_id", teamId)
-        .eq("kind", "failure")
-        .in("github_run_id", failureRunIds);
+    const { data: failureDeliveries, error: failureDeliveryError } = await admin
+      .from("alerts_sent")
+      .select("channel_id,status")
+      .eq("team_id", teamId)
+      .eq("kind", "failure")
+      .in("github_run_id", failureRunIds);
     if (failureDeliveryError) {
       throw new HttpError(
         500,
