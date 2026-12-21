@@ -104,3 +104,14 @@
   text-decoration: none;
 }
 .platform-chat-link:hover { border-color: #cfc8f4; background: #f8f7ff; }
+
+/* Mission identity across workflow monitoring. */
+.mission-banner { display:flex; align-items:center; gap:14px; margin:0 0 18px; padding:16px 19px; border:1px solid #e8e3f7; border-radius:16px; background:linear-gradient(110deg,#fbfaff 0%,#f5f8ff 55%,#f4fbf8 100%); }
+.mission-banner-icon { display:grid; place-items:center; width:38px; height:38px; flex:0 0 auto; border-radius:12px; background:#eeeaff; color:#7464c3; font-size:22px; }
+.mission-banner strong { color:#34364f; font-size:12px; letter-spacing:.11em; }
+.mission-banner p { margin:3px 0 0; color:#73798e; font-size:12px; }
+.mission-banner-tag { margin-left:auto; padding:6px 9px; border:1px solid #e5e0f5; border-radius:999px; color:#7567b8; font-size:9px; font-weight:800; letter-spacing:.08em; white-space:nowrap; }
+.mission-run-message { display:flex; align-items:center; gap:7px; margin:10px 0 0; padding:8px 10px; border-radius:9px; background:#f7f6ff; color:#6559a9; font-size:11px; font-weight:650; }
+.mission-run-message.mission-run-failure { background:#fff7f3; color:#a45e48; }
+.mission-run-message.mission-run-success { background:#f2faf5; color:#367a58; }
+@media(max-width:650px) { .mission-banner { align-items:flex-start; padding:13px; } .mission-banner-tag { display:none; } }
