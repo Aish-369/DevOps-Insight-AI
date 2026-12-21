@@ -286,7 +286,9 @@ async function dispatchTeamAlerts(
         const { data: previousSuccesses, error: previousSuccessError } =
           await previousSuccessQuery;
         if (previousSuccessError) {
-          throw new Error("Previous successful workflow state could not be checked.");
+          throw new Error(
+            "Previous successful workflow state could not be checked.",
+          );
         }
 
         let previousFailureQuery = admin
@@ -313,7 +315,9 @@ async function dispatchTeamAlerts(
         const { data: previousFailures, error: previousFailureError } =
           await previousFailureQuery;
         if (previousFailureError) {
-          throw new Error("Previous failed workflow state could not be checked.");
+          throw new Error(
+            "Previous failed workflow state could not be checked.",
+          );
         }
 
         const { data: previousAttempts, error: previousAttemptsError } =
@@ -363,7 +367,9 @@ async function dispatchTeamAlerts(
           .eq("team_id", teamId)
           .maybeSingle();
         if (currentRulesError) {
-          throw new Error("Current recovery notification preference is unavailable.");
+          throw new Error(
+            "Current recovery notification preference is unavailable.",
+          );
         }
         if (currentRules?.notify_recovered === false) {
           await skipClaimedAlert("RECOVERY_NOTIFICATIONS_DISABLED");
