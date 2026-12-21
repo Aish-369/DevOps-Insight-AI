@@ -63,3 +63,30 @@ Deno.test("recovery has no eligible destination when no failure was delivered", 
     [],
   );
 });
+
+Deno.test("a later successful workflow supersedes an unsent earlier failure", () => {
+  assertEquals(
+    isSupersededByLaterSuccess(100, {
+      github_run_id: 101,
+      conclusion: "success",
+    }),
+    true,
+  );
+  assertEquals(
+    isSupersededByLaterSuccess(100, {
+      github_run_id: 101,
+      conclusion: "failure",
+    }),
+    false,
+  );
+  assertEquals(isSupersededByLaterSuccess(100, null), false);
+});
+
+Deno.test("a recovery is restricted to the channel that received the failure", () => {
+  const deliveries = [
+    { channel_id: "email-a", status: "sent" },
+    { channel_id: "email-b", status: "pending" },
+  ];
+  assertEquals(hasDeliveredFailureToChannel(deliveries, "email-a"), true);
+  assertEquals(hasDeliveredFailureToChannel(deliveries, "email-b"), false);
+});
