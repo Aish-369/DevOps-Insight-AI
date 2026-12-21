@@ -219,15 +219,13 @@ async function dispatchTeamAlerts(
       }
 
       const skipClaimedAlert = async (failureCode: string): Promise<void> => {
-        const { data: skippedAlert, error: skipError } = await admin
+        const { error: skipError } = await admin
           .from("alerts_sent")
           .update({ status: "skipped", failure_code: failureCode })
           .eq("id", alert.id)
           .eq("team_id", teamId)
           .eq("status", "processing")
-          .eq("attempt_count", nextAttempt)
-          .select("id")
-          .maybeSingle();
+          .eq("attempt_count", nextAttempt);
         if (skipError) {
           throw new Error("Obsolete alert could not be safely suppressed.");
         }
@@ -242,6 +240,7 @@ async function dispatchTeamAlerts(
           .eq("github_repo_id", run.github_repo_id)
           .eq("workflow_name", run.workflow_name)
           .eq("status", "completed")
+          .eq("conclusion", "success")
           .gt("completed_at", run.completed_at)
           .neq("github_run_id", run.github_run_id)
           .order("completed_at", { ascending: false })
@@ -269,24 +268,52 @@ async function dispatchTeamAlerts(
           await skipClaimedAlert("RECOVERY_WITHOUT_COMPLETION_TIMESTAMP");
           continue;
         }
-        let previousRunQuery = admin
+        let previousSuccessQuery = admin
+          .from("workflow_runs")
+          .select("completed_at")
+          .eq("team_id", teamId)
+          .eq("github_repo_id", run.github_repo_id)
+          .eq("workflow_name", run.workflow_name)
+          .eq("status", "completed")
+          .eq("conclusion", "success")
+          .lt("completed_at", run.completed_at)
+          .neq("github_run_id", run.github_run_id)
+          .order("completed_at", { ascending: false })
+          .limit(1);
+        previousSuccessQuery = run.head_branch === null
+          ? previousSuccessQuery.is("head_branch", null)
+          : previousSuccessQuery.eq("head_branch", run.head_branch);
+        const { data: previousSuccesses, error: previousSuccessError } =
+          await previousSuccessQuery;
+        if (previousSuccessError) {
+          throw new Error("Previous successful workflow state could not be checked.");
+        }
+
+        let previousFailureQuery = admin
           .from("workflow_runs")
           .select("github_run_id,conclusion")
           .eq("team_id", teamId)
           .eq("github_repo_id", run.github_repo_id)
           .eq("workflow_name", run.workflow_name)
           .eq("status", "completed")
+          .eq("conclusion", "failure")
           .lt("completed_at", run.completed_at)
           .neq("github_run_id", run.github_run_id)
           .order("completed_at", { ascending: false })
           .limit(1);
-        previousRunQuery = run.head_branch === null
-          ? previousRunQuery.is("head_branch", null)
-          : previousRunQuery.eq("head_branch", run.head_branch);
-        const { data: previousRuns, error: previousRunError } =
-          await previousRunQuery;
-        if (previousRunError) {
-          throw new Error("Previous workflow state could not be checked.");
+        if (previousSuccesses?.[0]?.completed_at) {
+          previousFailureQuery = previousFailureQuery.gt(
+            "completed_at",
+            previousSuccesses[0].completed_at,
+          );
+        }
+        previousFailureQuery = run.head_branch === null
+          ? previousFailureQuery.is("head_branch", null)
+          : previousFailureQuery.eq("head_branch", run.head_branch);
+        const { data: previousFailures, error: previousFailureError } =
+          await previousFailureQuery;
+        if (previousFailureError) {
+          throw new Error("Previous failed workflow state could not be checked.");
         }
 
         const { data: previousAttempts, error: previousAttemptsError } =
@@ -302,7 +329,7 @@ async function dispatchTeamAlerts(
 
         const failureRunIds = getRecoveryFailureRunIds(
           Number(run.github_run_id),
-          previousRuns?.[0] ?? null,
+          previousFailures?.[0] ?? null,
           previousAttempts ?? [],
         );
         if (failureRunIds.length === 0) {
