@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellOff, Volume2, VolumeX, X } from "lucide-react";
+import { Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import "./TeamMissionAnnouncer.css";
 
@@ -175,7 +175,7 @@ export default function TeamMissionAnnouncer() {
 
               const notice = describeMission(payload);
               setNotices((current) => [...current, notice].slice(-NOTICE_LIMIT));
-              if (voiceEnabled && document.visibilityState === "visible") {
+              if (voiceEnabledRef.current && document.visibilityState === "visible") {
                 announceWithVoice(payload);
               }
               window.setTimeout(() => {
