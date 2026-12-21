@@ -21,6 +21,7 @@ import WorkflowRunsPage from "./pages/WorkflowRunsPage";
 import AlertsSettingsPage from "./pages/AlertsSettingsPage";
 import IncidentChatPage from "./pages/IncidentChatPage";
 import TeamChatPage from "./pages/TeamChatPage";
+import TeamMissionAnnouncer from "./components/TeamMissionAnnouncer";
 
 // Protect pages that require user login.
 import ProtectedRoute from "./components/auth/ProtectedRoute";
