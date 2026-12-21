@@ -260,7 +260,8 @@ export default function TeamMissionAnnouncer() {
         ))}
       </aside>
 
-      <button
+      {authenticated && (
+        <button
         type="button"
         className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`}
         onClick={toggleVoice}
@@ -269,7 +270,8 @@ export default function TeamMissionAnnouncer() {
       >
         {voiceEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
         <span>Mission voice {voiceEnabled ? "on" : "off"}</span>
-      </button>
+        </button>
+      )}
     </>
   );
 }
