@@ -228,9 +228,10 @@ async function dispatchTeamAlerts(
           .eq("attempt_count", nextAttempt)
           .select("id")
           .maybeSingle();
-        if (skipError || !skippedAlert) {
+        if (skipError) {
           throw new Error("Obsolete alert could not be safely suppressed.");
         }
+        // A concurrent state transition already made this alert ineligible.
       };
 
       if (alert.kind === "failure" && run.completed_at) {
@@ -264,6 +265,10 @@ async function dispatchTeamAlerts(
       }
 
       if (alert.kind === "recovered") {
+        if (!run.completed_at) {
+          await skipClaimedAlert("RECOVERY_WITHOUT_COMPLETION_TIMESTAMP");
+          continue;
+        }
         let previousRunQuery = admin
           .from("workflow_runs")
           .select("github_run_id,conclusion")
