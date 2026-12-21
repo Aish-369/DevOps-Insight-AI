@@ -2,6 +2,8 @@ import { assertEquals } from "@std/assert";
 import {
   getDeliveredFailureChannelIds,
   getRecoveryFailureRunIds,
+  hasDeliveredFailureToChannel,
+  isSupersededByLaterSuccess,
 } from "../_shared/alert-recovery.ts";
 
 Deno.test("recovery references a prior failed workflow run", () => {
