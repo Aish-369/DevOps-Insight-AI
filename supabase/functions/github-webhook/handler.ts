@@ -154,29 +154,61 @@ async function queueAlerts(
   } else {
     if (!completedAt || !Number.isFinite(Date.parse(completedAt))) return;
 
-    let previousRunQuery = admin
+    let previousSuccessQuery = admin
+      .from("workflow_runs")
+      .select("completed_at")
+      .eq("team_id", teamId)
+      .eq("github_repo_id", repositoryId)
+      .eq("workflow_name", workflowName)
+      .eq("status", "completed")
+      .eq("conclusion", "success")
+      .lt("completed_at", completedAt)
+      .neq("github_run_id", runId)
+      .order("completed_at", { ascending: false })
+      .limit(1);
+    previousSuccessQuery = branch === null
+      ? previousSuccessQuery.is("head_branch", null)
+      : previousSuccessQuery.eq("head_branch", branch);
+
+    const { data: previousSuccesses, error: previousSuccessError } =
+      await previousSuccessQuery;
+    if (previousSuccessError) {
+      throw new HttpError(
+        500,
+        "RECOVERY_RUN_LOOKUP_FAILED",
+        "The previous successful workflow state could not be checked.",
+      );
+    }
+
+    let previousFailureQuery = admin
       .from("workflow_runs")
       .select("github_run_id,conclusion")
       .eq("team_id", teamId)
       .eq("github_repo_id", repositoryId)
       .eq("workflow_name", workflowName)
       .eq("status", "completed")
+      .eq("conclusion", "failure")
       .lt("completed_at", completedAt)
       .neq("github_run_id", runId)
       .order("completed_at", { ascending: false })
       .limit(1);
+    if (previousSuccesses?.[0]?.completed_at) {
+      previousFailureQuery = previousFailureQuery.gt(
+        "completed_at",
+        previousSuccesses[0].completed_at,
+      );
+    }
+    previousFailureQuery = branch === null
+      ? previousFailureQuery.is("head_branch", null)
+      : previousFailureQuery.eq("head_branch", branch);
 
-    previousRunQuery = branch === null
-      ? previousRunQuery.is("head_branch", null)
-      : previousRunQuery.eq("head_branch", branch);
-
-    const { data: previousRuns, error: previousRunError } =
-      await previousRunQuery;
-    if (previousRunError) {
+    const { data: previousFailures, error: previousFailureError } =
+      await previousFailureQuery;
+    if (previousFailureError) {
       throw new HttpError(
         500,
         "RECOVERY_RUN_LOOKUP_FAILED",
-        "The previous workflow state could not be checked.",
+        "The previous failed workflow state could not be checked.",
       );
     }
 
@@ -196,7 +228,7 @@ async function queueAlerts(
 
     const failureRunIds = getRecoveryFailureRunIds(
       runId,
-      previousRuns?.[0] ?? null,
+      previousFailures?.[0] ?? null,
       previousAttempts ?? [],
     );
     if (failureRunIds.length === 0) return;
