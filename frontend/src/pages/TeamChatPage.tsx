@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link } from "react-router-dom";
 import { ArrowLeft, MessageCircle, Send, ShieldCheck, Search, Smile, Reply, Pencil, Trash2, Pin, PinOff, CheckCheck, Users, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import MissionModePicker from "../components/MissionModePicker";
 import { readActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { TEAM_CHAT_HISTORY_LIMIT, mergeRecentMessages, toChronologicalMessages } from "../lib/teamChatMessages";
 import "./IncidentChatPage.css";
@@ -76,6 +77,7 @@ export default function TeamChatPage(){
       {error&&<p className="platform-error" role="alert">{error}</p>}
       <form className="incident-composer" onSubmit={sendMessage}>
         {(replyTo||editing)&&<div className="incident-compose-context"><span>{editing?"Editing message": "Replying to "+(replyTo?.sender_id===userId?"yourself":"teammate")}</span><button type="button" onClick={()=>{setReplyTo(null);setEditing(null);setDraft("");}} aria-label="Cancel"><X size={14}/></button></div>}
+        <MissionModePicker onSelect={(phrase)=>setDraft(current=>current?current+" "+phrase:phrase)} disabled={sending}/>
         <label className="sr-only" htmlFor="team-chat-message">Write a message</label><textarea id="team-chat-message" value={draft} onChange={e=>onDraftChange(e.target.value)} maxLength={MESSAGE_LIMIT} rows={3} placeholder="Write a message to your team…" disabled={sending}/>
         {showEmoji&&<div className="incident-emoji-picker">{EMOJIS.map(emoji=><button type="button" key={emoji} onClick={()=>setDraft(v=>v+emoji)}>{emoji}</button>)}</div>}
         <div className="incident-composer-footer"><div className="incident-composer-tools"><button type="button" onClick={()=>setShowEmoji(v=>!v)} aria-label="Add emoji"><Smile size={16}/> Emoji</button><span>{draft.length}/{MESSAGE_LIMIT}</span></div><button type="submit" disabled={sending||!draft.trim()||draft.length>MESSAGE_LIMIT}><Send size={15}/>{sending?(editing?"Saving…":"Sending…"):(editing?"Save changes":"Send message")}</button></div>

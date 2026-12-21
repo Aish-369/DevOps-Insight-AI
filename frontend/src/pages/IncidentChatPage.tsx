@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import MissionModePicker from "../components/MissionModePicker";
 import { isIncidentChatEligible } from "../lib/incidentEligibility";
 import "./IncidentChatPage.css";
 
@@ -271,6 +272,10 @@ export default function IncidentChatPage() {
 
             {error && <p className="platform-error" role="alert">{error}</p>}
             <form className="incident-composer" onSubmit={sendMessage}>
+              <MissionModePicker
+                onSelect={(phrase) => setDraft((current) => current ? current + " " + phrase : phrase)}
+                disabled={sending}
+              />
               <label className="sr-only" htmlFor="incident-message">Write a message</label>
               <textarea
                 id="incident-message"

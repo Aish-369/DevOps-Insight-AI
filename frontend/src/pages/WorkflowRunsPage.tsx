@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { resolveActiveWorkspaceId, saveActiveWorkspaceId } from "../lib/workspaceSelection.js";
 import { isIncidentChatEligible } from "../lib/incidentEligibility";
 import { createRequestSequence } from "../lib/requestSequence";
+import { getWorkflowMissionCopy } from "../lib/missionMessages";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
@@ -463,6 +464,11 @@ export default function WorkflowRunsPage() {
         </div>
         <Link to="/dashboard">Back to workspace</Link>
       </header>
+      <section className="mission-banner" aria-label="Mission mode encouragement">
+        <span className="mission-banner-icon">✦</span>
+        <div><strong>MAN ON A MISSION</strong><p>One bug at a time. One clean run at a time. Keep moving.</p></div>
+        <span className="mission-banner-tag">MISSION MODE</span>
+      </section>
       <section className="platform-card">
         <label htmlFor="workflow-team">Workspace</label>
         <select id="workflow-team" value={teamId} onChange={(event) => { const nextId = event.target.value; activeTeamId.current = nextId; requestSequence.current.invalidate(); setTeamId(nextId); setRuns([]); setRepositories([]); setJobs([]); setAnalyses([]); setRootCauseComparisons({}); setFixValidations({}); setMemoryByRun({}); setRiskByRun({}); setFixVerificationByRun({}); setFixVerifyingRun(null); setAnalyzingKey(null); setError(""); setNotice(""); setLoading(true); saveActiveWorkspaceId(currentUserId, nextId || null); }} disabled={loading || teams.length === 0}>
@@ -487,6 +493,7 @@ export default function WorkflowRunsPage() {
           const currentMemory = runMemory?.current_memory;
           const similarMemory = runMemory?.similar_incidents ?? [];
           const runFailed = isIncidentChatEligible(run.status, run.conclusion);
+          const missionCopy = getWorkflowMissionCopy(run.status, run.conclusion);
           const runCompletedAt = completedAtForRun(run);
           const verificationCandidate = run.conclusion === "failure" && runCompletedAt
             ? runs
@@ -516,6 +523,7 @@ export default function WorkflowRunsPage() {
                 </div>
                 <span className={"platform-status " + statusClass(run)}>{run.conclusion ?? run.status ?? "unknown"}</span>
               </div>
+              <p className={"mission-run-message " + (run.conclusion === "failure" ? "mission-run-failure" : run.conclusion === "success" ? "mission-run-success" : "")}>✦ {missionCopy}</p>
               <div className="platform-actions">
                 {run.html_url && <a href={run.html_url} target="_blank" rel="noreferrer">Open run ↗</a>}
                 {runFailed && (

@@ -17,6 +17,7 @@ import {
 } from "../_shared/http.ts";
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
 import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
+import { getAlertMissionCopy } from "../_shared/mission-messages.ts";
 import {
   getRecoveryFailureRunIds,
   hasDeliveredFailureToChannel,
@@ -387,7 +388,13 @@ async function dispatchTeamAlerts(
         throw new Error("Repository details are unavailable.");
       }
 
+      const missionCopy = getAlertMissionCopy(
+        alert.kind,
+        Number(run.github_run_id),
+      );
       const summary = [
+        missionCopy,
+        "",
         "DevOps Insight AI alert",
         "Repository: " + repository.full_name,
         "Workflow run: " + run.github_run_id,
@@ -434,7 +441,7 @@ async function dispatchTeamAlerts(
       if (channel.channel_type === "email") {
         providerMessageId = await sendEmail(
           channel.target,
-          "DevOps Insight AI: " + alert.kind + " workflow alert",
+          "DevOps Insight AI: " + missionCopy,
           '<pre style="white-space:pre-wrap;font-family:Arial,sans-serif">' +
             escapeHtml(summary) +
             "</pre>",
