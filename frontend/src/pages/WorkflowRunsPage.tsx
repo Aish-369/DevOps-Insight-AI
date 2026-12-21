@@ -482,8 +482,15 @@ export default function WorkflowRunsPage() {
         {error && <p className="platform-error" role="alert">{error}</p>}
         {notice && <p className="platform-success" role="status">{notice}</p>}
       </section>
-      <section className="platform-card">
-        <h2><Workflow size={18} /> Recent workflow activity</h2>
+      <section className="platform-card workflow-activity-section">
+        <div className="workflow-activity-header">
+          <div>
+            <p className="platform-eyebrow">LIVE PIPELINE FEED</p>
+            <h2><Workflow size={18} /> Recent workflow activity</h2>
+            <p className="workflow-activity-description">A clear view of your team's latest runs, outcomes and next actions.</p>
+          </div>
+          <span className="workflow-activity-count">{runs.length} {runs.length === 1 ? "run" : "runs"}</span>
+        </div>
         {loading ? <p role="status">Loading workflow runs…</p> : runs.length === 0 ? (
           <p className="platform-muted">No workflow runs have been received for this workspace yet. Connect a GitHub App installation and configure its webhook. When a workflow fails, use Discuss incident on that run to open its private team chat.</p>
         ) : runs.map((run) => {
@@ -514,12 +521,12 @@ export default function WorkflowRunsPage() {
             : undefined;
           const fixVerification = fixVerificationByRun[run.github_run_id];
           return (
-            <article className="platform-run-card" key={run.github_run_id}>
-              <div className="platform-run-heading">
+            <article className="platform-run-card workflow-activity-item" key={run.github_run_id}>
+              <div className="platform-run-heading workflow-activity-item-heading">
                 <div>
                   <strong>{run.workflow_name}</strong>
                   <p>{repositoryNames.get(run.github_repo_id) ?? "Repository " + run.github_repo_id} · #{run.run_number} · {run.head_branch ?? "unknown branch"}</p>
-                  <small>{runCompletedAt ? new Date(runCompletedAt).toLocaleString() : run.run_started_at ? new Date(run.run_started_at).toLocaleString() : "Date unavailable"}</small>
+                  <small className="workflow-activity-time">{runCompletedAt ? new Date(runCompletedAt).toLocaleString() : run.run_started_at ? new Date(run.run_started_at).toLocaleString() : "Date unavailable"}</small>
                 </div>
                 <span className={"platform-status " + statusClass(run)}>{run.conclusion ?? run.status ?? "unknown"}</span>
               </div>
