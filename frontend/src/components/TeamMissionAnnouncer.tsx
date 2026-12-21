@@ -138,7 +138,9 @@ export default function TeamMissionAnnouncer() {
   const [voiceEnabled, setVoiceEnabled] = useState(
     () => typeof window !== "undefined" && window.localStorage.getItem(VOICE_STORAGE_KEY) === "true",
   );
-  const seenEvents = useRef(new Set<string>());\n  const voiceEnabledRef = useRef(voiceEnabled);\n  const [authenticated, setAuthenticated] = useState(false);
+  const seenEvents = useRef(new Set<string>());
+  const voiceEnabledRef = useRef(voiceEnabled);
+  const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -223,7 +225,8 @@ export default function TeamMissionAnnouncer() {
 
   function toggleVoice() {
     setVoiceEnabled((enabled) => {
-      const next = !enabled;\n      voiceEnabledRef.current = next;
+      const next = !enabled;
+      voiceEnabledRef.current = next;
       window.localStorage.setItem(VOICE_STORAGE_KEY, String(next));
       if (!next && "speechSynthesis" in window) window.speechSynthesis.cancel();
       return next;
