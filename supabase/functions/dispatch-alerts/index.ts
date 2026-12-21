@@ -18,6 +18,7 @@ import {
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
 import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
 import {
+  getAlertExpiryCutoff,
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
   isScheduledDispatchHealthy,
@@ -54,6 +55,7 @@ type DispatchSummary = {
   processed: number;
   sent: number;
   failed: number;
+  expired: number;
 };
 
 async function dispatchTeamAlerts(
@@ -95,6 +97,47 @@ async function dispatchTeamAlerts(
       "Unconfirmed alert deliveries could not be reconciled.",
     );
   }
+
+  // Expire only alerts that never entered provider delivery. Keep the rows as
+  // skipped audit history; never delete them or retry an ambiguous sending row.
+  const expiryCutoff = getAlertExpiryCutoff();
+  const { count: expiredQueuedCount, error: expiredQueuedError } = await admin
+    .from("alerts_sent")
+    .update({
+      status: "skipped",
+      failure_code: "ALERT_EXPIRED_STALE",
+    }, { count: "exact" })
+    .eq("team_id", teamId)
+    .in("status", ["pending", "failed"])
+    .lt("created_at", expiryCutoff);
+  if (expiredQueuedError) {
+    throw new HttpError(
+      500,
+      "ALERT_EXPIRY_RECONCILIATION_FAILED",
+      "Stale queued alerts could not be safely expired.",
+    );
+  }
+
+  // A processing claim is eligible for expiry only after its claim itself is
+  // stale. A currently active worker is therefore never invalidated.
+  const { count: expiredClaimCount, error: expiredClaimError } = await admin
+    .from("alerts_sent")
+    .update({
+      status: "skipped",
+      failure_code: "ALERT_EXPIRED_STALE",
+    }, { count: "exact" })
+    .eq("team_id", teamId)
+    .eq("status", "processing")
+    .lt("created_at", expiryCutoff)
+    .lt("claimed_at", staleSendingBefore);
+  if (expiredClaimError) {
+    throw new HttpError(
+      500,
+      "ALERT_EXPIRY_RECONCILIATION_FAILED",
+      "Stale alert claims could not be safely expired.",
+    );
+  }
+  const expired = (expiredQueuedCount ?? 0) + (expiredClaimCount ?? 0);
 
   const { data: pending, error } = await admin
     .from("alerts_sent")
@@ -304,7 +347,7 @@ async function dispatchTeamAlerts(
     }
   }
 
-  return { processed: (pending ?? []).length, sent, failed };
+  return { processed: (pending ?? []).length, sent, failed, expired };
 }
 
 Deno.serve(async (request: Request) => {
@@ -388,7 +431,7 @@ Deno.serve(async (request: Request) => {
       }
 
       const teamIds = [...teamIdSet];
-      const total: DispatchSummary = { processed: 0, sent: 0, failed: 0 };
+      const total: DispatchSummary = { processed: 0, sent: 0, failed: 0, expired: 0 };
       const teamErrors: string[] = [];
       for (const teamId of teamIds) {
         try {
@@ -396,6 +439,7 @@ Deno.serve(async (request: Request) => {
           total.processed += result.processed;
           total.sent += result.sent;
           total.failed += result.failed;
+          total.expired += result.expired;
         } catch {
           teamErrors.push(teamId);
         }
