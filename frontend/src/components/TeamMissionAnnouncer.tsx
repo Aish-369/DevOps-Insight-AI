@@ -104,7 +104,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Mission accomplished!",
         message: `${subject} completed successfully${branch}. Great work, team!`,
         tone: "success",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "workflow_failed":
       return {
@@ -112,7 +112,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Failure detected",
         message: `${subject} failed${branch}. Let's inspect the evidence.`,
         tone: "danger",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_started":
       return {
@@ -120,7 +120,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Deployment started",
         message: `${subject} is deploying${branch}. Stand by, team.`,
         tone: "info",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_succeeded":
       return {
@@ -128,7 +128,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "We're live!",
         message: `${subject} deployment succeeded${branch}. Mission accomplished!`,
         tone: "success",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_failed":
       return {
@@ -136,7 +136,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Deployment blocked",
         message: `${subject} deployment failed${branch}. Team, let's investigate.`,
         tone: "danger",
-        url: event.url,
+        url: event.url ?? null,
       };
   }
 }
