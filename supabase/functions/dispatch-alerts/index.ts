@@ -388,7 +388,10 @@ async function dispatchTeamAlerts(
         throw new Error("Repository details are unavailable.");
       }
 
-      const missionCopy = getAlertMissionCopy(alert.kind, Number(run.github_run_id));
+      const missionCopy = getAlertMissionCopy(
+        alert.kind,
+        Number(run.github_run_id),
+      );
       const summary = [
         missionCopy,
         "",
