@@ -21,13 +21,16 @@ import WorkflowRunsPage from "./pages/WorkflowRunsPage";
 import AlertsSettingsPage from "./pages/AlertsSettingsPage";
 import IncidentChatPage from "./pages/IncidentChatPage";
 import TeamChatPage from "./pages/TeamChatPage";
+import TeamMissionAnnouncer from "./components/TeamMissionAnnouncer";
 
 // Protect pages that require user login.
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <TeamMissionAnnouncer />
+      <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
@@ -78,6 +81,7 @@ export default function App() {
       />
 
       <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }
