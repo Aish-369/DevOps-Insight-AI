@@ -138,16 +138,24 @@ export default function TeamMissionAnnouncer() {
   const [voiceEnabled, setVoiceEnabled] = useState(
     () => typeof window !== "undefined" && window.localStorage.getItem(VOICE_STORAGE_KEY) === "true",
   );
-  const seenEvents = useRef(new Set<string>());
+  const seenEvents = useRef(new Set<string>());\n  const voiceEnabledRef = useRef(voiceEnabled);\n  const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
     let active = true;
+    let connectionVersion = 0;
     const channels: ReturnType<typeof supabase.channel>[] = [];
 
     async function connect() {
+      const version = ++connectionVersion;
+      channels.splice(0).forEach((channel) => void supabase.removeChannel(channel));
       try {
         const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (authError || !authData.user || !active) return;
+        if (!active || version !== connectionVersion) return;
+        if (authError || !authData.user) {
+          setAuthenticated(false);
+          return;
+        }
+        setAuthenticated(true);
 
         await supabase.realtime.setAuth();
         const { data: memberships, error: membershipError } = await supabase
@@ -156,7 +164,7 @@ export default function TeamMissionAnnouncer() {
           .eq("user_id", authData.user.id);
 
         if (membershipError) throw membershipError;
-        if (!active) return;
+        if (!active || version !== connectionVersion) return;
 
         const teamIds = [...new Set((memberships ?? []).map((row) => row.team_id))];
         for (const teamId of teamIds) {
@@ -191,17 +199,31 @@ export default function TeamMissionAnnouncer() {
       }
     }
 
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") return;
+      if (!session) {
+        connectionVersion += 1;
+        channels.splice(0).forEach((channel) => void supabase.removeChannel(channel));
+        setAuthenticated(false);
+        setNotices([]);
+        return;
+      }
+      void connect();
+    });
+
     void connect();
     return () => {
       active = false;
+      connectionVersion += 1;
+      authListener.subscription.unsubscribe();
       channels.forEach((channel) => void supabase.removeChannel(channel));
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
-  }, [voiceEnabled]);
+  }, []);
 
   function toggleVoice() {
     setVoiceEnabled((enabled) => {
-      const next = !enabled;
+      const next = !enabled;\n      voiceEnabledRef.current = next;
       window.localStorage.setItem(VOICE_STORAGE_KEY, String(next));
       if (!next && "speechSynthesis" in window) window.speechSynthesis.cancel();
       return next;
