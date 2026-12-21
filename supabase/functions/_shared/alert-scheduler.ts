@@ -14,7 +14,9 @@ export function getAlertExpiryCutoff(
   maxAgeMs = ALERT_MAX_AGE_MS,
 ): string {
   if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0) {
-    throw new RangeError("Alert expiry time and age must be finite and positive.");
+    throw new RangeError(
+      "Alert expiry time and age must be finite and positive.",
+    );
   }
   return new Date(now - maxAgeMs).toISOString();
 }
