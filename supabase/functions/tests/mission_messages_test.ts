@@ -1,10 +1,10 @@
-import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { getAlertMissionCopy } from "../_shared/mission-messages.ts";
 
 Deno.test("failure alert copy is short, useful, and stable per run", () => {
   const first = getAlertMissionCopy("failure", 123);
-  assertEquals(first, getAlertMissionCopy("failure", 123));
-  assertEquals(typeof first, "string");
+  if (first !== getAlertMissionCopy("failure", 123)) {
+    throw new Error("The same run must keep stable notification copy.");
+  }
   if (first.length > 90) throw new Error("Failure copy should stay short.");
 });
 
@@ -16,8 +16,10 @@ Deno.test("recovery alert copy celebrates a successful comeback", () => {
 });
 
 Deno.test("unknown alert kinds use neutral fallback copy", () => {
-  assertEquals(
-    getAlertMissionCopy("unknown", 1),
-    "Mission update: check the workflow details below.",
-  );
+  if (
+    getAlertMissionCopy("unknown", 1) !==
+      "Mission update: check the workflow details below."
+  ) {
+    throw new Error("Unknown alert kinds must use neutral copy.");
+  }
 });
