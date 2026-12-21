@@ -272,6 +272,10 @@ export default function IncidentChatPage() {
 
             {error && <p className="platform-error" role="alert">{error}</p>}
             <form className="incident-composer" onSubmit={sendMessage}>
+              <MissionModePicker
+                onSelect={(phrase) => setDraft((current) => current ? current + " " + phrase : phrase)}
+                disabled={sending}
+              />
               <label className="sr-only" htmlFor="incident-message">Write a message</label>
               <textarea
                 id="incident-message"
