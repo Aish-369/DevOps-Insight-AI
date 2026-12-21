@@ -40,10 +40,12 @@ export function getRecoveryFailureRunIds(
 export function getDeliveredFailureChannelIds(
   deliveries: readonly FailureAlertDelivery[],
 ): string[] {
-  return [...new Set(
-    deliveries.filter((delivery) => delivery.status === "sent")
-      .map((delivery) => delivery.channel_id),
-  )];
+  return [
+    ...new Set(
+      deliveries.filter((delivery) => delivery.status === "sent")
+        .map((delivery) => delivery.channel_id),
+    ),
+  ];
 }
 
 export interface LaterWorkflowRun {
