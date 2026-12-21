@@ -1,5 +1,7 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import {
+  ALERT_MAX_AGE_MS,
+  getAlertExpiryCutoff,
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
   isScheduledDispatchHealthy,
@@ -14,6 +16,28 @@ Deno.test("scheduler collects unique workspace IDs across alert rows", () => {
     ]),
     ["team-a", "team-b"],
   );
+});
+
+Deno.test("alert expiry cutoff is exactly 24 hours by default", () => {
+  const now = Date.parse("2026-12-21T12:00:00.000Z");
+  assertEquals(ALERT_MAX_AGE_MS, 24 * 60 * 60 * 1000);
+  assertEquals(
+    getAlertExpiryCutoff(now),
+    "2026-12-20T12:00:00.000Z",
+  );
+});
+
+Deno.test("alert expiry cutoff supports deterministic custom windows", () => {
+  const now = Date.parse("2026-12-21T12:00:00.000Z");
+  assertEquals(
+    getAlertExpiryCutoff(now, 60_000),
+    "2026-12-21T11:59:00.000Z",
+  );
+});
+
+Deno.test("alert expiry rejects invalid clock or age values", () => {
+  assertThrows(() => getAlertExpiryCutoff(Number.NaN));
+  assertThrows(() => getAlertExpiryCutoff(1_000, 0));
 });
 
 Deno.test("scheduler continues when a page is full", () => {
