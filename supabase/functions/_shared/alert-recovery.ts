@@ -45,3 +45,29 @@ export function getDeliveredFailureChannelIds(
       .map((delivery) => delivery.channel_id),
   )];
 }
+
+export interface LaterWorkflowRun {
+  github_run_id: number;
+  conclusion: string | null;
+}
+
+/** A later successful run makes an unsent earlier failure obsolete. */
+export function isSupersededByLaterSuccess(
+  currentRunId: number,
+  laterRun: LaterWorkflowRun | null,
+): boolean {
+  return Boolean(
+    laterRun && laterRun.github_run_id !== currentRunId &&
+      laterRun.conclusion === "success",
+  );
+}
+
+/** A recovery belongs only to a destination that received the failure. */
+export function hasDeliveredFailureToChannel(
+  deliveries: readonly FailureAlertDelivery[],
+  channelId: string,
+): boolean {
+  return deliveries.some((delivery) =>
+    delivery.channel_id === channelId && delivery.status === "sent"
+  );
+}
