@@ -7,6 +7,10 @@ import {
 } from "../_shared/workflow-attempts.ts";
 import { getActiveRepositoryMapping } from "../_shared/repository-access.ts";
 import { getWebhookDeliveryDisposition } from "../_shared/webhook-delivery.ts";
+import {
+  getDeliveredFailureChannelIds,
+  getRecoveryFailureRunIds,
+} from "../_shared/alert-recovery.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type JsonObject = Record<string, unknown>;
@@ -92,9 +96,12 @@ export async function updateWebhookEvent(
 async function queueAlerts(
   admin: AdminClient,
   teamId: string,
+  repositoryId: number,
+  workflowName: string,
   runId: number,
   runAttempt: number,
   branch: string | null,
+  completedAt: string | null,
   conclusion: string | null,
 ): Promise<void> {
   const kind = conclusion === "failure"
@@ -128,22 +135,131 @@ async function queueAlerts(
   ) {
     return;
   }
-  if (kind === "recovered" && rules?.notify_recovered === false) return;
 
-  const { data: channels, error: channelsError } = await admin
-    .from("alert_channels")
-    .select("id")
-    .eq("team_id", teamId)
-    .not("verified_at", "is", null);
-  if (channelsError) {
-    throw new HttpError(
-      500,
-      "ALERT_CHANNEL_LOOKUP_FAILED",
-      "Verified alert destinations could not be loaded.",
+  let channels: { id: string }[] = [];
+  if (kind === "failure") {
+    const { data, error } = await admin
+      .from("alert_channels")
+      .select("id")
+      .eq("team_id", teamId)
+      .not("verified_at", "is", null);
+    if (error) {
+      throw new HttpError(
+        500,
+        "ALERT_CHANNEL_LOOKUP_FAILED",
+        "Verified alert destinations could not be loaded.",
+      );
+    }
+    channels = data ?? [];
+  } else {
+    if (!completedAt || !Number.isFinite(Date.parse(completedAt))) return;
+
+    let previousRunQuery = admin
+      .from("workflow_runs")
+      .select("github_run_id,conclusion")
+      .eq("team_id", teamId)
+      .eq("github_repo_id", repositoryId)
+      .eq("workflow_name", workflowName)
+      .eq("status", "completed")
+      .lt("completed_at", completedAt)
+      .neq("github_run_id", runId)
+      .order("completed_at", { ascending: false })
+      .limit(1);
+
+    previousRunQuery = branch === null
+      ? previousRunQuery.is("head_branch", null)
+      : previousRunQuery.eq("head_branch", branch);
+
+    const { data: previousRuns, error: previousRunError } =
+      await previousRunQuery;
+    if (previousRunError) {
+      throw new HttpError(
+        500,
+        "RECOVERY_RUN_LOOKUP_FAILED",
+        "The previous workflow state could not be checked.",
+      );
+    }
+
+    const { data: previousAttempts, error: attemptsError } = await admin
+      .from("workflow_run_attempts")
+      .select("run_attempt,conclusion")
+      .eq("team_id", teamId)
+      .eq("github_run_id", runId)
+      .lt("run_attempt", runAttempt);
+    if (attemptsError) {
+      throw new HttpError(
+        500,
+        "RECOVERY_ATTEMPT_LOOKUP_FAILED",
+        "Workflow retry history could not be checked for recovery.",
+      );
+    }
+
+    const failureRunIds = getRecoveryFailureRunIds(
+      runId,
+      previousRuns?.[0] ?? null,
+      previousAttempts ?? [],
     );
+    if (failureRunIds.length === 0) return;
+
+    const { data: failureDeliveries, error: failureDeliveryError } =
+      await admin
+        .from("alerts_sent")
+        .select("channel_id,status")
+        .eq("team_id", teamId)
+        .eq("kind", "failure")
+        .in("github_run_id", failureRunIds);
+    if (failureDeliveryError) {
+      throw new HttpError(
+        500,
+        "RECOVERY_FAILURE_LOOKUP_FAILED",
+        "Previous failure delivery history could not be checked.",
+      );
+    }
+
+    // A later success makes any undelivered failure notification obsolete.
+    // Keep the audit row, but prevent a stale failure from being sent after
+    // the workflow is already healthy.
+    const { error: suppressError } = await admin
+      .from("alerts_sent")
+      .update({
+        status: "skipped",
+        failure_code: "SUPERSEDED_BY_RECOVERY",
+      })
+      .eq("team_id", teamId)
+      .eq("kind", "failure")
+      .in("github_run_id", failureRunIds)
+      .in("status", ["pending", "processing", "failed"]);
+    if (suppressError) {
+      throw new HttpError(
+        500,
+        "RECOVERY_FAILURE_SUPPRESSION_FAILED",
+        "Undelivered failure notifications could not be suppressed.",
+      );
+    }
+
+    if (rules?.notify_recovered === false) return;
+    const deliveredChannelIds = getDeliveredFailureChannelIds(
+      failureDeliveries ?? [],
+    );
+    if (deliveredChannelIds.length === 0) return;
+
+    const { data, error } = await admin
+      .from("alert_channels")
+      .select("id")
+      .eq("team_id", teamId)
+      .in("id", deliveredChannelIds)
+      .not("verified_at", "is", null);
+    if (error) {
+      throw new HttpError(
+        500,
+        "RECOVERY_CHANNEL_LOOKUP_FAILED",
+        "Verified recovery destinations could not be loaded.",
+      );
+    }
+    channels = data ?? [];
   }
 
-  if (!channels?.length) return;
+  if (!channels.length) return;
 
   const skipFlaky = rules?.skip_flaky !== false;
   const availableAt = kind === "failure" && skipFlaky
@@ -437,7 +553,17 @@ async function processWorkflowRun(
 
   await reconcilePendingWorkflowJobs(admin, teamId, runId);
   if (status === "completed") {
-    await queueAlerts(admin, teamId, runId, runAttempt, branch, conclusion);
+    await queueAlerts(
+      admin,
+      teamId,
+      repositoryId,
+      stringAt(run, "name") ?? "GitHub Actions",
+      runId,
+      runAttempt,
+      branch,
+      completedAt,
+      conclusion,
+    );
     await reconcileFlakyRun(admin, teamId, runId);
   }
 }
