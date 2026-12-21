@@ -210,7 +210,7 @@ export default function TeamMissionAnnouncer() {
         setNotices([]);
         return;
       }
-      void connect();
+      window.setTimeout(() => { void connect(); }, 0);
     });
 
     void connect();
