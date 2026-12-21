@@ -208,7 +208,7 @@ jobs:
       - name: Apply owner-only workspace settings policy
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261217100000_owner_only_workspace_settings.sql
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221132753_owner_only_workspace_settings.sql
 
       - name: Verify PostgREST exposes only public schemas
         run: |
