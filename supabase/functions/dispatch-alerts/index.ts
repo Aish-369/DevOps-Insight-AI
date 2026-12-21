@@ -18,6 +18,11 @@ import {
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
 import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
 import {
+  getRecoveryFailureRunIds,
+  hasDeliveredFailureToChannel,
+  isSupersededByLaterSuccess,
+} from "../_shared/alert-recovery.ts";
+import {
   getAlertExpiryCutoff,
   getDueWorkspacePageDecision,
   getUniqueDueTeamIds,
@@ -198,7 +203,7 @@ async function dispatchTeamAlerts(
           .maybeSingle(),
         admin.from("workflow_runs")
           .select(
-            "github_run_id,github_repo_id,head_branch,conclusion,html_url",
+            "github_run_id,github_repo_id,workflow_name,head_branch,conclusion,completed_at,run_attempt,html_url",
           )
           .eq("github_run_id", alert.github_run_id)
           .eq("team_id", teamId)
@@ -211,6 +216,165 @@ async function dispatchTeamAlerts(
         throw new Error(
           "Alert channel or workflow run is no longer available.",
         );
+      }
+
+      const skipClaimedAlert = async (failureCode: string): Promise<void> => {
+        const { error: skipError } = await admin
+          .from("alerts_sent")
+          .update({ status: "skipped", failure_code: failureCode })
+          .eq("id", alert.id)
+          .eq("team_id", teamId)
+          .eq("status", "processing")
+          .eq("attempt_count", nextAttempt);
+        if (skipError) {
+          throw new Error("Obsolete alert could not be safely suppressed.");
+        }
+        // A concurrent state transition already made this alert ineligible.
+      };
+
+      if (alert.kind === "failure" && run.completed_at) {
+        let laterRunQuery = admin
+          .from("workflow_runs")
+          .select("github_run_id,conclusion")
+          .eq("team_id", teamId)
+          .eq("github_repo_id", run.github_repo_id)
+          .eq("workflow_name", run.workflow_name)
+          .eq("status", "completed")
+          .eq("conclusion", "success")
+          .gt("completed_at", run.completed_at)
+          .neq("github_run_id", run.github_run_id)
+          .order("completed_at", { ascending: false })
+          .limit(1);
+        laterRunQuery = run.head_branch === null
+          ? laterRunQuery.is("head_branch", null)
+          : laterRunQuery.eq("head_branch", run.head_branch);
+        const { data: laterRuns, error: laterRunError } = await laterRunQuery;
+        if (laterRunError) {
+          throw new Error("Later workflow state could not be checked.");
+        }
+        if (
+          isSupersededByLaterSuccess(
+            Number(run.github_run_id),
+            laterRuns?.[0] ?? null,
+          )
+        ) {
+          await skipClaimedAlert("SUPERSEDED_BY_RECOVERY");
+          continue;
+        }
+      }
+
+      if (alert.kind === "recovered") {
+        if (!run.completed_at) {
+          await skipClaimedAlert("RECOVERY_WITHOUT_COMPLETION_TIMESTAMP");
+          continue;
+        }
+        let previousSuccessQuery = admin
+          .from("workflow_runs")
+          .select("completed_at")
+          .eq("team_id", teamId)
+          .eq("github_repo_id", run.github_repo_id)
+          .eq("workflow_name", run.workflow_name)
+          .eq("status", "completed")
+          .eq("conclusion", "success")
+          .lt("completed_at", run.completed_at)
+          .neq("github_run_id", run.github_run_id)
+          .order("completed_at", { ascending: false })
+          .limit(1);
+        previousSuccessQuery = run.head_branch === null
+          ? previousSuccessQuery.is("head_branch", null)
+          : previousSuccessQuery.eq("head_branch", run.head_branch);
+        const { data: previousSuccesses, error: previousSuccessError } =
+          await previousSuccessQuery;
+        if (previousSuccessError) {
+          throw new Error(
+            "Previous successful workflow state could not be checked.",
+          );
+        }
+
+        let previousFailureQuery = admin
+          .from("workflow_runs")
+          .select("github_run_id,conclusion")
+          .eq("team_id", teamId)
+          .eq("github_repo_id", run.github_repo_id)
+          .eq("workflow_name", run.workflow_name)
+          .eq("status", "completed")
+          .eq("conclusion", "failure")
+          .lt("completed_at", run.completed_at)
+          .neq("github_run_id", run.github_run_id)
+          .order("completed_at", { ascending: false })
+          .limit(1);
+        if (previousSuccesses?.[0]?.completed_at) {
+          previousFailureQuery = previousFailureQuery.gt(
+            "completed_at",
+            previousSuccesses[0].completed_at,
+          );
+        }
+        previousFailureQuery = run.head_branch === null
+          ? previousFailureQuery.is("head_branch", null)
+          : previousFailureQuery.eq("head_branch", run.head_branch);
+        const { data: previousFailures, error: previousFailureError } =
+          await previousFailureQuery;
+        if (previousFailureError) {
+          throw new Error(
+            "Previous failed workflow state could not be checked.",
+          );
+        }
+
+        const { data: previousAttempts, error: previousAttemptsError } =
+          await admin
+            .from("workflow_run_attempts")
+            .select("run_attempt,conclusion")
+            .eq("team_id", teamId)
+            .eq("github_run_id", run.github_run_id)
+            .lt("run_attempt", Number(run.run_attempt ?? 1));
+        if (previousAttemptsError) {
+          throw new Error("Workflow retry history could not be checked.");
+        }
+
+        const failureRunIds = getRecoveryFailureRunIds(
+          Number(run.github_run_id),
+          previousFailures?.[0] ?? null,
+          previousAttempts ?? [],
+        );
+        if (failureRunIds.length === 0) {
+          await skipClaimedAlert("RECOVERY_WITHOUT_PRIOR_FAILURE");
+          continue;
+        }
+
+        const { data: failureDeliveries, error: failureDeliveryError } =
+          await admin
+            .from("alerts_sent")
+            .select("channel_id,status")
+            .eq("team_id", teamId)
+            .eq("kind", "failure")
+            .in("github_run_id", failureRunIds);
+        if (failureDeliveryError) {
+          throw new Error("Previous failure delivery could not be checked.");
+        }
+        if (
+          !hasDeliveredFailureToChannel(
+            failureDeliveries ?? [],
+            channel.id,
+          )
+        ) {
+          await skipClaimedAlert("RECOVERY_WITHOUT_DELIVERED_FAILURE");
+          continue;
+        }
+
+        const { data: currentRules, error: currentRulesError } = await admin
+          .from("alert_rules")
+          .select("notify_recovered")
+          .eq("team_id", teamId)
+          .maybeSingle();
+        if (currentRulesError) {
+          throw new Error(
+            "Current recovery notification preference is unavailable.",
+          );
+        }
+        if (currentRules?.notify_recovered === false) {
+          await skipClaimedAlert("RECOVERY_NOTIFICATIONS_DISABLED");
+          continue;
+        }
       }
 
       const { data: repository, error: repositoryError } = await admin
