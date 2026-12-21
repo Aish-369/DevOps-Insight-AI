@@ -2,6 +2,25 @@ export interface DueAlertTeamRow {
   team_id: string;
 }
 
+/** Alerts are no longer useful as outbound notifications after this window. */
+export const ALERT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Return the creation-time cutoff for notifications that have not started
+ * provider delivery. The queue row remains as audit history when expired.
+ */
+export function getAlertExpiryCutoff(
+  now = Date.now(),
+  maxAgeMs = ALERT_MAX_AGE_MS,
+): string {
+  if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0) {
+    throw new RangeError(
+      "Alert expiry time and age must be finite and positive.",
+    );
+  }
+  return new Date(now - maxAgeMs).toISOString();
+}
+
 /**
  * Extract unique workspace IDs without relying on the PostgREST max_rows
  * setting. Callers may combine the results from multiple stable pages.
