@@ -45,7 +45,7 @@
 - Email and Telegram destinations require a verification code before they can receive alerts.
 - Alert rules support branch filters, recovery notifications and `skip_flaky` (suppress a failed-run alert when a later retry succeeds; a 10-minute grace period allows an immediate rerun).
 - Delivery records use deduplication keys and atomic claims. Resend email uses an idempotency key; ambiguous provider outcomes become `delivery_unknown` and are never blindly retried. Check provider logs before any manual resend.
-- A five-minute GitHub Actions scheduler is included. It only activates after the required repository secrets and Supabase Edge Function secret have been configured and the workflow is present on the default branch.
+- A Supabase Cron dispatcher runs every 30 seconds using `pg_cron` + `pg_net`; it reads the matching `alert_scheduler_secret` from Vault at runtime. The GitHub Actions five-minute scheduler remains a fallback. The Vault secret must match the Edge Function's `ALERT_SCHEDULER_SECRET`; the cron job stays dormant until it is configured.
 
 ## Architecture
 
