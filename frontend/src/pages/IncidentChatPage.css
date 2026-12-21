@@ -108,3 +108,21 @@
 }
 
 .incident-seen { display:block; margin-top:5px; color:#7c70bf; font-size:10px; text-align:right; }
+
+/* Mission Mode: compact, calm and easy to use inside either chat composer. */
+.mission-mode { position: relative; margin: 0 0 10px; }
+.mission-mode-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 6px 10px; border: 1px solid #e3def8; border-radius: 999px; background: #f8f6ff; color: #6253ae; font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.mission-mode-toggle:hover { border-color: #bdb2ed; background: #f1eeff; }
+.mission-mode-toggle:disabled { opacity: .55; cursor: not-allowed; }
+.mission-mode-toggle svg:last-child { transition: transform .18s ease; }
+.mission-mode-toggle svg:last-child.is-open { transform: rotate(180deg); }
+.mission-mode-panel { max-width: 560px; margin-top: 9px; padding: 11px; border: 1px solid #e9e5f6; border-radius: 13px; background: #fff; box-shadow: 0 8px 24px rgba(49,43,91,.07); }
+.mission-mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+.mission-mode-tabs button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #eceaf3; border-radius: 8px; padding: 6px 9px; background: #fff; color: #77758a; font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.mission-mode-tabs button.active { border-color: #cfc7f3; background: #f3f0ff; color: #5e50ad; }
+.mission-mode-phrases { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.mission-mode-phrases button { display: flex; align-items: flex-start; gap: 7px; min-height: 40px; padding: 9px; border: 1px solid #edf0f5; border-radius: 9px; background: #fbfcff; color: #4c5268; text-align: left; font: inherit; font-size: 11px; line-height: 1.45; cursor: pointer; }
+.mission-mode-phrases button:hover { border-color: #c9c0ef; background: #f8f6ff; color: #584ba4; }
+.mission-mode-phrases button svg { flex: 0 0 auto; margin-top: 1px; color: #8b7bd1; }
+.mission-mode-panel > p { margin: 9px 2px 0; color: #9699a8; font-size: 10px; }
+@media(max-width:650px) { .mission-mode-phrases { grid-template-columns: 1fr; } }
