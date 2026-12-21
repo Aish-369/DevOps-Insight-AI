@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, MessageCircle, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import MissionModePicker from "../components/MissionModePicker";
 import { isIncidentChatEligible } from "../lib/incidentEligibility";
 import "./IncidentChatPage.css";
 
