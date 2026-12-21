@@ -431,7 +431,12 @@ Deno.serve(async (request: Request) => {
       }
 
       const teamIds = [...teamIdSet];
-      const total: DispatchSummary = { processed: 0, sent: 0, failed: 0, expired: 0 };
+      const total: DispatchSummary = {
+        processed: 0,
+        sent: 0,
+        failed: 0,
+        expired: 0,
+      };
       const teamErrors: string[] = [];
       for (const teamId of teamIds) {
         try {
