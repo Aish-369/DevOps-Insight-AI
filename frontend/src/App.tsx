@@ -27,8 +27,7 @@ import TeamMissionAnnouncer from "./components/TeamMissionAnnouncer";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 export default function App() {
-  return (
-    <Routes>
+  return (\n    <>\n      <TeamMissionAnnouncer />\n      <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
@@ -79,6 +78,5 @@ export default function App() {
       />
 
       <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
-  );
+      </Routes>\n    </>\n  );
 }
