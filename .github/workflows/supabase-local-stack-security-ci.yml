@@ -50,7 +50,9 @@ jobs:
           supabase migration list --local
 
       - name: Verify database RLS, workspace ownership and controlled webhook replay
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/phase3_security_test.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/alert_cron_security_test.sql
 
       - name: Start local Edge Functions runtime
         run: |
