@@ -217,7 +217,7 @@ jobs:
           set -euo pipefail
           available="$(psql "$DATABASE_URL" -Atc "select count(*) from pg_available_extensions where name in ('pg_cron','pg_net') and default_version is not null")"
           if [ "$available" = "2" ]; then
-            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221151000_enable_30_second_alert_cron.sql
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221141556_enable_30_second_alert_cron.sql
           else
             echo "Skipping hosted-only pg_cron/pg_net migration on the stock PostgreSQL CI image."
           fi
