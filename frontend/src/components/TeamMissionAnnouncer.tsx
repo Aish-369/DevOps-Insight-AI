@@ -9,20 +9,24 @@ type MissionEventType =
   | "workflow_failed"
   | "deployment_started"
   | "deployment_succeeded"
-  | "deployment_failed";
+  | "deployment_failed"
+  | "member_pushed"
+  | "pr_opened"
+  | "pr_merged";
 
 type MissionEvent = {
   event_id: string;
   team_id: string;
   event_type: MissionEventType;
-  workflow_name: string;
-  run_number: number;
-  run_id: number;
-  run_attempt: number;
-  branch: string | null;
-  url: string | null;
-  actor_login: string | null;
-  occurred_at: string;
+  workflow_name?: string | null;
+  run_number?: number;
+  run_id?: number;
+  run_attempt?: number;
+  branch?: string | null;
+  url?: string | null;
+  actor_login?: string | null;
+  occurred_at?: string;
+  title?: string | null;
 };
 
 type MissionNotice = {
@@ -41,7 +45,6 @@ function isMissionEvent(value: unknown): value is MissionEvent {
   const event = value as Partial<MissionEvent>;
   return typeof event.event_id === "string"
     && typeof event.team_id === "string"
-    && typeof event.workflow_name === "string"
     && typeof event.event_type === "string"
     && [
       "workflow_started",
@@ -50,21 +53,50 @@ function isMissionEvent(value: unknown): value is MissionEvent {
       "deployment_started",
       "deployment_succeeded",
       "deployment_failed",
+      "member_pushed",
+      "pr_opened",
+      "pr_merged",
     ].includes(event.event_type);
 }
 
 function describeMission(event: MissionEvent): MissionNotice {
   const subject = event.workflow_name || "Workflow";
   const branch = event.branch ? ` on ${event.branch}` : "";
+  const actor = event.actor_login || "A teammate";
+  const activityTitle = event.title?.trim() || "new repository updates";
 
   switch (event.event_type) {
+    case "member_pushed":
+      return {
+        id: event.event_id,
+        title: "Code pushed",
+        message: `${actor}: ${activityTitle}.`,
+        tone: "info",
+        url: event.url ?? null,
+      };
+    case "pr_opened":
+      return {
+        id: event.event_id,
+        title: "Pull request opened",
+        message: `${actor} opened a pull request: ${activityTitle}.`,
+        tone: "info",
+        url: event.url ?? null,
+      };
+    case "pr_merged":
+      return {
+        id: event.event_id,
+        title: "Pull request merged",
+        message: `${actor} merged a pull request: ${activityTitle}.`,
+        tone: "success",
+        url: event.url ?? null,
+      };
     case "workflow_started":
       return {
         id: event.event_id,
         title: "Mission started",
         message: `${subject} has started${branch}.`,
         tone: "info",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "workflow_succeeded":
       return {
@@ -72,7 +104,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Mission accomplished!",
         message: `${subject} completed successfully${branch}. Great work, team!`,
         tone: "success",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "workflow_failed":
       return {
@@ -80,7 +112,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Failure detected",
         message: `${subject} failed${branch}. Let's inspect the evidence.`,
         tone: "danger",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_started":
       return {
@@ -88,7 +120,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Deployment started",
         message: `${subject} is deploying${branch}. Stand by, team.`,
         tone: "info",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_succeeded":
       return {
@@ -96,7 +128,7 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "We're live!",
         message: `${subject} deployment succeeded${branch}. Mission accomplished!`,
         tone: "success",
-        url: event.url,
+        url: event.url ?? null,
       };
     case "deployment_failed":
       return {
@@ -104,12 +136,13 @@ function describeMission(event: MissionEvent): MissionNotice {
         title: "Deployment blocked",
         message: `${subject} deployment failed${branch}. Team, let's investigate.`,
         tone: "danger",
-        url: event.url,
+        url: event.url ?? null,
       };
   }
 }
 
 function announceWithVoice(event: MissionEvent) {
+  if (["member_pushed", "pr_opened", "pr_merged"].includes(event.event_type)) return;
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
 
   const subject = event.workflow_name || "The workflow";
