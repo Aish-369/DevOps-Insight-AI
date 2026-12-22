@@ -17,13 +17,18 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     let active = true;
     let authEventVersion = 0;
 
-    // Subscribe before reading the persisted session so a concurrent sign-in
-    // or sign-out event always wins over an older getSession() response.
+    // INITIAL_SESSION is an initialization notification, not a user action.
+    // Let getSession() provide the authoritative persisted-session snapshot;
+    // otherwise a late INITIAL_SESSION callback can overwrite a valid session
+    // while a protected route is mounting after in-app navigation.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active || event === "INITIAL_SESSION") return;
+
+      // A real auth change (sign-in, sign-out, refresh or user update) wins
+      // over an older getSession() response.
       authEventVersion += 1;
-      if (!active) return;
       setAuthenticated(Boolean(session));
       setAuthError("");
       setLoading(false);
