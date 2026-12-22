@@ -23,9 +23,9 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(({ data, error: sessionError }) => {
+    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
-      if (!sessionError && data.user) {
+      if (!sessionError && data.session) {
         navigate(nextPath, { replace: true });
         return;
       }

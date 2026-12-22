@@ -31,6 +31,7 @@ const validCases = [
   ["/repositories", "/repositories"],
   ["/settings/account?tab=security", "/settings/account?tab=security"],
   ["/teams", "/teams"],
+  ["/activity", "/activity"],
 ];
 
 for (const [input, expected] of validCases) {

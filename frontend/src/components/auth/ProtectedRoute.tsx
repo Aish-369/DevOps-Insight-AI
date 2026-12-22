@@ -17,22 +17,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     let active = true;
     let authEventVersion = 0;
 
+    // Subscribe before reading the persisted session so a concurrent sign-in
+    // or sign-out event always wins over an older getSession() response.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      // A missing session at initialization is an expected signed-out state,
-      // not a network/session-verification failure.
-      if (event === "INITIAL_SESSION") {
-        if (!session) {
-          authEventVersion += 1;
-          if (!active) return;
-          setAuthenticated(false);
-          setAuthError("");
-          setLoading(false);
-        }
-        return;
-      }
-
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       authEventVersion += 1;
       if (!active) return;
       setAuthenticated(Boolean(session));
@@ -43,11 +32,11 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     const requestVersion = authEventVersion;
 
     void supabase.auth
-      .getUser()
+      .getSession()
       .then(({ data, error }) => {
         if (!active || authEventVersion !== requestVersion) return;
         if (error) throw error;
-        setAuthenticated(Boolean(data.user));
+        setAuthenticated(Boolean(data.session));
       })
       .catch((error: unknown) => {
         if (!active || authEventVersion !== requestVersion) return;
