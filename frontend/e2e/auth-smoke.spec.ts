@@ -183,3 +183,56 @@ test("invalid workspace invitation token is rejected before any membership chang
   await expect(page.getByRole("alert")).toContainText("invitation link is invalid");
   await expect(page.getByRole("link", { name: "Return to sign in" })).toBeVisible();
 });
+
+
+test("successful email sign-in keeps the persisted session and opens the requested activity route", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const user = {
+    id: "auth-smoke-user",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "activity-smoke@example.com",
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: {},
+    identities: [],
+    created_at: new Date().toISOString(),
+  };
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: user.id,
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+  })).toString("base64url");
+  const accessToken = header + "." + payload + ".test-signature";
+
+  await page.route(/\\/auth\\/v1\\/token\\?grant_type=password$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        access_token: accessToken,
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: now + 3600,
+        refresh_token: "auth-smoke-refresh-token",
+        user,
+      }),
+    });
+  });
+
+  await page.goto("/login?next=%2Factivity");
+  await page.getByLabel("Email address").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill("ValidSmokePassword123!");
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
+
+  // A full reload must still recognize the persisted Supabase session.
+  await page.reload();
+  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
+});
