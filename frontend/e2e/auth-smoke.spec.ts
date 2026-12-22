@@ -208,7 +208,7 @@ test("successful email sign-in keeps the persisted session and opens the request
   })).toString("base64url");
   const accessToken = header + "." + payload + ".test-signature";
 
-  await page.route(/\\/auth\\/v1\\/token\\?grant_type=password$/, async (route) => {
+  await page.route("**/auth/v1/token?grant_type=password", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -228,11 +228,11 @@ test("successful email sign-in keeps the persisted session and opens the request
   await page.getByLabel("Password", { exact: true }).fill("ValidSmokePassword123!");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page).toHaveURL(new RegExp("/activity$"));
   await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
 
   // A full reload must still recognize the persisted Supabase session.
   await page.reload();
-  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page).toHaveURL(new RegExp("/activity$"));
   await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
 });
