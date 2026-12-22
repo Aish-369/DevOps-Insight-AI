@@ -236,3 +236,61 @@ test("successful email sign-in keeps the persisted session and opens the request
   await expect(page).toHaveURL(new RegExp("/activity$"));
   await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
 });
+
+
+test("authenticated dashboard navigation to Activity does not lose the persisted session", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const user = {
+    id: "auth-navigation-user",
+    aud: "authenticated",
+    role: "authenticated",
+    email: "navigation-smoke@example.com",
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: { provider: "email", providers: ["email"] },
+    user_metadata: { full_name: "Navigation Test" },
+    identities: [],
+    created_at: new Date().toISOString(),
+  };
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    sub: user.id,
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+  })).toString("base64url");
+  const accessToken = header + "." + payload + ".test-signature";
+
+  await page.route("**/auth/v1/token?grant_type=password", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        access_token: accessToken,
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: now + 3600,
+        refresh_token: "auth-navigation-refresh-token",
+        user,
+      }),
+    });
+  });
+  await page.route("**/auth/v1/user", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) });
+  });
+
+  await page.goto("/login?next=%2Fdashboard");
+  await page.getByLabel("Email address").fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill("ValidSmokePassword123!");
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page).toHaveURL(/\\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
+
+  // This unmounts the dashboard guard and mounts a fresh guard for Activity,
+  // matching the user's reported in-app navigation failure.
+  await page.getByRole("link", { name: "Activity Audit" }).click();
+  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page.getByRole("heading", { name: "Activity Audit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
+});
