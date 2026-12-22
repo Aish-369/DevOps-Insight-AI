@@ -1,14 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase";
-
-type AuthState = {
-  session: Session | null;
-  authenticated: boolean;
-  loading: boolean;
-};
-
-const AuthContext = createContext<AuthState | null>(null);
+import { supabase } from "../../lib/supabase";
+import { AuthContext } from "./AuthContext";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -40,12 +33,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuthState(): AuthState {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuthState must be used within AuthProvider.");
-  }
-  return context;
 }
