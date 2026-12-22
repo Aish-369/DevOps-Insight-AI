@@ -28,7 +28,7 @@ test("an unauthenticated visitor is redirected from protected routes to sign in"
 });
 
 test("login provider errors are shown and the submit button recovers", async ({ page }) => {
-  await page.route(new RegExp("/auth/v1/token\\?grant_type=password$"), async (route) => {
+  await page.route("**/auth/v1/token?grant_type=password", async (route) => {
     await route.fulfill({
       status: 400,
       contentType: "application/json",
