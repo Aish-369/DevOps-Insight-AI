@@ -284,13 +284,13 @@ test("authenticated dashboard navigation to Activity does not lose the persisted
   await page.getByLabel("Password", { exact: true }).fill("ValidSmokePassword123!");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\\/dashboard$/);
+  await expect(page).toHaveURL(new RegExp("/dashboard$"));
   await expect(page.getByRole("heading", { name: /Welcome back/ })).toBeVisible();
 
   // This unmounts the dashboard guard and mounts a fresh guard for Activity,
   // matching the user's reported in-app navigation failure.
   await page.getByRole("link", { name: "Activity Audit" }).click();
-  await expect(page).toHaveURL(/\\/activity$/);
+  await expect(page).toHaveURL(new RegExp("/activity$"));
   await expect(page.getByRole("heading", { name: "Activity Audit" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign in" })).toHaveCount(0);
 });
