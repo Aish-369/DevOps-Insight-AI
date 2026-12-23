@@ -6,6 +6,7 @@ import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { getErrorMessage } from "../lib/errorMessage";
 import { getSafeInternalPath } from "../lib/getSafeInternalPath";
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "../components/auth/AuthContext";
 
 export default function LoginPage() {
   // Store the form values and UI states.
@@ -15,28 +16,19 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState("");
-  const [checkingSession, setCheckingSession] = useState(true);
 
   const navigate = useNavigate();
+  const { session, loading: authLoading, setSession } = useAuthState();
   const [searchParams] = useSearchParams();
   const nextPath = getSafeInternalPath(searchParams.get("next"), window.location.origin);
 
   useEffect(() => {
-    let active = true;
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      if (!sessionError && data.session) {
-        navigate(nextPath, { replace: true });
-        return;
-      }
-      setCheckingSession(false);
-    }).catch(() => {
-      if (active) setCheckingSession(false);
-    });
-    return () => { active = false; };
-  }, [navigate, nextPath]);
+    if (!authLoading && session) {
+      navigate(nextPath, { replace: true });
+    }
+  }, [authLoading, session, navigate, nextPath]);
 
-  if (checkingSession) {
+  if (authLoading) {
     return (
       <main className="login-screen">
         <section className="login-card">
@@ -55,11 +47,15 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const { error: loginError } = await supabase.auth.signInWithPassword({
+      const { data: loginData, error: loginError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
       if (loginError) throw loginError;
+      if (!loginData.session) throw new Error('Sign-in completed without an active session. Please try again.');
+      // Publish the confirmed session before navigating so ProtectedRoute never
+      // evaluates the destination against the previous signed-out snapshot.
+      setSession(loginData.session);
       navigate(nextPath, { replace: true });
     } catch (loginError: unknown) {
       setError(getErrorMessage(loginError, "Unable to sign in. Please try again."));

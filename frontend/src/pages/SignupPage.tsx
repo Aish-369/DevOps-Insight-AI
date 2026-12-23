@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getErrorMessage } from "../lib/errorMessage";
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "../components/auth/AuthContext";
 import "../styles/SignupPage.css";
 
 function isDuplicateSignupError(error: unknown): boolean {
@@ -24,6 +25,7 @@ function isDuplicateSignupError(error: unknown): boolean {
 }
 export default function SignupPage() {
   const navigate = useNavigate();
+  const { setSession } = useAuthState();
 
   // Store form input values.
   const [name, setName] = useState("");
@@ -73,7 +75,8 @@ export default function SignupPage() {
       if (signupError) throw signupError;
 
       if (data.session) {
-        // Redirect when the user is already authenticated.
+        // Publish the confirmed session before entering protected routes.
+        setSession(data.session);
         navigate("/dashboard", { replace: true });
       } else {
         // Email verification may be enabled in Supabase.

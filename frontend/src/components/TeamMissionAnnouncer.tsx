@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "./auth/AuthContext";
 import "./TeamMissionAnnouncer.css";
 
 type MissionEventType =
@@ -173,7 +174,8 @@ export default function TeamMissionAnnouncer() {
   );
   const seenEvents = useRef(new Set<string>());
   const voiceEnabledRef = useRef(voiceEnabled);
-  const [authenticated, setAuthenticated] = useState(false);
+  const { session } = useAuthState();
+  const userId = session?.user.id ?? null;
 
   useEffect(() => {
     let active = true;
@@ -184,19 +186,13 @@ export default function TeamMissionAnnouncer() {
       const version = ++connectionVersion;
       channels.splice(0).forEach((channel) => void supabase.removeChannel(channel));
       try {
-        const { data: authData, error: authError } = await supabase.auth.getUser();
-        if (!active || version !== connectionVersion) return;
-        if (authError || !authData.user) {
-          setAuthenticated(false);
-          return;
-        }
-        setAuthenticated(true);
+        if (!userId) return;
 
         await supabase.realtime.setAuth();
         const { data: memberships, error: membershipError } = await supabase
           .from("team_members")
           .select("team_id")
-          .eq("user_id", authData.user.id);
+          .eq("user_id", userId);
 
         if (membershipError) throw membershipError;
         if (!active || version !== connectionVersion) return;
@@ -234,27 +230,17 @@ export default function TeamMissionAnnouncer() {
       }
     }
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") return;
-      if (!session) {
-        connectionVersion += 1;
-        channels.splice(0).forEach((channel) => void supabase.removeChannel(channel));
-        setAuthenticated(false);
-        setNotices([]);
-        return;
-      }
-      window.setTimeout(() => { void connect(); }, 0);
-    });
+    if (userId) {
+      void connect();
+    }
 
-    void connect();
     return () => {
       active = false;
       connectionVersion += 1;
-      authListener.subscription.unsubscribe();
       channels.forEach((channel) => void supabase.removeChannel(channel));
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
-  }, []);
+  }, [userId]);
 
   function toggleVoice() {
     setVoiceEnabled((enabled) => {
@@ -293,7 +279,7 @@ export default function TeamMissionAnnouncer() {
         ))}
       </aside>
 
-      {authenticated && (
+      {userId && (
         <button
         type="button"
         className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`}

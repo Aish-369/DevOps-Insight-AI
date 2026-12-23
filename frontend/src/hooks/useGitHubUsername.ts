@@ -1,52 +1,52 @@
 ﻿import { useCallback, useEffect, useState } from "react";
 
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "../components/auth/AuthContext";
 
 // Manage the GitHub username for the signed-in user.
 export function useGitHubUsername() {
+  const { session } = useAuthState();
+  const userId = session?.user.id ?? null;
   const [username, setUsername] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   // Fetch the username without directly updating React state.
   const fetchUsername = useCallback(async (): Promise<string> => {
-    // Get the currently signed-in Supabase user.
-    const { data: authData, error: authError } =
-      await supabase.auth.getUser();
-
-    if (authError) throw authError;
-
-    // Return an empty username if nobody is signed in.
-    if (!authData.user) {
-      return "";
-    }
+    // Use the app-wide verified session instead of issuing another Auth /user
+    // request from every page mount.
+    if (!userId) return "";
 
     // Read only this user's GitHub username.
     const { data, error: profileError } = await supabase
       .from("profiles")
       .select("github_username")
-      .eq("id", authData.user.id)
+      .eq("id", userId)
       .maybeSingle();
 
     if (profileError) throw profileError;
 
     return data?.github_username ?? "";
-  }, []);
+  }, [userId]);
 
   // Load the username when the hook is first used.
   useEffect(() => {
     let active = true;
-
     // Fetch data asynchronously and update state after completion.
     fetchUsername()
       .then((value) => {
         if (active) {
           setUsername(value);
+          setError("");
+          setLoadedUserId(userId);
         }
       })
       .catch((err: unknown) => {
         if (active) {
+          setUsername("");
+          setLoadedUserId(userId);
           setError(
             err instanceof Error
               ? err.message
@@ -54,26 +54,23 @@ export function useGitHubUsername() {
           );
         }
       })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
+      ;
 
     // Ignore results after the component unmounts.
     return () => {
       active = false;
     };
-  }, [fetchUsername]);
+  }, [fetchUsername, userId]);
 
   // Reload the username when requested by the UI.
   const reloadUsername = useCallback(async () => {
-    setLoading(true);
+    setManualLoading(true);
     setError("");
 
     try {
       const value = await fetchUsername();
       setUsername(value);
+      setLoadedUserId(userId);
     } catch (err) {
       setError(
         err instanceof Error
@@ -81,9 +78,9 @@ export function useGitHubUsername() {
           : "Unable to load the GitHub username."
       );
     } finally {
-      setLoading(false);
+      setManualLoading(false);
     }
-  }, [fetchUsername]);
+  }, [fetchUsername, userId]);
 
   // Save the username to the signed-in user's profile.
   const saveUsername = useCallback(async (value: string) => {
@@ -93,13 +90,8 @@ export function useGitHubUsername() {
     setError("");
 
     try {
-      // Verify the currently signed-in user.
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError) throw authError;
-
-      if (!authData.user) {
+      // Use the shared app session; do not trigger a separate Auth lookup.
+      if (!userId) {
         throw new Error("Please sign in before saving a username.");
       }
 
@@ -107,7 +99,7 @@ export function useGitHubUsername() {
       const { data, error: updateError } = await supabase
         .from("profiles")
         .update({ github_username: cleanUsername || null })
-        .eq("id", authData.user.id)
+        .eq("id", userId)
         .select("id");
 
       if (updateError) throw updateError;
@@ -129,14 +121,14 @@ export function useGitHubUsername() {
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [userId]);
 
   // Return the profile state and actions to the page.
   return {
-    username,
-    loading,
+    username: loadedUserId === userId ? username : "",
+    loading: manualLoading || loadedUserId !== userId,
     saving,
-    error,
+    error: loadedUserId === userId ? error : "",
     saveUsername,
     reloadUsername,
   };
