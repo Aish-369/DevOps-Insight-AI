@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getSafeInternalPath } from "../lib/getSafeInternalPath";
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "../components/auth/AuthContext";
 import "./AuthLifecycle.css";
 
 export default function AuthCallbackPage() {
   const navigate = useNavigate();
+  const { setSession } = useAuthState();
   const [searchParams] = useSearchParams();
   const [error, setError] = useState("");
 
@@ -34,7 +36,12 @@ export default function AuthCallbackPage() {
       if (userError) throw userError;
       if (!userData.user) throw new Error("Your session could not be verified. Please sign in again.");
 
-      if (active) navigate(nextPath, { replace: true });
+      if (active) {
+        // The callback's verified session is authoritative; update the shared
+        // auth snapshot before the protected destination is rendered.
+        setSession(sessionData.session);
+        navigate(nextPath, { replace: true });
+      }
     }
 
     void completeAuthentication().catch(() => {
