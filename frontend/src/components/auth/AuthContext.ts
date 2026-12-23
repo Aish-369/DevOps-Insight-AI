@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 
 export type AuthState = {
   session: Session | null;
+  setSession: (session: Session | null) => void;
   authenticated: boolean;
   loading: boolean;
 };
