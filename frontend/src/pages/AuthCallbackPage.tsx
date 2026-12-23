@@ -52,7 +52,7 @@ export default function AuthCallbackPage() {
     return () => {
       active = false;
     };
-  }, [navigate, nextPath, searchParams]);
+  }, [navigate, nextPath, searchParams, setSession]);
 
   return (
     <main className="auth-lifecycle-page">
