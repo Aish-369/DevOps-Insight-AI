@@ -232,8 +232,6 @@ export default function TeamMissionAnnouncer() {
 
     if (userId) {
       void connect();
-    } else {
-      setNotices([]);
     }
 
     return () => {
