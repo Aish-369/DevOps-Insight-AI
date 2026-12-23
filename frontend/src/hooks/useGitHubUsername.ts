@@ -60,7 +60,7 @@ export function useGitHubUsername() {
     return () => {
       active = false;
     };
-  }, [fetchUsername]);
+  }, [fetchUsername, userId]);
 
   // Reload the username when requested by the UI.
   const reloadUsername = useCallback(async () => {
