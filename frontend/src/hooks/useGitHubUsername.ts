@@ -8,7 +8,8 @@ export function useGitHubUsername() {
   const { session } = useAuthState();
   const userId = session?.user.id ?? null;
   const [username, setUsername] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,19 +34,19 @@ export function useGitHubUsername() {
   // Load the username when the hook is first used.
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-    setUsername("");
-
     // Fetch data asynchronously and update state after completion.
     fetchUsername()
       .then((value) => {
         if (active) {
           setUsername(value);
+          setError("");
+          setLoadedUserId(userId);
         }
       })
       .catch((err: unknown) => {
         if (active) {
+          setUsername("");
+          setLoadedUserId(userId);
           setError(
             err instanceof Error
               ? err.message
@@ -53,11 +54,7 @@ export function useGitHubUsername() {
           );
         }
       })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
+      ;
 
     // Ignore results after the component unmounts.
     return () => {
@@ -67,12 +64,13 @@ export function useGitHubUsername() {
 
   // Reload the username when requested by the UI.
   const reloadUsername = useCallback(async () => {
-    setLoading(true);
+    setManualLoading(true);
     setError("");
 
     try {
       const value = await fetchUsername();
       setUsername(value);
+      setLoadedUserId(userId);
     } catch (err) {
       setError(
         err instanceof Error
@@ -80,9 +78,9 @@ export function useGitHubUsername() {
           : "Unable to load the GitHub username."
       );
     } finally {
-      setLoading(false);
+      setManualLoading(false);
     }
-  }, [fetchUsername]);
+  }, [fetchUsername, userId]);
 
   // Save the username to the signed-in user's profile.
   const saveUsername = useCallback(async (value: string) => {
@@ -127,10 +125,10 @@ export function useGitHubUsername() {
 
   // Return the profile state and actions to the page.
   return {
-    username,
-    loading,
+    username: loadedUserId === userId ? username : "",
+    loading: manualLoading || loadedUserId !== userId,
     saving,
-    error,
+    error: loadedUserId === userId ? error : "",
     saveUsername,
     reloadUsername,
   };
