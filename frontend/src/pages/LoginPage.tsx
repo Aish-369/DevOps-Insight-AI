@@ -16,29 +16,19 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState("");
-  const [checkingSession, setCheckingSession] = useState(true);
 
   const navigate = useNavigate();
-  const { setSession } = useAuthState();
+  const { session, loading: authLoading, setSession } = useAuthState();
   const [searchParams] = useSearchParams();
   const nextPath = getSafeInternalPath(searchParams.get("next"), window.location.origin);
 
   useEffect(() => {
-    let active = true;
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      if (!sessionError && data.session) {
-        navigate(nextPath, { replace: true });
-        return;
-      }
-      setCheckingSession(false);
-    }).catch(() => {
-      if (active) setCheckingSession(false);
-    });
-    return () => { active = false; };
-  }, [navigate, nextPath]);
+    if (!authLoading && session) {
+      navigate(nextPath, { replace: true });
+    }
+  }, [authLoading, session, navigate, nextPath]);
 
-  if (checkingSession) {
+  if (authLoading) {
     return (
       <main className="login-screen">
         <section className="login-card">
