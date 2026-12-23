@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
+import { useAuthState } from "../components/auth/AuthContext";
 import { useGitHubRepositories } from "../hooks/useGitHubRepositories";
 import { useGitHubUsername } from "../hooks/useGitHubUsername";
 import {
@@ -34,9 +35,13 @@ type ActivityResult = {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-
-  // Store the signed-in user's display name.
-  const [userName, setUserName] = useState("Developer");
+  const { session } = useAuthState();
+  const userId = session?.user.id ?? null;
+  const userMetadata = session?.user.user_metadata ?? {};
+  const userName =
+    (typeof userMetadata.full_name === "string" && userMetadata.full_name) ||
+    session?.user.email?.split("@")[0] ||
+    "Developer";
 
   // Store logout errors.
   const [logoutError, setLogoutError] = useState("");
@@ -62,40 +67,11 @@ export default function DashboardPage() {
   const [activityResult, setActivityResult] =
     useState<ActivityResult | null>(null);
 
-  // Load the signed-in user's display name.
-  useEffect(() => {
-    let active = true;
-
-    async function loadUser() {
-      const { data, error: userError } =
-        await supabase.auth.getUser();
-
-      // Stop if the request failed or there is no signed-in user.
-      if (userError || !data.user || !active) {
-        return;
-      }
-
-      // Prefer the full name, then use the email prefix.
-      const fullName = data.user.user_metadata?.full_name;
-      const emailName = data.user.email?.split("@")[0];
-
-      setUserName(fullName || emailName || "Developer");
-    }
-
-    void loadUser();
-
-    // Prevent state updates after the component unmounts.
-    return () => {
-      active = false;
-    };
-  }, []);
-
   // Load team-scoped platform counters; keep them unavailable until the migration is deployed.
   useEffect(() => {
     let active = true;
     async function loadPlatformStats() {
-      const { data: authData, error: authError } = await supabase.auth.getUser();
-      if (authError || !authData.user) return;
+      if (!userId) return;
 
       const { data: teamRows, error: teamError } = await supabase.from("teams").select("id");
       if (!active || teamError || !teamRows) return;
@@ -120,7 +96,7 @@ export default function DashboardPage() {
       if (active) setPlatformStats({ teams: "—", runs: "—", alerts: "—" });
     });
     return () => { active = false; };
-  }, []);
+  }, [userId]);
 
   // Get the first available public repository.
   const firstRepository = repositories[0];
