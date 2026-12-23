@@ -5,6 +5,8 @@ import { useAuthState } from "../components/auth/AuthContext";
 
 // Manage the GitHub username for the signed-in user.
 export function useGitHubUsername() {
+  const { session } = useAuthState();
+  const userId = session?.user.id ?? null;
   const [username, setUsername] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -31,6 +33,9 @@ export function useGitHubUsername() {
   // Load the username when the hook is first used.
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError("");
+    setUsername("");
 
     // Fetch data asynchronously and update state after completion.
     fetchUsername()
