@@ -110,7 +110,7 @@ All 11 version-controlled Edge Functions are now deployed and report ACTIVE. The
 After deployment, verify:
 - User-authenticated team/invitation/member operations with owner, admin and member accounts.
 - GitHub App installation, repository sync and webhook signature rejection/acceptance using a non-production repository.
-- Alert-channel verification and email delivery only when Resending credentials and a verified sender are configured.
+- Alert-channel verification and email delivery only when Resend credentials and a verified sender are configured.
 - Zero-cost deterministic failure diagnostics and the existing per-team daily allowance; no AI endpoint or model secret is required.
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
