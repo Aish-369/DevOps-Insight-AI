@@ -328,7 +328,7 @@ export default function TeamMissionAnnouncer() {
       {userId && "Notification" in window && (
         <button
           type="button"
-          className={`mission-voice-toggle ${desktopEnabled ? "enabled" : ""}`}
+          className={`mission-voice-toggle mission-desktop-toggle ${desktopEnabled ? "enabled" : ""}`}
           onClick={() => void toggleDesktopNotifications()}
           aria-pressed={desktopEnabled}
           title={desktopEnabled ? "Turn desktop notifications off" : "Enable desktop notifications"}
