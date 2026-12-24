@@ -25,8 +25,10 @@ jobs:
           SUPABASE_FUNCTIONS_URL: ${{ vars.SUPABASE_FUNCTIONS_URL || secrets.SUPABASE_FUNCTIONS_URL }}
           ALERT_SCHEDULER_SECRET: ${{ secrets.ALERT_SCHEDULER_SECRET }}
         run: |
+          set -euo pipefail
           test -n "$SUPABASE_FUNCTIONS_URL" || { echo "::error::Repository variable SUPABASE_FUNCTIONS_URL (or legacy secret) is not configured."; exit 1; }
           test -n "$ALERT_SCHEDULER_SECRET" || { echo "::error::Repository secret ALERT_SCHEDULER_SECRET is not configured."; exit 1; }
+          test "${#ALERT_SCHEDULER_SECRET}" -ge 32 || { echo "::error::ALERT_SCHEDULER_SECRET must contain at least 32 characters; its value is never displayed."; exit 1; }
           case "$SUPABASE_FUNCTIONS_URL" in
             https://*/functions/v1) ;;
             *) echo "::error::SUPABASE_FUNCTIONS_URL must be an HTTPS Supabase functions base URL ending in /functions/v1."; exit 1 ;;

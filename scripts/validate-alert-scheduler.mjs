@@ -55,6 +55,24 @@ if (
   );
 }
 
+if (
+  !workflow.includes('test "${#ALERT_SCHEDULER_SECRET}" -ge 32') ||
+  !workflow.includes("must contain at least 32 characters")
+) {
+  throw new Error(
+    "Scheduler workflow must reject secrets shorter than the dispatcher's 32-character minimum.",
+  );
+}
+
+if (
+  !dispatcher.includes('expected.length >= 32') ||
+  !dispatcher.includes('constantTimeEqual(expected, provided)')
+) {
+  throw new Error(
+    "Dispatcher must enforce a 32-character secret and constant-time comparison.",
+  );
+}
+
 for (
   const guard of [
     "ALERT_EXPIRED_STALE",
@@ -75,4 +93,4 @@ if (!workflow.includes('--data-binary "$payload"')) {
   );
 }
 
-console.log("Scheduled alert dispatch activation and safety guards passed.");
+console.log("Scheduled alert dispatch configuration and safety guards passed.");
