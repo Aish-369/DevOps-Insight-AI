@@ -341,7 +341,7 @@ export default function TeamMissionAnnouncer() {
       {userId && (
         <button
         type="button"
-        className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`
+        className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`}
         onClick={toggleVoice}
         aria-pressed={voiceEnabled}
         title={voiceEnabled ? "Turn mission voice off" : "Enable mission voice announcements"}
