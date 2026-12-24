@@ -200,7 +200,7 @@ export default function AlertsSettingsPage() {
               <option value="email">Email</option>
             </select>
             <label htmlFor="alert-target">Email address</label>
-            <input id="alert-target" value={target} onChange={(event) => setTarget(event.target.value)} placeholder=alerts@example.com />
+            <input id="alert-target" value={target} onChange={(event) => setTarget(event.target.value)} placeholder="alerts@example.com" />
             <button type="button" onClick={() => void requestVerification()} disabled={saving || !target.trim()}>Send verification code</button>
             {verificationChannelId && (
               <div className="platform-inline-form">
