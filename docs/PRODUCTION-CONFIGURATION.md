@@ -23,9 +23,18 @@ Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtr
 | `ALERT_VERIFICATION_PEPPER` | Alert destination verification | Long, random, independent secret |
 | `RESEND_API_KEY` | Optional email alerts | Workspace invitations use secure copy-and-share links and do not require an email provider |
 | `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
-| `TELEGRAM_BOT_TOKEN` | Telegram alerts | Only if Telegram delivery is selected |
 
 The hosted database has 12 migration versions, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it. The hosted Team Chat migration versions differ from the repository filenames; see the production readiness audit before any migration operation.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+
+### Email and desktop notification scope
+
+The selected notification channels are **Email + browser desktop notifications**. Telegram is not supported.
+
+- Email requires `RESEND_API_KEY` and a verified `EMAIL_FROM` sender in Supabase Edge Function Secrets.
+- Scheduled dispatch requires the same random value (at least 32 characters) in three places: Supabase Edge Function secret `ALERT_SCHEDULER_SECRET`, Supabase Vault secret `alert_scheduler_secret`, and GitHub Actions repository secret `ALERT_SCHEDULER_SECRET`.
+- Supabase Cron runs every 30 seconds but intentionally does nothing until the Vault secret exists. GitHub Actions is a five-minute fallback and can be run manually.
+- Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection active. They do not work after the browser/app is closed; background delivery requires Web Push and a service worker.
+- Never put scheduler/provider secrets in the repository, frontend variables, screenshots or chat.
 
 Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
 
@@ -78,6 +87,6 @@ Use a non-production test repository and controlled accounts. Do not use custome
 
 - Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
 - Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
-- Resend and Telegram are optional provider integrations; check current free quotas/terms before enabling either. If a provider requires a card, paid plan or billable usage, leave that channel disabled.
+- Resend is an optional provider integration; check its current free quotas/terms before enabling it. If it requires a card, paid plan or billable usage, leave email delivery disabled.
 - Never place server-only secrets in browser variables, GitHub source files, screenshots or chat.
 - Gateway JWT verification is disabled for these functions by the checked-in Supabase config because the code performs its own authorization: user endpoints validate Supabase bearer tokens and team roles, the GitHub webhook verifies HMAC, and the scheduler validates its independent secret. Do not remove or weaken these in-function checks.
