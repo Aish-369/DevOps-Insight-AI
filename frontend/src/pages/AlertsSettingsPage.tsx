@@ -7,7 +7,7 @@ import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import "./PlatformPages.css";
 
 type Team = { id: string; name: string; role: string };
-type Channel = { id: string; channel_type: "email" | "telegram"; target: string; verified_at: string | null };
+type Channel = { id: string; channel_type: "email"; target: string; verified_at: string | null };
 type Alert = { id: string; kind: string; status: string; created_at: string; github_run_id: number };
 
 export default function AlertsSettingsPage() {
@@ -15,7 +15,7 @@ export default function AlertsSettingsPage() {
   const [teamId, setTeamId] = useState("");
   const [channels, setChannels] = useState<Channel[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [channelType, setChannelType] = useState<"email" | "telegram">("email");
+  const [channelType, setChannelType] = useState<"email">("email");
   const [target, setTarget] = useState("");
   const [verificationChannelId, setVerificationChannelId] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -196,11 +196,11 @@ export default function AlertsSettingsPage() {
           <section className="platform-card">
             <h2><Bell size={18} /> Verify a notification destination</h2>
             <label htmlFor="alert-channel-type">Channel</label>
-            <select id="alert-channel-type" value={channelType} onChange={(event) => setChannelType(event.target.value as "email" | "telegram")}>
-              <option value="email">Email</option><option value="telegram">Telegram chat ID</option>
+            <select id="alert-channel-type" value={channelType} onChange={() => setChannelType("email")}>
+              <option value="email">Email</option>
             </select>
-            <label htmlFor="alert-target">{channelType === "email" ? "Email address" : "Telegram chat ID"}</label>
-            <input id="alert-target" value={target} onChange={(event) => setTarget(event.target.value)} placeholder={channelType === "email" ? "alerts@example.com" : "123456789"} />
+            <label htmlFor="alert-target">Email address</label>
+            <input id="alert-target" value={target} onChange={(event) => setTarget(event.target.value)} placeholder="alerts@example.com" />
             <button type="button" onClick={() => void requestVerification()} disabled={saving || !target.trim()}>Send verification code</button>
             {verificationChannelId && (
               <div className="platform-inline-form">

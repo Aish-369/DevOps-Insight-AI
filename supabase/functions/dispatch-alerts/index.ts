@@ -6,7 +6,6 @@ import {
 } from "../_shared/auth.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendEmail } from "../_shared/email.ts";
-import { sendTelegramMessage } from "../_shared/telegram.ts";
 import {
   assertAllowedOrigin,
   handleError,
@@ -404,19 +403,16 @@ async function dispatchTeamAlerts(
         run.html_url ? "Open run: " + run.html_url : "",
       ].filter(Boolean).join("\n");
 
-      if (
-        (channel.channel_type === "email" &&
-          (!Deno.env.get("RESEND_API_KEY")?.trim() ||
-            !Deno.env.get("EMAIL_FROM")?.trim())) ||
-        (channel.channel_type === "telegram" &&
-          !Deno.env.get("TELEGRAM_BOT_TOKEN")?.trim())
-      ) {
-        throw new Error("Alert provider is not configured.");
+      if (channel.channel_type !== "email") {
+        throw new Error(
+          "Unsupported alert channel. Email is the only enabled provider.",
+        );
       }
       if (
-        channel.channel_type !== "email" && channel.channel_type !== "telegram"
+        !Deno.env.get("RESEND_API_KEY")?.trim() ||
+        !Deno.env.get("EMAIL_FROM")?.trim()
       ) {
-        throw new Error("Unsupported alert channel.");
+        throw new Error("Email alert provider is not configured.");
       }
 
       const { data: sendingClaim, error: sendingError } = await admin
@@ -447,8 +443,6 @@ async function dispatchTeamAlerts(
             "</pre>",
           await sha256Hex(alert.dedupe_key),
         );
-      } else {
-        providerMessageId = await sendTelegramMessage(channel.target, summary);
       }
 
       const deliveryOutcome = await persistAlertDelivery(
@@ -492,7 +486,7 @@ async function dispatchTeamAlerts(
       sent += 1;
     } catch {
       if (providerCallStarted) {
-        // Telegram has no send idempotency key. A timeout or DB failure after
+        // A timeout or DB failure after
         // the provider call may mean the message was accepted; never auto-retry.
         await admin.from("alerts_sent").update({
           status: "delivery_unknown",
