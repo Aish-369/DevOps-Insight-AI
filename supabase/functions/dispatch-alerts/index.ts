@@ -401,12 +401,18 @@ async function dispatchTeamAlerts(
         "Result: " + String(run.conclusion ?? "unknown"),
         "Event: " + alert.kind,
         run.html_url ? "Open run: " + run.html_url : "",
-      ].filter(Boolean).join("\n");
+      ].filter(Boolean).join("
+");
 
       if (channel.channel_type !== "email") {
-        throw new Error(\n          "Unsupported alert channel. Email is the only enabled provider.",\n        );
+        throw new Error(
+          "Unsupported alert channel. Email is the only enabled provider.",
+        );
       }
-      if (\n        !Deno.env.get("RESEND_API_KEY")?.trim() ||\n        !Deno.env.get("EMAIL_FROM")?.trim()\n      ) {
+      if (
+        !Deno.env.get("RESEND_API_KEY")?.trim() ||
+        !Deno.env.get("EMAIL_FROM")?.trim()
+      ) {
         throw new Error("Email alert provider is not configured.");
       }
 
