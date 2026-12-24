@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX, X } from "lucide-react";
+import { Bell, BellOff, Volume2, VolumeX, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuthState } from "./auth/AuthContext";
 import "./TeamMissionAnnouncer.css";
@@ -39,6 +39,7 @@ type MissionNotice = {
 };
 
 const VOICE_STORAGE_KEY = "devops-insight-mission-voice-enabled";
+const DESKTOP_STORAGE_KEY = "devops-insight-desktop-notifications-enabled";
 const NOTICE_LIMIT = 3;
 
 function isMissionEvent(value: unknown): value is MissionEvent {
@@ -172,8 +173,15 @@ export default function TeamMissionAnnouncer() {
   const [voiceEnabled, setVoiceEnabled] = useState(
     () => typeof window !== "undefined" && window.localStorage.getItem(VOICE_STORAGE_KEY) === "true",
   );
+  const [desktopEnabled, setDesktopEnabled] = useState(
+    () => typeof window !== "undefined"
+      && "Notification" in window
+      && window.localStorage.getItem(DESKTOP_STORAGE_KEY) === "true"
+      && Notification.permission === "granted",
+  );
   const seenEvents = useRef(new Set<string>());
   const voiceEnabledRef = useRef(voiceEnabled);
+  const desktopEnabledRef = useRef(desktopEnabled);
   const { session } = useAuthState();
   const userId = session?.user.id ?? null;
 
@@ -214,6 +222,27 @@ export default function TeamMissionAnnouncer() {
 
               const notice = describeMission(payload);
               setNotices((current) => [...current, notice].slice(-NOTICE_LIMIT));
+              if (desktopEnabledRef.current && "Notification" in window && Notification.permission === "granted") {
+                const desktopNotice = new Notification(notice.title, {
+                  body: notice.message,
+                  tag: `devops-insight-${payload.event_id}`,
+                  icon: "/favicon.ico",
+                });
+                desktopNotice.onclick = () => {
+                  window.focus();
+                  if (notice.url) {
+                    try {
+                      const destination = new URL(notice.url, window.location.origin);
+                      if (destination.protocol === "https:" || destination.protocol === "http:") {
+                        window.open(destination.toString(), "_blank", "noopener,noreferrer");
+                      }
+                    } catch {
+                      // Ignore malformed workflow links from event payloads.
+                    }
+                  }
+                  desktopNotice.close();
+                };
+              }
               if (voiceEnabledRef.current && document.visibilityState === "visible") {
                 announceWithVoice(payload);
               }
@@ -252,6 +281,23 @@ export default function TeamMissionAnnouncer() {
     });
   }
 
+  async function toggleDesktopNotifications() {
+    if (!("Notification" in window)) return;
+    if (desktopEnabledRef.current) {
+      desktopEnabledRef.current = false;
+      setDesktopEnabled(false);
+      window.localStorage.setItem(DESKTOP_STORAGE_KEY, "false");
+      return;
+    }
+    const permission = Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+    const enabled = permission === "granted";
+    desktopEnabledRef.current = enabled;
+    setDesktopEnabled(enabled);
+    window.localStorage.setItem(DESKTOP_STORAGE_KEY, String(enabled));
+  }
+
   function dismissNotice(id: string) {
     setNotices((current) => current.filter((notice) => notice.id !== id));
   }
@@ -279,10 +325,23 @@ export default function TeamMissionAnnouncer() {
         ))}
       </aside>
 
+      {userId && "Notification" in window && (
+        <button
+          type="button"
+          className={`mission-voice-toggle ${desktopEnabled ? "enabled" : ""}`}
+          onClick={() => void toggleDesktopNotifications()}
+          aria-pressed={desktopEnabled}
+          title={desktopEnabled ? "Turn desktop notifications off" : "Enable desktop notifications"}
+        >
+          {desktopEnabled ? <Bell size={16} /> : <BellOff size={16} />}
+          <span>Desktop notifications {desktopEnabled ? "on" : "off"}</span>
+        </button>
+      )}
+
       {userId && (
         <button
         type="button"
-        className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`}
+        className={`mission-voice-toggle ${voiceEnabled ? "enabled" : ""}`
         onClick={toggleVoice}
         aria-pressed={voiceEnabled}
         title={voiceEnabled ? "Turn mission voice off" : "Enable mission voice announcements"}
