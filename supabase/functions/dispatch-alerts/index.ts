@@ -401,8 +401,7 @@ async function dispatchTeamAlerts(
         "Result: " + String(run.conclusion ?? "unknown"),
         "Event: " + alert.kind,
         run.html_url ? "Open run: " + run.html_url : "",
-      ].filter(Boolean).join("
-");
+      ].filter(Boolean).join("\n");
 
       if (channel.channel_type !== "email") {
         throw new Error(
