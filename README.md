@@ -42,10 +42,11 @@
 - This implementation is deterministic diagnostics, not an LLM. It makes no hosted-model requests, requires no AI API key, and never applies code changes automatically.
 
 ### Alerts
-- Email and Telegram destinations require a verification code before they can receive alerts.
+- Email destinations require a verification code before they can receive alerts; Telegram is not supported.
 - Alert rules support branch filters, recovery notifications and `skip_flaky` (suppress a failed-run alert when a later retry succeeds; a 10-minute grace period allows an immediate rerun).
 - Delivery records use deduplication keys and atomic claims. Resend email uses an idempotency key; ambiguous provider outcomes become `delivery_unknown` and are never blindly retried. Check provider logs before any manual resend.
-- A Supabase Cron dispatcher runs every 30 seconds using `pg_cron` + `pg_net`; it reads the matching `alert_scheduler_secret` from Vault at runtime. The GitHub Actions five-minute scheduler remains a fallback. The Vault secret must match the Edge Function's `ALERT_SCHEDULER_SECRET`; the cron job stays dormant until it is configured.
+- Supabase Cron runs every 30 seconds using `pg_cron` + `pg_net`; it reads `alert_scheduler_secret` from Vault and remains safely dormant until configured. The same random value must also be set as the Edge Function `ALERT_SCHEDULER_SECRET` and GitHub Actions repository secret. GitHub Actions is a five-minute fallback.
+- Opt-in browser desktop notifications announce team workflow events through authenticated Realtime while the app is open. They are not Web Push and do not work after the browser is closed.
 
 ## Architecture
 
@@ -56,7 +57,7 @@
 | Server | Supabase Edge Functions (Deno 2) | Invitations, GitHub App, webhook verification, failure diagnostics, alert delivery |
 | GitHub | GitHub App + webhooks | Repository access, workflow events, logs |
 | Email alerts | Optional Resend integration | Only when email alert delivery is explicitly configured |
-| Telegram | Telegram Bot API | Verified chat delivery |
+| Desktop alerts | Browser Notification API + Supabase Realtime | Opt-in, app-open notifications; no background Web Push |
 | CI diagnostics | Deterministic rules + optional Cloudflare Workers AI | Evidence-verified failure analysis with deterministic fallback |
 
 The frontend talks to Supabase using only a publishable/anon key. The service-role key and all provider secrets remain in Edge Function/server configuration and are never Vite variables.
