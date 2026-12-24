@@ -196,7 +196,7 @@ export default function AlertsSettingsPage() {
           <section className="platform-card">
             <h2><Bell size={18} /> Verify a notification destination</h2>
             <label htmlFor="alert-channel-type">Channel</label>
-            <select id="alert-channel-type" value={channelType} onChange={(event) => setChannelType("email")}>
+            <select id="alert-channel-type" value={channelType} onChange={() => setChannelType("email")}>
               <option value="email">Email</option>
             </select>
             <label htmlFor="alert-target">Email address</label>
