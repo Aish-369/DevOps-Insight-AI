@@ -108,6 +108,7 @@
   font-weight: 700;
   cursor: pointer;
 }
+.mission-desktop-toggle { bottom: 64px; }
 .mission-voice-toggle.enabled {
   border-color: #d9d2ff;
   color: #6254bf;
@@ -127,6 +128,7 @@
 @media (max-width: 520px) {
   .mission-announcer { top: 10px; right: 10px; width: calc(100vw - 20px); }
   .mission-voice-toggle { right: 10px; bottom: 10px; }
+  .mission-desktop-toggle { bottom: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mission-announcement { animation: none; }
