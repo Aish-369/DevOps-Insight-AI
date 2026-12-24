@@ -404,9 +404,9 @@ async function dispatchTeamAlerts(
       ].filter(Boolean).join("\n");
 
       if (channel.channel_type !== "email") {
-        throw new Error("Unsupported alert channel. Email is the only enabled provider.");
+        throw new Error(\n          "Unsupported alert channel. Email is the only enabled provider.",\n        );
       }
-      if (!Deno.env.get("RESEND_API_KEY")?.trim() || !Deno.env.get("EMAIL_FROM")?.trim()) {
+      if (\n        !Deno.env.get("RESEND_API_KEY")?.trim() ||\n        !Deno.env.get("EMAIL_FROM")?.trim()\n      ) {
         throw new Error("Email alert provider is not configured.");
       }
 
