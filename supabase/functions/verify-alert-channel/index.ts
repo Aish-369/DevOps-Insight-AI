@@ -1,6 +1,5 @@
 import { requireAuth, requireTeamRole, writeAudit } from "../_shared/auth.ts";
 import { sendEmail } from "../_shared/email.ts";
-import { sendTelegramMessage } from "../_shared/telegram.ts";
 import {
   assertAllowedOrigin,
   handleError,
@@ -173,11 +172,11 @@ Deno.serve(async (request: Request) => {
 
     const channelType = body.channel_type;
     const target = typeof body.target === "string" ? body.target.trim() : "";
-    if (channelType !== "email" && channelType !== "telegram") {
+    if (channelType !== "email") {
       throw new HttpError(
         400,
         "INVALID_CHANNEL_TYPE",
-        "Choose email or Telegram notifications.",
+        "Email is the only supported notification destination.",
       );
     }
     if (!target || target.length > 254) {
@@ -198,14 +197,6 @@ Deno.serve(async (request: Request) => {
         "Email delivery is not configured or the address is invalid.",
       );
     }
-    if (channelType === "telegram" && !Deno.env.get("TELEGRAM_BOT_TOKEN")) {
-      throw new HttpError(
-        503,
-        "TELEGRAM_PROVIDER_NOT_CONFIGURED",
-        "Telegram delivery is not configured.",
-      );
-    }
-
     const code = randomNumericCode(6);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const normalizedTarget = channelType === "email"
@@ -327,12 +318,6 @@ Deno.serve(async (request: Request) => {
           "Verify your DevOps Insight AI alert destination",
           "<p>Your verification code is <strong>" + code +
             "</strong>.</p><p>This code expires in 10 minutes. If you did not request it, ignore this message.</p>",
-        );
-      } else {
-        await sendTelegramMessage(
-          target,
-          "Your DevOps Insight AI alert verification code is " + code +
-            ". It expires in 10 minutes.",
         );
       }
     } catch {
