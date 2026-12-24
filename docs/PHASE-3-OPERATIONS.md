@@ -52,10 +52,9 @@ Set the following project-level values in **Supabase Dashboard → Edge Function
 | `ALERT_SCHEDULER_SECRET` | At least 32 random characters; also add the identical value as a GitHub Actions repository secret |
 | `RESEND_API_KEY` | Optional email alert provider credential; workspace invitations use shareable links and do not require email delivery |
 | `EMAIL_FROM` | Verified sender for optional email alerts |
-| `TELEGRAM_BOT_TOKEN` | Telegram bot credential (only if Telegram alerts are enabled) |
 | *(none)* | CI diagnostics use local deterministic rules; no AI provider secret is required |
 
-Only set provider credentials for providers the product will actually use. Resend/Telegram providers may have their own free quotas and limits; confirm those separately. Supabase Edge Function secrets are not Vite variables.
+Only set provider credentials for providers the product will actually use. Resend may have free quotas and limits; confirm them before enabling email delivery. Supabase Edge Function secrets are not Vite variables.
 
 ## 3A. Zero-cost CI failure analysis
 
@@ -78,13 +77,19 @@ Important limitations:
 
 - Keep Supabase and Vercel on their existing Free/Hobby plans. Do not create paid branches, upgrade plans, enable paid compute or deploy paid add-ons.
 - Use only GitHub Free capabilities and free-tier provider options where no payment method is required.
-- Email/Telegram delivery is optional. If a provider requires a card, paid plan or billable usage, leave that channel disabled; do not silently substitute a paid provider.
+- Email delivery is optional; Telegram is not supported. If a provider requires a card, paid plan or billable usage, leave that channel disabled; do not silently substitute a paid provider.
 - When a free quota or platform limit is reached, stop or defer the affected operation and show a clear unavailable/limit state. Never trigger a paid fallback.
 - Do not create AI Gateway keys, paid model keys, credits, billing budgets, payment methods or autopay.
 
 The Edge Functions are deployed. Workspace invitations now use one-time, seven-day copy-and-share links and do not depend on Resend. GitHub App, scheduler and optional alert-provider integrations remain fail-closed until their values are configured. Supabase automatically injects its project URL and publishable/secret API-key dictionaries; do not copy server keys into browser variables.
 
 ## 4. Frontend and scheduler configuration
+
+### Selected notification channels
+
+The supported scope is Email + opt-in browser desktop notifications; Telegram has been removed. Desktop notifications use the authenticated team Realtime stream and work only while the app is open. They are not Web Push and do not arrive after the browser is closed.
+
+For scheduled email delivery, set `ALERT_SCHEDULER_SECRET` in Supabase Edge Function Secrets and set the same value as the Supabase Vault secret `alert_scheduler_secret` and GitHub Actions repository secret. The Supabase Cron job is active every 30 seconds but safely remains dormant until the Vault secret is present. Email also needs `RESEND_API_KEY` and a verified `EMAIL_FROM` sender.
 
 - The Vercel production project already has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured for production and preview. Keep service-role/secret keys out of all `VITE_` variables.
 - Verified frontend production origin: `https://dev-ops-insight-ai.vercel.app` (verified Vercel domain). The production origin is explicitly allow-listed by the Edge Function CORS helper. Set `APP_BASE_URL` only when using a different trusted custom/preview origin.
@@ -100,12 +105,12 @@ All 11 version-controlled Edge Functions are now deployed and report ACTIVE. The
 - Authenticated Edge Function requests are limited to 60 requests per user/function per minute. A rate-limit database failure returns 503 (fail-closed); a limit breach returns 429. GitHub webhook requests use HMAC verification and delivery deduplication; scheduled dispatch uses the separate scheduler secret.
 - A workflow job arriving before its parent run is stored as normalized pending data and reconciled when the parent run arrives. Pending records expire after seven days; inspect the webhook event history if a job remains absent.
 - With `skip_flaky` enabled, a failed attempt followed by a successful latest retry is classified as flaky. Failure alerts wait 10 minutes before dispatch so an immediate rerun can suppress them. An alert already sent cannot be recalled.
-- Alert rows move from `processing` to `sending` immediately before contacting a provider. A stale `sending` row becomes `delivery_unknown`; it is deliberately excluded from automatic retries. Check provider delivery logs before deciding whether to resend. Do not blindly reset an unknown Telegram delivery to pending because Telegram does not provide a general idempotency key.
+- Alert rows move from `processing` to `sending` immediately before contacting a provider. A stale `sending` row becomes `delivery_unknown`; it is deliberately excluded from automatic retries. Check provider delivery logs before deciding whether to resend. Do not blindly reset an unknown email delivery to pending; check Resend provider logs first.
 
 After deployment, verify:
 - User-authenticated team/invitation/member operations with owner, admin and member accounts.
 - GitHub App installation, repository sync and webhook signature rejection/acceptance using a non-production repository.
-- Alert-channel verification and email/Telegram delivery only for configured providers.
+- Alert-channel verification and email delivery only when Resending credentials and a verified sender are configured.
 - Zero-cost deterministic failure diagnostics and the existing per-team daily allowance; no AI endpoint or model secret is required.
 - Scheduler authentication with a valid and invalid secret.
 - Auth signup, email confirmation, password recovery and redirect allow-list with a controlled test inbox.
