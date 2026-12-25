@@ -1,9 +1,11 @@
 # Phase 3 — Operations and deployment guide
 
 **Confirmed Supabase target:** `mtrmvvtobbbjusiteyvp`  
-**Current state (2026-12-04):** Ten migrations are applied and verified. The Supabase project is ACTIVE_HEALTHY and all 11 repository Edge Functions are deployed and ACTIVE. The Vercel frontend is live at `https://dev-ops-insight-ai.vercel.app` and production is READY. No paid Supabase development branch was created.
+**Current verified snapshot (2026-12-25):** Supabase project `mtrmvvtobbbjusiteyvp` is ACTIVE_HEALTHY; repository and hosted migration histories are aligned at 32/32; 14 deployed Edge Functions report ACTIVE; and the Vercel production deployment is READY. Main commit `e56ff62eac0f5de17c5663caa7dda4158617c0a5` passed Frontend CI, Edge Functions CI, and Database Security CI (3/3). Supabase Cron is configured every 30 seconds but safely no-ops because Vault secret `alert_scheduler_secret` is not present. The user plans to add it later. No paid Supabase development branch was created.
 
-## 1. Database state — already applied
+> The migration list in section 1 is the original Phase 3 baseline from 2026-12-04, not the complete current migration inventory. Use the 32/32 parity above and the production-readiness register for current operational evidence.
+
+## 1. Historical Phase 3 database baseline (2026-12-04)
 
 The target project's migration history is:
 
@@ -89,7 +91,7 @@ The Edge Functions are deployed. Workspace invitations now use one-time, seven-d
 
 The supported scope is Email + opt-in browser desktop notifications; Telegram has been removed. Desktop notifications use the authenticated team Realtime stream and work only while the app is open. They are not Web Push and do not arrive after the browser is closed.
 
-For scheduled email delivery, set `ALERT_SCHEDULER_SECRET` in Supabase Edge Function Secrets and set the same value as the Supabase Vault secret `alert_scheduler_secret` and GitHub Actions repository secret. The Supabase Cron job is active every 30 seconds but safely remains dormant until the Vault secret is present. Email also needs `RESEND_API_KEY` and a verified `EMAIL_FROM` sender.
+For scheduled email delivery, the existing `ALERT_SCHEDULER_SECRET` must match the Supabase Vault secret `alert_scheduler_secret` and the GitHub Actions repository secret. As of 2026-12-25, the Supabase Cron job is active every 30 seconds but safely remains dormant because the Vault secret is missing. The user will add the existing secret value to Vault later; do not ask them to paste it into chat. A GitHub Actions fallback request authenticated successfully but processed zero workspaces. Do not treat that one request as proof of reliable five-minute cadence. Email also needs `RESEND_API_KEY` and a verified `EMAIL_FROM` sender.
 
 - The Vercel production project already has `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` configured for production and preview. Keep service-role/secret keys out of all `VITE_` variables.
 - Verified frontend production origin: `https://dev-ops-insight-ai.vercel.app` (verified Vercel domain). The production origin is explicitly allow-listed by the Edge Function CORS helper. Set `APP_BASE_URL` only when using a different trusted custom/preview origin.
@@ -98,7 +100,7 @@ For scheduled email delivery, set `ALERT_SCHEDULER_SECRET` in Supabase Edge Func
 
 ## 5. Function deployment and verification
 
-All 11 version-controlled Edge Functions are now deployed and report ACTIVE. The frontend is deployed, but live provider integrations remain blocked until required secrets and Auth redirect settings are verified. The function config intentionally sets `verify_jwt = false`; every user-facing function performs its own Supabase user authentication and team-role checks, while the GitHub webhook validates the raw-body HMAC signature and the scheduler uses its independent secret. Do not change those checks or expose service credentials in the browser.
+All 14 currently deployed Edge Functions report ACTIVE (verified 2026-12-25). The frontend is deployed, but live provider integrations remain blocked until required secrets and Auth redirect settings are verified. The function config intentionally sets `verify_jwt = false`; every user-facing function performs its own Supabase user authentication and team-role checks, while the GitHub webhook validates the raw-body HMAC signature and the scheduler uses its independent secret. Do not change those checks or expose service credentials in the browser.
 
 ### Reliability behavior to understand before operating
 

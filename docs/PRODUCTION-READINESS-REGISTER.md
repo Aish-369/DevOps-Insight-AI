@@ -1,8 +1,8 @@
 # Production Readiness Register
 
-Last reviewed: 2026-12-16 23:00 UTC  
+Last reviewed: 2026-12-25 13:25 UTC  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `08b01259905a084448ff44c46812ab35150c1e57`  
+Production main commit: `e56ff62eac0f5de17c5663caa7dda4158617c0a5`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -10,14 +10,14 @@ This register distinguishes repository/CI evidence, hosted deployment evidence, 
 
 ## Executive verdict
 
-**NOT YET PRODUCTION-ACCEPTED.** The frontend and backend are deployed, the main CI suites pass, current webhook ingestion is processing new events, and the major intelligence/security code paths exist in main. Remaining release gates are authenticated browser/OAuth acceptance, real Owner/Admin/Member and cross-workspace tests, private Realtime WebSocket acceptance, real intelligence feature acceptance, and safe alert/backlog operations.
+**NOT YET PRODUCTION-ACCEPTED.** The frontend and backend are deployed, all three main CI workflows pass on the current main commit, and the migration source/history reconciliation is complete (32 repository migrations match 32 hosted applied migrations). Remaining release gates are authenticated browser/OAuth acceptance, live Owner/Admin/Member and cross-workspace tests, private Realtime WebSocket acceptance, controlled intelligence feature acceptance, and alert scheduler configuration/acceptance.
 
 No production database mutation, migration, Edge Function deployment, secret/configuration change, alert dispatch, or historical webhook replay was performed during this review.
 
 ## Repository and deployment evidence
 
-- Main HEAD: `08b01259905a084448ff44c46812ab35150c1e57`.
-- Main push CI: Frontend CI, Edge Functions CI, and Database Security CI all completed successfully.
+- Main HEAD: `e56ff62eac0f5de17c5663caa7dda4158617c0a5` (PR #115 squash merge).
+- Main push CI on this exact commit: Frontend CI, Edge Functions CI, and Database Security CI all completed successfully (3/3).
 - Vercel production deployment for this main commit: **READY**.
 - Vercel runtime errors: none returned for the preceding 24-hour query.
 - Supabase project: ACTIVE/HEALTHY, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -36,11 +36,11 @@ Read-only hosted queries returned:
 | Membership roles | 2 Owner; 0 Admin; 0 Member |
 | GitHub installation mappings | 1 |
 | Team repository mappings | 1 |
-| Workflow runs | 568 |
-| Workflow jobs | 523 |
-| Persisted failure analyses | 1 |
-| Troubleshooting Memory entries | 0 |
-| Deployment Risk assessments | 0 |
+| Workflow runs | 1,130 |
+| Workflow jobs | 1,075 |
+| Persisted failure analyses | 3 |
+| Troubleshooting Memory entries | 1 |
+| Deployment Risk assessments | 1 |
 | Fix Verification records | 0 |
 
 The two hosted memberships are both Owners. There are no live Admin or Member accounts in the current snapshot, so production Owner/Admin/Member behavior cannot be fully accepted with the present data. CI and isolated database tests pass, but they do not replace authenticated live tests using separate controlled accounts and two workspaces.
@@ -51,9 +51,9 @@ Current hosted `webhook_events` status snapshot:
 
 | Status | Rows | Latest received |
 |---|---:|---|
-| processed | 3,693 | 2026-12-16 10:50 UTC |
-| failed | 13,364 | 2026-12-13 09:16 UTC |
-| unmatched | 599 | 2026-12-16 02:55 UTC |
+| processed | 7,329 | 2026-12-25 read-only snapshot |
+| failed | 13,365 | historical; no replay attempted |
+| unmatched | 600 | historical/current mix; no replay attempted |
 
 - All 13,364 failed rows are recorded as `INSTALLATION_NOT_MAPPED`.
 - Of the unmatched rows, 598 are `INSTALLATION_NOT_MAPPED`; one is `WORKFLOW_RUN_ALREADY_LINKED`.
@@ -103,17 +103,17 @@ Advanced intelligence code and active functions exist in main/production:
 
 ## Alerts and notification safety
 
-Hosted `alerts_sent` snapshot:
+Hosted `alerts_sent` snapshot (2026-12-25 read-only query):
 
-| Status | Kind | Rows | Attempts | Provider started |
-|---|---|---:|---:|---:|
-| pending | failure | 112 | 0 | 0 |
-| pending | recovered | 350 | 0 | 0 |
-| sent | recovered | 3 | 1 | 3 |
+| Status | Rows |
+|---|---:|
+| pending | 0 |
+| sent | 3 |
+| skipped | 670 |
 
-There are 462 pending alerts, all with zero attempts and no provider start recorded. These may represent real recipients. No alert was dispatched, reset, deleted, or marked complete.
+The earlier 462-pending snapshot is stale; the current query returns zero pending rows. The 3 sent and 670 skipped records remain historical delivery outcomes. No alert was dispatched, reset, deleted, or marked complete during this audit.
 
-**Action:** Do not run the scheduler or dispatch pending alerts until recipients, channel configuration, provider free-tier constraints, deduplication, and intended test scope are reviewed and explicitly approved. Validate against a dedicated test channel first.
+**Scheduler blocker:** the Supabase Cron job is active every 30 seconds, but the Vault secret `alert_scheduler_secret` is missing, so Cron runs safely no-op. The GitHub Actions fallback has successfully authenticated one scheduled dispatch request, which returned `workspace_count: 0` and `processed: 0`; reliable five-minute cadence has not been proven. The user will add the existing `ALERT_SCHEDULER_SECRET` value to Supabase Vault later. Do not request the value in chat, change secrets, or run manual dispatch.
 
 ## Supabase security and performance findings
 
@@ -121,7 +121,7 @@ Latest read-only review confirms:
 - `auth_leaked_password_protection`: disabled warning. Do not upgrade the plan or change billing to enable it.
 - `rls_enabled_no_policy`: informational findings for internal tables `private.api_rate_limits` and `public.troubleshooting_memory_occurrences`. These are deny-by-default; prior privilege checks showed no browser-role table grants. Do not add client policies to silence the warning.
 - `unindexed_foreign_keys`: 11 informational candidates across deployment-risk, fix-verification, troubleshooting-memory and occurrence tables. Review query plans and workload before proposing indexes.
-- `unused_index`: 37 informational candidates. Do not drop indexes based on the advisor alone.
+- `unused_index`: 43 informational candidates in the latest advisor result. Do not drop indexes based on the advisor alone.
 - No production SQL/DDL was changed during this review.
 
 ## Open pull requests and branch hygiene
@@ -145,11 +145,11 @@ Several older remediation PRs remain open even though parts of their work are al
 - [ ] Run authenticated Owner/Admin/Member and two-workspace isolation tests with controlled accounts.
 - [ ] Run private Team/Incident Realtime WebSocket join, subscription and denial tests.
 - [ ] Verify fresh signed webhook delivery, duplicate idempotency and job/run synchronization; leave expired backlog untouched.
-- [ ] Review the 462 pending alerts and test delivery only to a controlled channel after explicit approval.
+- [ ] After the user adds `alert_scheduler_secret` to Supabase Vault, verify the Cron dispatcher authenticates and safely processes only genuinely due alerts; test delivery only through an approved controlled channel.
 - [ ] Re-run a final read-only production audit after the above acceptance evidence is recorded.
 
 ## Final verdict
 
 **Deployment: healthy. CI: passing. New webhook ingestion: processing. Full production acceptance: incomplete.**
 
-The remaining blockers are authenticated browser/OAuth testing, live role/tenant tests with Admin and Member accounts, WebSocket authorization acceptance, controlled end-to-end intelligence feature tests, and safe alert delivery acceptance. Historical webhook backlog and pending alerts must remain untouched unless separately approved. A production-ready claim is not justified until these gates have evidence.
+The remaining blockers are authenticated browser/OAuth testing, live role/tenant tests with Admin and Member accounts, WebSocket authorization acceptance, controlled end-to-end intelligence feature tests, and scheduler configuration/acceptance after the user supplies the Vault secret. Historical webhook backlog must remain untouched unless a specific delivery is proven eligible and separately approved. A production-ready claim is not justified until these gates have evidence.
