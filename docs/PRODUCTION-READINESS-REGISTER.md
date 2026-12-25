@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `1a918051ad88d2053043b144b0715b16cd3f1d96`  
+Production main commit: `e4494a113a0f7eab8e951058f994ee7311882f62`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -23,9 +23,9 @@ No production schema/data mutation, migration, Edge Function redeployment, secre
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `1a918051ad88d2053043b144b0715b16cd3f1d96` (latest documentation sync after PR #118 squash merge).
+- Main HEAD: `e4494a113a0f7eab8e951058f994ee7311882f62` (latest production-readiness evidence sync after PR #118 squash merge).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_UkH681mRy1jfKVNw4auMrcdXYfNL`, built from current main commit `1a918051ad88d2053043b144b0715b16cd3f1d96`.
+- Vercel production deployment: **READY**, deployment `dpl_41Wg8cj91Htqzd7AedTx4EfbbCFW`, built from current main commit `e4494a113a0f7eab8e951058f994ee7311882f62`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime error query for the preceding 24 hours returned no runtime errors.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -41,8 +41,8 @@ Latest read-only hosted queries:
 | Team memberships | 2 (2 Owner, 0 Admin, 0 Member) |
 | GitHub installation mappings | 1 |
 | Team repository mappings | 1 |
-| Workflow runs | 1,152 |
-| Workflow jobs | 1,097 |
+| Workflow runs | 1,195 |
+| Workflow jobs | 1,140 |
 | Persisted failure analyses | 3 |
 | Troubleshooting Memory entries | 1 |
 | Deployment Risk assessments | 1 |
@@ -56,7 +56,7 @@ Latest read-only `webhook_events` snapshot:
 
 | Status | Rows | Latest received |
 |---|---:|---|
-| processed | 7,475 | 2026-12-25 13:38 UTC |
+| processed | 7,763 | 2026-12-25 14:01 UTC |
 | failed | 13,365 | 2026-12-21 14:15 UTC |
 | unmatched | 600 | 2026-12-20 23:39 UTC |
 
@@ -103,9 +103,9 @@ Latest hosted `alerts_sent` snapshot:
 |---|---:|
 | pending | 0 |
 | sent | 3 |
-| skipped | 670 |
+| skipped | 671 |
 
-One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection.
+One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection. The 30-second Cron job recorded 2,877 successful invocations in the last 24 hours; each invocation returned successfully, but the missing Vault secret means this is not evidence of alert dispatch or delivery.
 
 **Scheduler blocker:** the Supabase Cron job is active every 30 seconds, but Vault secret `alert_scheduler_secret` is missing, so Cron safely no-ops. One prior GitHub Actions fallback request authenticated successfully and processed zero workspaces; reliable five-minute cadence and actual delivery are not proven. The user will add the existing secret value to Supabase Vault later. Do not request the value in chat, change secrets or run manual dispatch.
 
