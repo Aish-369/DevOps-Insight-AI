@@ -3,7 +3,7 @@
 **Implementation status:** scoped backend features are implemented and deployed. Database, Edge Function and frontend regression suites pass in isolated CI. Final live production acceptance remains open where it requires operator-owned accounts, external provider configuration or a backup/restore operation.
 
 **Current production target:** Supabase project `mtrmvvtobbbjusiteyvp`  
-**Current main commit:** `998c9d72e6cef69d896c2262310b21adfed3c24c`  
+**Current main commit:** `1d3bd83e64196aabcc9618eda607ccd62bc6221a`  
 **Production URL:** https://dev-ops-insight-ai.vercel.app
 
 ## Implemented scope
@@ -21,9 +21,9 @@
 - Supabase reports `ACTIVE_HEALTHY`, PostgreSQL 17.11.
 - Repository and hosted migration history match at **32/32**. Never reapply the historical Phase 3 migrations.
 - All **14** deployed Supabase Edge Functions report `ACTIVE`.
-- Vercel production deployment for main commit `998c9d72e6cef69d896c2262310b21adfed3c24c` is `READY`.
+- Vercel production deployment `dpl_GksLQjcGx7vu4cUeqezWVdV116sL` for main commit `1d3bd83e64196aabcc9618eda607ccd62bc6221a` is `READY`.
 - Main push CI on that commit: Frontend CI, Database Security CI and Edge Functions CI passed **3/3**.
-- PR #117's isolated Supabase Local Stack, real Auth JWT/PostgREST/Edge lifecycle, PostgreSQL RLS and frontend checks passed. PR #118 passed real authenticated Realtime WebSocket checks on the disposable Supabase stack: own-workspace Team Chat/Incident Chat/Team Mission joins and Broadcast send succeeded; cross-workspace, non-member and anonymous joins were denied. This is isolated CI evidence, not live production WebSocket acceptance.
+- PR #117's isolated Supabase Local Stack, real Auth JWT/PostgREST/Edge lifecycle, PostgreSQL RLS and frontend checks passed. PR #118 is merged and passed real authenticated Realtime WebSocket checks on the disposable Supabase stack: own-workspace Team Chat/Incident Chat/Team Mission joins and Broadcast send succeeded; cross-workspace, non-member and anonymous joins were denied. This is isolated CI evidence, not live production WebSocket acceptance.
 
 ## Verification boundaries
 
@@ -64,4 +64,4 @@
 - [ ] Complete encrypted backup export and disposable restore drill.
 - [ ] Re-run the read-only production audit and update the readiness register.
 
-**Verdict:** Phase 3 backend implementation and isolated regression coverage are substantially complete and deployed. Do not label the SaaS fully production-accepted until the live operator acceptance items above have evidence.
+**Verdict:** Phase 3 code implementation, isolated regression coverage and WebSocket integration tests are merged and deployed. Do not label the SaaS fully production-accepted until the live operator acceptance items above have evidence.
