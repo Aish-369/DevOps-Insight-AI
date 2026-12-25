@@ -23,7 +23,7 @@
 - All **14** deployed Supabase Edge Functions report `ACTIVE`.
 - Vercel production deployment for main commit `998c9d72e6cef69d896c2262310b21adfed3c24c` is `READY`.
 - Main push CI on that commit: Frontend CI, Database Security CI and Edge Functions CI passed **3/3**.
-- PR #117's isolated Supabase Local Stack, real Auth JWT/PostgREST/Edge lifecycle, PostgreSQL RLS and frontend checks passed. A new real WebSocket acceptance test is being added in the current PR; its result must be recorded only after CI completes.
+- PR #117's isolated Supabase Local Stack, real Auth JWT/PostgREST/Edge lifecycle, PostgreSQL RLS and frontend checks passed. PR #118 passed real authenticated Realtime WebSocket checks on the disposable Supabase stack: own-workspace Team Chat/Incident Chat/Team Mission joins and Broadcast send succeeded; cross-workspace, non-member and anonymous joins were denied. This is isolated CI evidence, not live production WebSocket acceptance.
 
 ## Verification boundaries
 
