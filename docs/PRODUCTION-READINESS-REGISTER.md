@@ -17,7 +17,7 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 - Current main push CI passed Frontend CI, Edge Functions CI and Database Security CI (**3/3**).
 - Vercel production deployment for the current main commit is READY.
 - PR #117's isolated Supabase Local Stack/Auth integration, PostgreSQL RLS and frontend checks passed.
-- The current Phase 3 branch adds real authenticated Realtime WebSocket tests to the disposable CI stack. Record its result only after the PR checks complete.
+- PR #118 passed actual authenticated Realtime WebSocket tests on the disposable CI stack. Frontend, Database Security, Edge Functions, Supabase Local Stack/Auth and Vercel Preview Comments checks all passed on that PR head. This does not replace live production WebSocket acceptance.
 
 No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed during this review.
 
@@ -133,7 +133,7 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 - [x] Isolated PostgreSQL RLS, workspace isolation, owner protection, webhook replay constraints and alert scheduler security tests pass.
 - [x] Isolated Auth JWT → PostgREST → Edge Function → PostgreSQL invitation lifecycle tests pass on PR #117.
 - [x] Private Realtime SQL policy tests pass.
-- [ ] Current Phase 3 real WebSocket integration test passes CI (pending current PR checks).
+- [x] Real private Realtime WebSocket integration tests pass on the disposable Supabase stack in PR #118; production WebSocket acceptance remains separately open.
 - [ ] Fresh real production signup/login/password recovery and GitHub App callback.
 - [ ] Verify Auth Site URL and exact redirect allow-list.
 - [ ] Live Owner/Admin/Member and two-workspace acceptance with controlled accounts.
