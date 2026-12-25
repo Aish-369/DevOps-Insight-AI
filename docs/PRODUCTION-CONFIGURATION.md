@@ -1,92 +1,138 @@
 # Production Configuration and Acceptance
 
-Last updated: 2026-12-07  
-Application: https://dev-ops-insight-ai.vercel.app  
-Supabase project: `mtrmvvtobbbjusiteyvp`
+**Last verified:** 2026-12-25  
+**Application:** https://dev-ops-insight-ai.vercel.app  
+**Supabase project:** `mtrmvvtobbbjusiteyvp`  
+**Current main commit:** `998c9d72e6cef69d896c2262310b21adfed3c24c`
 
-## Current deployed state
+This document describes the current deployed configuration and the remaining operator-owned acceptance steps. A successful CI run or READY deployment does not prove live authentication, WebSocket authorization or provider delivery.
 
-The frontend production deployment is READY for main commit `463124029da8a3edc6f2100a2d8d4d9a6ab776f6`. All 11 deployed Supabase Edge Functions report ACTIVE, but the GitHub webhook function is failing because no GitHub installation is mapped to a workspace. Hosted migration history contains 12 versions; repository filenames differ for the two Team Chat migrations and the original foundation SQL is reconstructed. Do not run `supabase db push`, reapply migrations, or rewrite hosted migration history until the discrepancy is reconciled. This is deployment completion, not end-to-end production acceptance.
+## 1. Current deployed state
 
-## 1. Supabase Edge Function secrets
+- Supabase project status: `ACTIVE_HEALTHY`, PostgreSQL 17.11.
+- Repository migration history and hosted applied history: **32/32**. Never reapply historical Phase 3 migrations.
+- Deployed Supabase Edge Functions: **14/14 ACTIVE**.
+- Vercel production deployment for the current main commit: **READY**.
+- Main push CI: Frontend CI, Database Security CI and Edge Functions CI passed **3/3**.
+- The isolated Supabase Local Stack suite has passed on the preceding reviewed PR. The current PR adds actual private-channel WebSocket integration coverage; check its CI result before treating that test as passed.
+- One GitHub installation and one workspace repository mapping exist. Fresh signed webhook ingestion continues to process events.
+- Hosted memberships currently comprise two Owners and no Admin or Member accounts. Live role acceptance therefore remains incomplete.
 
-Open [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/mtrmvvtobbbjusiteyvp/functions/secrets) and configure values there. Never commit them or paste them into ChatGPT.
+## 2. Supabase Edge Function secrets
 
-| Secret name | Required for | Notes |
+Manage secrets only in Supabase Dashboard → Edge Functions → Secrets. Never paste values into chat, commit them, or place them in Vite variables.
+
+| Name | Purpose | Current handling |
 |---|---|---|
-| `APP_BASE_URL` | Optional custom/preview frontend origin | Production origin is safely allow-listed and used as the invitation-link fallback; set this only when using a different trusted frontend origin |
-| `GITHUB_APP_ID` | GitHub App integration | Numeric GitHub App ID |
-| `GITHUB_APP_SLUG` | GitHub App installation URL | App slug |
-| `GITHUB_APP_PRIVATE_KEY` | GitHub App API calls | Full PEM private key; server-side only |
-| `GITHUB_WEBHOOK_SECRET` | Webhook signature validation | Must exactly match the GitHub App webhook secret |
-| `ALERT_SCHEDULER_SECRET` | Scheduled alert dispatch | Generate at least 32 random characters; use the identical value in GitHub Actions |
-| `ALERT_VERIFICATION_PEPPER` | Alert destination verification | Long, random, independent secret |
-| `RESEND_API_KEY` | Optional email alerts | Workspace invitations use secure copy-and-share links and do not require an email provider |
-| `EMAIL_FROM` | Optional email alerts | Required only when email alert delivery is enabled |
+| `GITHUB_APP_ID` | GitHub App numeric ID | Server-side only |
+| `GITHUB_APP_SLUG` | GitHub App installation URL | Server-side only |
+| `GITHUB_APP_PRIVATE_KEY` | GitHub App API access | Private PEM; never expose |
+| `GITHUB_WEBHOOK_SECRET` | Raw-body webhook HMAC verification | Must match GitHub App setting |
+| `ALERT_SCHEDULER_SECRET` | Scheduled dispatch authentication | Existing value is not to be pasted into chat |
+| `ALERT_VERIFICATION_PEPPER` | Email destination verification | Independent random server secret |
+| `RESEND_API_KEY` | Optional email delivery | Only enable within verified free quota and no paid fallback |
+| `EMAIL_FROM` | Verified email sender | Required when email delivery is enabled |
+| `APP_BASE_URL` | Optional trusted custom/preview origin | Canonical production origin is already allow-listed |
 
-The hosted database has 12 migration versions, including `20261204140926_allow_owner_to_select_new_workspace`, which lets a workspace owner read the row returned by their own INSERT while preserving member-only access for other users. Do not reapply it. The hosted Team Chat migration versions differ from the repository filenames; see the production readiness audit before any migration operation.\n\nThe internal `private.api_rate_limits` table has RLS enabled. It has no client policies or client table grants; the server-side `service_role` retains the required privileges and bypass-RLS capability.
+Supabase automatically injects the project URL and API key dictionaries. Keep secret/service-role keys out of all `VITE_*` variables.
 
-### Email and desktop notification scope
+## 3. Authentication and redirects
 
-The selected notification channels are **Email + browser desktop notifications**. Telegram is not supported.
+Intended production configuration:
 
-- Email requires `RESEND_API_KEY` and a verified `EMAIL_FROM` sender in Supabase Edge Function Secrets.
-- Scheduled dispatch requires the same random value (at least 32 characters) in three places: Supabase Edge Function secret `ALERT_SCHEDULER_SECRET`, Supabase Vault secret `alert_scheduler_secret`, and GitHub Actions repository secret `ALERT_SCHEDULER_SECRET`.
-- Supabase Cron runs every 30 seconds but intentionally does nothing until the Vault secret exists. GitHub Actions is a five-minute fallback and can be run manually.
-- Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection active. They do not work after the browser/app is closed; background delivery requires Web Push and a service worker.
-- Never put scheduler/provider secrets in the repository, frontend variables, screenshots or chat.
-
-Supabase automatically injects `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` and `SUPABASE_SECRET_KEYS`. Do not manually copy a service-role/secret key into frontend settings or any `VITE_` variable.
-
-## 2. GitHub Actions scheduler configuration
-
-Open [GitHub Actions repository settings](https://github.com/Aish-369/DevOps-Insight-AI/settings/secrets/actions).
-
-Add:
-- Repository **variable** `SUPABASE_FUNCTIONS_URL` = `https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1`
-- Repository **secret** `ALERT_SCHEDULER_SECRET` = the exact same value configured in Supabase Edge Function Secrets.
-
-The workflow supports the legacy `SUPABASE_FUNCTIONS_URL` repository secret as a fallback, but the URL is not sensitive and should normally be a repository variable. Then open [Scheduled alert dispatch](https://github.com/Aish-369/DevOps-Insight-AI/actions/workflows/scheduled-alert-dispatch.yml) and run it with **Run workflow**. A successful response must report `ok: true`. Do not treat a green configuration check alone as proof that alerts were sent.
-
-## 3. GitHub App configuration
-
-Create or use a GitHub App owned by the project owner. Configure:
-- Webhook URL: `https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1/github-webhook`
-- Webhook secret: generate a strong random value and store the same value in Supabase as `GITHUB_WEBHOOK_SECRET`.
-- Subscribe to: `installation`, `installation_repositories`, `workflow_run`, `workflow_job`, `push`, and `pull_request`.
-- Repository permissions: Metadata **Read-only** and Actions **Read-only** for repository listing and workflow log access. Do not grant write permissions unless a later reviewed feature explicitly requires them.
-- Store App ID, App slug and generated private key in Supabase as `GITHUB_APP_ID`, `GITHUB_APP_SLUG`, and `GITHUB_APP_PRIVATE_KEY`.
-
-Install the App only on a controlled test repository first. Complete the app installation flow from the application and verify repository sync before connecting production repositories.
-
-## 4. Auth redirect settings
-
-In Supabase Authentication URL configuration, verify:
 - Site URL: `https://dev-ops-insight-ai.vercel.app`
-- Redirect allow-list includes: `https://dev-ops-insight-ai.vercel.app/auth/callback`
-- Add only the exact local development callback URLs actually used by the team.
+- Auth redirect allow-list: `https://dev-ops-insight-ai.vercel.app/auth/callback`
+- Add only exact local development callback URLs actually used by the project.
 
-Test signup, email confirmation, login, logout and password recovery with a controlled account.
+**Acceptance status:** the repository has mocked Playwright coverage for signup, login errors, password recovery redirects, callback handling, persisted session and protected navigation. The live Supabase Auth Site URL/redirect settings and a fresh real production signup/login/recovery session have not been independently verified in this review.
 
-## 5. Live acceptance checklist
+The current Free plan reports leaked-password protection disabled. Supabase documents this protection as a Pro-and-above feature. Do not upgrade or enable paid billing solely to clear the warning.
 
-Use a non-production test repository and controlled accounts. Do not use customer repositories or send real notifications during initial validation.
+## 4. GitHub App and webhook configuration
 
-1. Confirm all 11 Edge Functions still report ACTIVE.
-2. Verify a request with no bearer token to a user-facing function is rejected; verify a member cannot invoke owner/admin-only operations.
-3. Verify an invalid GitHub webhook signature is rejected. Then install the App on the test repository and confirm a signed `workflow_run` / `workflow_job` delivery is persisted once; replay the same delivery and verify deduplication.
-4. Trigger a controlled failing GitHub Actions workflow. Verify the run and jobs appear in the product, analysis fetches logs, secret-like values are redacted, and a recognized cause includes an exact evidence excerpt.
-5. Trigger an unknown failure and confirm the analyzer does not invent a root cause.
-6. Create a workspace invitation and verify the owner can copy the link, the intended user must sign in with the invited email, acceptance adds exactly one membership, and the link cannot be reused. Configure one alert channel only after confirming the provider can be used within the strict zero-cost policy. Verify destination verification, one delivery, duplicate suppression, retry limits and conservative `delivery_unknown` handling.
-7. Run the scheduled-dispatch workflow with the valid scheduler secret. Confirm the workflow returns `ok: true`; separately verify that an invalid secret cannot dispatch.
-8. Test owner/admin/member permissions and cross-workspace access denial using separate controlled accounts.
-9. Confirm Auth redirects and browser flows on the production origin.
-10. Review Supabase function logs, GitHub Actions logs and provider delivery logs. Record evidence and unresolved issues in the readiness register.
+Expected webhook endpoint:
 
-## 6. Zero-cost and safety constraints
+`https://mtrmvvtobbbjusiteyvp.supabase.co/functions/v1/github-webhook`
 
-- Keep Supabase Free and Vercel Hobby/Free; do not create paid branches, upgrade plans or enable paid compute.
-- Do not add hosted AI calls or payment-required fallback providers. Failure analysis currently uses deterministic local rules, not an LLM.
-- Resend is an optional provider integration; check its current free quotas/terms before enabling it. If it requires a card, paid plan or billable usage, leave email delivery disabled.
-- Never place server-only secrets in browser variables, GitHub source files, screenshots or chat.
-- Gateway JWT verification is disabled for these functions by the checked-in Supabase config because the code performs its own authorization: user endpoints validate Supabase bearer tokens and team roles, the GitHub webhook verifies HMAC, and the scheduler validates its independent secret. Do not remove or weaken these in-function checks.
+Subscribe to:
+- `installation`
+- `installation_repositories`
+- `workflow_run`
+- `workflow_job`
+- `push`
+- `pull_request`
+
+Keep repository permissions at Metadata Read-only and Actions Read-only unless a separately reviewed feature requires more. The app callback route is `/integrations/github/callback`; preserve the callback state and original return URL through any sign-in step.
+
+Current hosted evidence: one installation mapping and one repository mapping exist; fresh signed deliveries are being processed. This does not replace a fresh authenticated production installation/callback acceptance test.
+
+### Webhook backlog safety
+
+Latest read-only status snapshot:
+
+| Status | Rows | Latest received |
+|---|---:|---|
+| processed | 7,475 | 2026-12-25 13:38 UTC |
+| failed | 13,365 | 2026-12-21 14:15 UTC |
+| unmatched | 600 | 2026-12-20 23:39 UTC |
+
+Leave the historical failed/unmatched backlog untouched. Do not bulk replay, reset attempts, mark events processed or delete history. Only consider a single delivery when the controlled replay endpoint confirms eligibility and an owner/admin separately approves it.
+
+## 5. Notifications and alert scheduler
+
+Selected channels are **Email + opt-in browser desktop notifications**. Telegram is not supported.
+
+- Desktop notifications use authenticated Team Realtime and work only while the application is open. They are not Web Push and do not arrive after the browser is closed.
+- One verified email channel exists. The database contains three historical `sent` and 670 `skipped` alert rows; there are currently zero pending rows. Do not interpret historical sent rows as a fresh delivery test.
+- Email delivery requires `RESEND_API_KEY`, a verified `EMAIL_FROM` sender and a valid alert destination.
+- Supabase Cron is active every 30 seconds. The Vault secret named `alert_scheduler_secret` is currently missing, so Cron safely no-ops.
+- The user intends to copy the existing GitHub Actions secret value into Supabase Vault later. Do not ask for that value in chat or change it.
+- GitHub Actions provides a five-minute fallback. One prior authenticated request returned `ok: true` with zero workspaces processed; that is not proof of reliable cadence or actual delivery.
+
+After the owner adds the existing value to Supabase Vault under the exact name `alert_scheduler_secret`, verify a scheduled invocation authenticates and processes only genuinely due alerts. Test actual delivery only through an explicitly approved controlled channel. Do not manually dispatch or reset historical alerts.
+
+## 6. Deterministic diagnostics and advanced intelligence
+
+Failure analysis currently uses deterministic local rules and redacted workflow-log evidence. It is not LLM reasoning and requires no paid model key. Unknown/low-confidence results must remain unknown; never invent a root cause.
+
+Advanced features deployed in active Edge Functions:
+- Evidence-gated Fix Validator.
+- Troubleshooting Memory with run-level idempotency.
+- Fix Verification comparing later workflow runs without claiming causation.
+- Deployment Risk based on historical workflow evidence and changed-file groups.
+
+Unit and isolated tests cover the rule boundaries. Live authenticated UI/persistence acceptance with controlled workflow runs remains outstanding. Do not add paid model providers, credits, payment methods, autopay or a paid fallback.
+
+## 7. Realtime and workspace security
+
+Hosted RLS is enabled on all 30 public tables. The two current RLS-enabled/no-policy findings are internal deny-by-default tables; browser roles have no table grants for those records. Do not add public policies just to silence the advisor.
+
+Private Realtime SQL policies exist for Team Chat, Incident Chat and Team Mission. SQL-level authorization tests cover workspace membership and outsider denial. A live production authenticated WebSocket join/send and non-member denial test remains outstanding; the current PR adds actual WebSocket coverage to the disposable CI stack.
+
+The hosted project currently has two workspaces with one Owner membership each. Create/test separate Admin and Member accounts only in an approved controlled environment; do not mutate production membership rows as test fixtures.
+
+## 8. Backup and restore
+
+The project is intentionally kept on the Free plan. The current operations runbook describes a manual encrypted database export and a restore drill against a disposable target. Neither a production export nor a restore drill has been completed in this review.
+
+A schema-only dump is not a complete project backup. Auth users/configuration, Storage objects, Edge Function source/deployments, secrets and provider configuration require separate recovery planning. Do not restore into production during a drill.
+
+## 9. Final acceptance checklist
+
+- [ ] Fresh real production signup/login, password recovery and GitHub App callback.
+- [ ] Verify Auth Site URL and exact redirect allow-list.
+- [ ] Live Owner/Admin/Member and two-workspace isolation with controlled accounts.
+- [ ] Live production private Realtime WebSocket join, publish and outsider denial.
+- [ ] Controlled failing workflow: analysis evidence, redaction and unknown-failure behavior.
+- [ ] Fix Validator, memory retry idempotency, Fix Verification and Deployment Risk UI/persistence.
+- [ ] After the owner adds `alert_scheduler_secret` to Supabase Vault, verify Cron authentication and safe due-alert processing.
+- [ ] Complete an encrypted backup export and disposable restore drill.
+- [ ] Re-run the read-only production audit and update the readiness register.
+
+## 10. Zero-cost and change-control policy
+
+- Keep Supabase and Vercel on their existing Free/Hobby plans.
+- Do not create paid branches, upgrade plans, enable paid compute or add paid services.
+- Do not change production SQL/schema, Auth settings, Realtime settings, Edge Function secrets, GitHub App permissions or scheduler configuration without explicit approval.
+- Do not expose credentials in source, frontend variables, screenshots, logs or chat.
+- Do not bulk replay historical webhooks or dispatch historical alerts.
