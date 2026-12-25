@@ -1,5 +1,7 @@
 # Phase 3 — Database security and live verification
 
+> **Historical baseline note (2026-11-25):** The detailed row counts, advisor totals, migration status and deployment statements below are a dated record from this original database-hardening phase. They are not the current production snapshot. The current hosted project has 32 applied migrations (32/32 repository parity), 30 public tables with RLS enabled, 14 ACTIVE Edge Functions and a READY Vercel deployment. For current counts and remaining acceptance gates, use [Production Readiness Register](./PRODUCTION-READINESS-REGISTER.md) and [Phase 3 Operations](./PHASE-3-OPERATIONS.md).
+
 **Target:** Supabase project `mtrmvvtobbbjusiteyvp` (confirmed by the project owner)  
 **Last verified:** 2026-11-25  
 **Status:** Database migrations applied successfully. Edge Functions are not yet deployed.
