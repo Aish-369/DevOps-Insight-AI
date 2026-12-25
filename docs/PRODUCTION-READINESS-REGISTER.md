@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `1d3bd83e64196aabcc9618eda607ccd62bc6221a`  
+Production main commit: `1a918051ad88d2053043b144b0715b16cd3f1d96`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -23,9 +23,9 @@ No production schema/data mutation, migration, Edge Function redeployment, secre
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `1d3bd83e64196aabcc9618eda607ccd62bc6221a` (PR #118 squash merge; Phase 3 WebSocket acceptance).
+- Main HEAD: `1a918051ad88d2053043b144b0715b16cd3f1d96` (latest documentation sync after PR #118 squash merge).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_GksLQjcGx7vu4cUeqezWVdV116sL`, built from current main commit `1d3bd83e64196aabcc9618eda607ccd62bc6221a`.
+- Vercel production deployment: **READY**, deployment `dpl_UkH681mRy1jfKVNw4auMrcdXYfNL`, built from current main commit `1a918051ad88d2053043b144b0715b16cd3f1d96`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime error query for the preceding 24 hours returned no runtime errors.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.

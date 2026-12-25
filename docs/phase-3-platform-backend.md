@@ -3,7 +3,7 @@
 **Implementation status:** scoped backend features are implemented and deployed. Database, Edge Function and frontend regression suites pass in isolated CI. Final live production acceptance remains open where it requires operator-owned accounts, external provider configuration or a backup/restore operation.
 
 **Current production target:** Supabase project `mtrmvvtobbbjusiteyvp`  
-**Current main commit:** `1d3bd83e64196aabcc9618eda607ccd62bc6221a`  
+**Current main commit:** `1a918051ad88d2053043b144b0715b16cd3f1d96`  
 **Production URL:** https://dev-ops-insight-ai.vercel.app
 
 ## Implemented scope
@@ -21,7 +21,7 @@
 - Supabase reports `ACTIVE_HEALTHY`, PostgreSQL 17.11.
 - Repository and hosted migration history match at **32/32**. Never reapply the historical Phase 3 migrations.
 - All **14** deployed Supabase Edge Functions report `ACTIVE`.
-- Vercel production deployment `dpl_GksLQjcGx7vu4cUeqezWVdV116sL` for main commit `1d3bd83e64196aabcc9618eda607ccd62bc6221a` is `READY`.
+- Vercel production deployment `dpl_UkH681mRy1jfKVNw4auMrcdXYfNL` for main commit `1a918051ad88d2053043b144b0715b16cd3f1d96` is `READY`.
 - Main push CI on that commit: Frontend CI, Database Security CI and Edge Functions CI passed **3/3**.
 - PR #117's isolated Supabase Local Stack, real Auth JWT/PostgREST/Edge lifecycle, PostgreSQL RLS and frontend checks passed. PR #118 is merged and passed real authenticated Realtime WebSocket checks on the disposable Supabase stack: own-workspace Team Chat/Incident Chat/Team Mission joins and Broadcast send succeeded; cross-workspace, non-member and anonymous joins were denied. This is isolated CI evidence, not live production WebSocket acceptance.
 
