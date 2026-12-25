@@ -14,7 +14,7 @@ This document describes the current deployed configuration and the remaining ope
 - Deployed Supabase Edge Functions: **14/14 ACTIVE**.
 - Vercel production deployment for the current main commit: **READY**.
 - Main push CI: Frontend CI, Database Security CI and Edge Functions CI passed **3/3**.
-- The isolated Supabase Local Stack suite has passed on the preceding reviewed PR. The current PR adds actual private-channel WebSocket integration coverage; check its CI result before treating that test as passed.
+- The isolated Supabase Local Stack/Auth suite and actual private-channel WebSocket integration passed in PR #118. This verifies the disposable local Realtime service; live production WebSocket acceptance remains separate.
 - One GitHub installation and one workspace repository mapping exist. Fresh signed webhook ingestion continues to process events.
 - Hosted memberships currently comprise two Owners and no Admin or Member accounts. Live role acceptance therefore remains incomplete.
 
