@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           supabase --version
-          supabase start -x studio,inbucket,logflare,vector
+          supabase start -x studio -x inbucket -x logflare -x vector
           eval "$(supabase status -o env)"
           {
             echo "SUPABASE_URL=$API_URL"
