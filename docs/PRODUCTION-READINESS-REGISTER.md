@@ -10,14 +10,15 @@ This register distinguishes repository/CI evidence, hosted deployment evidence, 
 
 ## Executive verdict
 
-**NOT YET PRODUCTION-ACCEPTED.** The frontend and backend are deployed, all four main CI workflows pass on the current main commit, and the migration source/history reconciliation is complete (32 repository migrations match 32 hosted applied migrations). Remaining release gates are authenticated production login/OAuth acceptance, live Owner/Admin/Member account tests, private Realtime WebSocket acceptance, controlled intelligence feature acceptance, and alert scheduler configuration/acceptance.
+**NOT YET PRODUCTION-ACCEPTED.** The frontend and backend are deployed, all three main push CI workflows pass on the current main commit, and the migration source/history reconciliation is complete (32 repository migrations match 32 hosted applied migrations). Remaining release gates are authenticated production login/OAuth acceptance, live Owner/Admin/Member account tests, private Realtime WebSocket acceptance, controlled intelligence feature acceptance, and alert scheduler configuration/acceptance.
 
 No production database mutation, migration, Edge Function deployment, secret/configuration change, alert dispatch, or historical webhook replay was performed during this review.
 
 ## Repository and deployment evidence
 
 - Main HEAD: `47d124f8a79f1451e6879b04df1da42e27ade29d` (PR #116 squash merge).
-- Main push CI on this exact commit: Frontend CI, Edge Functions CI, Database Security CI, and Supabase Local Stack Security CI all completed successfully (4/4).
+- Main push CI on this exact commit: Frontend CI, Edge Functions CI, and Database Security CI all completed successfully (3/3).
+- The separate Supabase Local Stack Security CI passed on PR #116 before merge; this workflow is PR-triggered and was not part of the main-branch push run.
 - Vercel production deployment for this exact main commit: **READY** (`dpl_XynmioGkxdEdgJ4ENhknLhUW2L8h`).
 - Production HTTP smoke checks for `/`, `/login`, and `/activity`: all returned HTTP 200 and the SPA shell. This does not prove authenticated client-side navigation.
 - Vercel runtime errors: none returned for the preceding 24-hour query.
