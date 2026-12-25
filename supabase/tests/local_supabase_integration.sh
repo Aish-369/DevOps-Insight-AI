@@ -11,8 +11,11 @@ OWNER_EMAIL="pr45-owner@example.test"
 INVITEE_EMAIL="pr45-invitee@example.test"
 UNVERIFIED_EMAIL="pr45-unverified@example.test"
 REVOKED_EMAIL="pr45-revoked@example.test"
+OTHER_OWNER_EMAIL="pr45-other-owner@example.test"
+OUTSIDER_EMAIL="pr45-outsider@example.test"
 PASSWORD="Local-PR45-Integration-Only-Password!42"
 TEAM_ID="f1000000-0000-4000-8000-000000000001"
+OTHER_TEAM_ID="f2000000-0000-4000-8000-000000000002"
 ORIGIN="http://localhost:3000"
 
 admin_create_user() {
@@ -47,13 +50,17 @@ edge_post() {
 OWNER_JSON="$(admin_create_user "$OWNER_EMAIL")"
 INVITEE_JSON="$(admin_create_user "$INVITEE_EMAIL")"
 UNVERIFIED_JSON="$(admin_create_user "$UNVERIFIED_EMAIL")"
+OTHER_OWNER_JSON="$(admin_create_user "$OTHER_OWNER_EMAIL")"
+OUTSIDER_JSON="$(admin_create_user "$OUTSIDER_EMAIL")"
 OWNER_ID="$(jq -r '.id' <<<"$OWNER_JSON")"
 INVITEE_ID="$(jq -r '.id' <<<"$INVITEE_JSON")"
 UNVERIFIED_ID="$(jq -r '.id' <<<"$UNVERIFIED_JSON")"
+OTHER_OWNER_ID="$(jq -r '.id' <<<"$OTHER_OWNER_JSON")"
 test -n "$OWNER_ID" && test "$OWNER_ID" != "null"
 test -n "$INVITEE_ID" && test "$INVITEE_ID" != "null"
 test -n "$UNVERIFIED_ID" && test "$UNVERIFIED_ID" != "null"
-echo "Created three Auth users through the local Admin API."
+test -n "$OTHER_OWNER_ID" && test "$OTHER_OWNER_ID" != "null"
+echo "Created five isolated Auth users through the local Admin API."
 
 OWNER_SESSION="$(sign_in "$OWNER_EMAIL")"
 INVITEE_SESSION="$(sign_in "$INVITEE_EMAIL")"
@@ -66,6 +73,8 @@ echo "Signed in all three Auth users and obtained real JWTs."
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v owner_id="$OWNER_ID" <<SQL
 INSERT INTO public.teams (id,name,owner_id)
 VALUES ('$TEAM_ID','PR45 local Supabase integration', :'owner_id'::uuid);
+INSERT INTO public.teams (id,name,owner_id)
+VALUES ('$OTHER_TEAM_ID','PR45 local Realtime isolation', '$OTHER_OWNER_ID'::uuid);
 SQL
 
 # CORS preflight is evaluated before authentication and must allow only the
@@ -208,3 +217,15 @@ for key in "$SUPABASE_ANON_KEY" "$SUPABASE_SERVICE_ROLE_KEY"; do
 done
 
 echo "Local Supabase Auth -> PostgREST -> Edge Functions -> PostgreSQL integration passed."
+
+# Exercise actual authenticated WebSocket joins and Broadcast sends against
+# the disposable Realtime service, not only SQL-level RLS policy simulation.
+SUPABASE_URL="$SUPABASE_URL" \
+SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+REALTIME_TEAM_ID="$TEAM_ID" \
+REALTIME_OTHER_TEAM_ID="$OTHER_TEAM_ID" \
+REALTIME_OWNER_EMAIL="$OWNER_EMAIL" \
+REALTIME_OTHER_OWNER_EMAIL="$OTHER_OWNER_EMAIL" \
+REALTIME_OUTSIDER_EMAIL="$OUTSIDER_EMAIL" \
+REALTIME_TEST_PASSWORD="$PASSWORD" \
+  node frontend/scripts/realtime-websocket-smoke.mjs

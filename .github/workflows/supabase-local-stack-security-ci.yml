@@ -29,11 +29,30 @@ jobs:
         with:
           version: 2.122.1
 
+      - name: Setup Node.js for Realtime client integration
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install locked frontend dependencies
+        run: npm ci --prefix frontend
+
       - name: Start isolated local Supabase stack
         run: |
           set -euo pipefail
           supabase --version
-          supabase start -x studio,inbucket,logflare,vector
+          # Keep optional local mail ports away from runner-reserved services if
+          # the pinned CLI still materializes the Inbucket container.
+          cat >> supabase/config.toml <<'EOF'
+          [local_smtp]
+          port = 55324
+          smtp_port = 55325
+          pop3_port = 55326
+          EOF
+          supabase start -x studio -x inbucket -x logflare -x vector
           eval "$(supabase status -o env)"
           {
             echo "SUPABASE_URL=$API_URL"
