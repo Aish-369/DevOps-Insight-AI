@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-25  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `998c9d72e6cef69d896c2262310b21adfed3c24c`  
+Production main commit: `1d3bd83e64196aabcc9618eda607ccd62bc6221a`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -16,16 +16,16 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 - All **14** deployed Edge Functions are ACTIVE.
 - Current main push CI passed Frontend CI, Edge Functions CI and Database Security CI (**3/3**).
 - Vercel production deployment for the current main commit is READY.
-- PR #117's isolated Supabase Local Stack/Auth integration, PostgreSQL RLS and frontend checks passed.
+- PR #117's isolated Supabase Local Stack/Auth integration, PostgreSQL RLS and frontend checks passed. PR #118's actual authenticated Realtime WebSocket integration checks also passed on the disposable Supabase stack and are now merged.
 - PR #118 passed actual authenticated Realtime WebSocket tests on the disposable CI stack. Frontend, Database Security, Edge Functions, Supabase Local Stack/Auth and Vercel Preview Comments checks all passed on that PR head. This does not replace live production WebSocket acceptance.
 
 No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed during this review.
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `998c9d72e6cef69d896c2262310b21adfed3c24c` (PR #117 squash merge).
+- Main HEAD: `1d3bd83e64196aabcc9618eda607ccd62bc6221a` (PR #118 squash merge; Phase 3 WebSocket acceptance).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_9Vo1KYSuuknH836Mq154Cmeo56xU`, built from the current main commit.
+- Vercel production deployment: **READY**, deployment `dpl_GksLQjcGx7vu4cUeqezWVdV116sL`, built from current main commit `1d3bd83e64196aabcc9618eda607ccd62bc6221a`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime error query for the preceding 24 hours returned no runtime errors.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -84,7 +84,7 @@ These rows prove persistence exists, not full product acceptance. Deterministic 
 - Hosted `realtime.messages` has authenticated member-scoped SELECT/INSERT policies for Team Chat and Incident Chat topics and a member-scoped SELECT policy for Team Mission.
 - SQL Realtime authorization regression tests cover member access, cross-workspace denial, non-member denial and anonymous denial.
 - PR #117 passed the isolated Supabase Local Stack/Auth and SQL security tests.
-- The current Phase 3 PR adds actual authenticated WebSocket subscribe/send checks against the disposable Realtime service. This is stronger than SQL policy simulation but is not a production WebSocket acceptance test.
+- PR #118 merged actual authenticated WebSocket subscribe/send checks against the disposable Realtime service: own-workspace Team Chat, Incident Chat and Team Mission joins plus Broadcast send passed; cross-workspace, non-member and anonymous joins were denied. This is stronger than SQL policy simulation but is not a production WebSocket acceptance test.
 - A live production authenticated WebSocket join/send and non-member denial test remains outstanding.
 
 ## 6. Authentication and GitHub App
