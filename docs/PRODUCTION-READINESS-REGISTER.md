@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-26  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `a71a627ac19d36f805da88b0bab370f8064e532c`  
+Production main commit: `f85c4e735c74a34662b5418a3eae1fc47dc2513b`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -145,14 +145,18 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 - [x] Real private Realtime WebSocket integration tests pass on the disposable Supabase stack in PR #118; production WebSocket acceptance remains separately open.
 - [ ] Fresh real production signup/login/password recovery and GitHub App callback.
 - [ ] Verify Auth Site URL and exact redirect allow-list.
-- [ ] Provision two disposable test identities (Admin and Member) and an isolated test workspace using approved addresses; do not alter real customer memberships.\n- [ ] Run Owner/Admin/Member and cross-workspace acceptance; remove the disposable identities/workspace after evidence is captured.
+- [ ] Provision two disposable test identities (Admin and Member) and an isolated test workspace using approved addresses; do not alter real customer memberships.
+- [ ] Run Owner/Admin/Member and cross-workspace acceptance; remove the disposable identities/workspace after evidence is captured.
 - [ ] Live authenticated private Realtime WebSocket join/send/outsider-denial test using the disposable identities; retain redacted test evidence.
 - [ ] Controlled workflow acceptance for failure analysis, Fix Validator, Memory idempotency, Fix Verification and Deployment Risk.
-- [ ] Operator adds the existing GitHub Actions `ALERT_SCHEDULER_SECRET` value in Supabase Dashboard → Database → Vault as secret name `alert_scheduler_secret`; do not paste the value into ChatGPT or commit it.\n- [ ] Re-query Vault metadata to confirm the name exists, then verify Cron's outbound HTTP response is authenticated and the scheduler only processes genuinely due alerts.\n- [ ] Before any customer-facing alert delivery, show the exact recipient count and alert summary and obtain explicit approval; do not send the current seven pending alerts by default.
-- [ ] Obtain a secure backup export through the Supabase dashboard/CLI using an operator-controlled secure destination (not chat).\n- [ ] Restore into a separately approved disposable Supabase project/target and verify schema, data, Auth/Storage recovery boundaries; never restore over production.
+- [ ] Operator adds the existing GitHub Actions `ALERT_SCHEDULER_SECRET` value in Supabase Dashboard → Database → Vault as secret name `alert_scheduler_secret`; do not paste the value into ChatGPT or commit it.
+- [ ] Re-query Vault metadata to confirm the name exists, then verify Cron's outbound HTTP response is authenticated and the scheduler only processes genuinely due alerts.
+- [ ] Before any customer-facing alert delivery, show the exact recipient count and alert summary and obtain explicit approval; do not send the current seven pending alerts by default.
+- [ ] Obtain a secure backup export through the Supabase dashboard/CLI using an operator-controlled secure destination (not chat).
+- [ ] Restore into a separately approved disposable Supabase project/target and verify schema, data, Auth/Storage recovery boundaries; never restore over production.
 - [ ] Re-run final read-only production audit.
 
-## 10. Operator-only acceptance steps and current blockers
+## 11. Operator-only acceptance steps and current blockers
 
 The connected GitHub/Supabase tools can inspect repository state and run read-only SQL, but they do not expose the GitHub Actions secret value, Supabase Vault secret creation, disposable Auth identity provisioning, a secure full-project backup export/download, or a separate restore target. Those are not safe to simulate by writing production SQL or creating unknown users.
 
