@@ -107,3 +107,16 @@ Phase 4 begins by improving deterministic diagnosis quality without introducing 
 - These outcomes remain evidence-backed, medium-confidence hypotheses. Unknown signatures stay unknown, suggested fixes remain human-review-only, and no workflow is automatically rerun or modified.
 
 Regression tests cover chronological evidence selection, memory exhaustion variants, safe resource guidance and runner interruption. This is the first Phase 4 increment; live production acceptance still requires controlled authenticated workflows and the access-dependent checks in the production readiness register.
+
+
+## Phase 4.2 — multi-signal evidence
+
+The deterministic analyzer now retains up to five distinct, source-ordered log lines that match known diagnostic signatures. The earliest matching signature remains the primary root-cause hypothesis; later signatures are corroborating context for the Fix Validator, troubleshooting memory and incident review.
+
+- Repeated matches on the same log line are deduplicated.
+- Corroborating evidence is capped at five lines to bound persisted payload size.
+- Multiple signatures do not automatically raise confidence: they may represent separate or cascading failures.
+- Existing response and database contracts remain unchanged (evidence remains a string array).
+- No automatic remediation, rerun, migration or production data mutation is introduced.
+
+Regression coverage verifies primary-cause ordering, distinct corroborating evidence, deduplication and the five-line cap.

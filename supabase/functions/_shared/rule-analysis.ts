@@ -28,11 +28,11 @@ const DEPENDENCY_AUDIT_RULE: DiagnosticRule = {
   ],
 };
 
-function findDependencyAuditEvidence(logs: string): string | null {
+function findDependencyAuditEvidence(logs: string): EvidenceMatch[] {
   const hasAuditReport = /^\s*#?\s*npm audit report\s*$/im.test(logs) ||
     /^\s*npm ERR! audit\b/im.test(logs);
-  if (!hasAuditReport) return null;
-  return findEvidenceMatch(logs, DEPENDENCY_AUDIT_RULE.pattern)?.line ?? null;
+  if (!hasAuditReport) return [];
+  return findEvidenceMatches(logs, DEPENDENCY_AUDIT_RULE.pattern);
 }
 
 const RULES: DiagnosticRule[] = [
@@ -230,19 +230,20 @@ interface EvidenceMatch {
   lineIndex: number;
 }
 
-function findEvidenceMatch(
+function findEvidenceMatches(
   logs: string,
   pattern: RegExp,
-): EvidenceMatch | null {
+): EvidenceMatch[] {
+  const matches: EvidenceMatch[] = [];
   const lines = logs.split(/\r?\n/);
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex];
     pattern.lastIndex = 0;
     if (pattern.test(line)) {
-      return { line: line.trim().slice(0, 500), lineIndex };
+      matches.push({ line: line.trim().slice(0, 500), lineIndex });
     }
   }
-  return null;
+  return matches;
 }
 
 /**
@@ -259,21 +260,16 @@ export function analyzeLogsWithRules(logs: string): FailureAnalysis {
     rule: DiagnosticRule;
     evidence: string;
   }> = [];
-  const dependencyEvidence = findDependencyAuditEvidence(logs);
-  if (dependencyEvidence) {
-    const match = findEvidenceMatch(logs, DEPENDENCY_AUDIT_RULE.pattern);
-    if (match) {
-      candidates.push({
-        lineIndex: match.lineIndex,
-        rule: DEPENDENCY_AUDIT_RULE,
-        evidence: dependencyEvidence,
-      });
-    }
+  for (const match of findDependencyAuditEvidence(logs)) {
+    candidates.push({
+      lineIndex: match.lineIndex,
+      rule: DEPENDENCY_AUDIT_RULE,
+      evidence: match.line,
+    });
   }
 
   for (const rule of RULES) {
-    const match = findEvidenceMatch(logs, rule.pattern);
-    if (match) {
+    for (const match of findEvidenceMatches(logs, rule.pattern)) {
       candidates.push({
         lineIndex: match.lineIndex,
         rule,
@@ -285,11 +281,24 @@ export function analyzeLogsWithRules(logs: string): FailureAnalysis {
   candidates.sort((left, right) => left.lineIndex - right.lineIndex);
   const selected = candidates[0];
   if (selected) {
+    // Keep the earliest signature as the primary diagnosis, but preserve a
+    // small set of distinct corroborating log lines for downstream review.
+    // Multiple signatures do not automatically increase confidence.
+    const seenEvidence = new Set<string>();
+    const corroboratingEvidence = candidates
+      .filter((candidate) => {
+        if (seenEvidence.has(candidate.evidence)) return false;
+        seenEvidence.add(candidate.evidence);
+        return true;
+      })
+      .slice(0, 5)
+      .map((candidate) => candidate.evidence);
+
     return {
       category: selected.rule.category,
       cause: selected.rule.cause,
       fix_steps: [...selected.rule.fixSteps],
-      evidence: [selected.evidence],
+      evidence: corroboratingEvidence,
       confidence: "medium",
     };
   }
