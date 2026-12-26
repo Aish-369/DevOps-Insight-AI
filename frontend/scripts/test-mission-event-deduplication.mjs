@@ -13,8 +13,9 @@ const javascript = ts.transpile(source, {
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ES2022,
 });
+const moduleUrl = "data:text/javascript;base64," + Buffer.from(javascript).toString("base64");
 const { claimMissionEvent, MISSION_EVENT_STORAGE_KEY, MISSION_EVENT_DEDUPE_TTL_MS } =
-  await import("data:text/javascript;base64," + Buffer.from(javascript).toString("base64"));
+  await import(moduleUrl);
 
 function createStorage() {
   const values = new Map();
