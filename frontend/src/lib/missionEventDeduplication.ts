@@ -18,7 +18,7 @@ const inMemorySeen = new Set<string>();
 
 /**
  * Claims an event before any UI, desktop, or voice side effect runs.
- * The session cache survives React remounts and page reloads in the same tab.
+ * The browser cache survives React remounts, page reloads, and duplicate deliveries across tabs.
  */
 export function claimMissionEvent(
   event: MissionEventIdentity,
