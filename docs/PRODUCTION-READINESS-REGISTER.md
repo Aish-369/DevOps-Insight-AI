@@ -23,9 +23,9 @@ No production schema/data mutation, migration, Edge Function redeployment, secre
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `a71a627ac19d36f805da88b0bab370f8064e532c` (production readiness register update, PR #121).
+- Main HEAD: `f85c4e735c74a34662b5418a3eae1fc47dc2513b` (production acceptance register correction, PR #122).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_Du8jpMXCGckXT8g4EgMzGHmaJeS6`, built from current main commit `a71a627ac19d36f805da88b0bab370f8064e532c`.
+- Vercel production deployment: **READY**, deployment `dpl_AgxvsHj3HRpuhYJsn6bGckMk4thV`, built from current main commit `f85c4e735c74a34662b5418a3eae1fc47dc2513b`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime-error status was not re-queried during this acceptance pass; do not infer zero errors from HTTP smoke checks.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -48,7 +48,7 @@ Latest read-only hosted queries:
 | Deployment Risk assessments | 1 |
 | Fix Verification records | 0 |
 
-The current read-only Auth snapshot shows 4 Auth users but only 2 team memberships, both Owner. There are no live Admin or Member memberships, so production Owner/Admin/Member behavior cannot be accepted using the current production accounts. Do not promote a real user or modify production roles just to manufacture test evidence; use separately approved disposable test identities/workspace. Isolated PostgreSQL and Auth integration tests cover the permission matrix, but they do not replace live acceptance with separate controlled accounts.
+The current read-only Auth snapshot shows 4 Auth users but only 2 team memberships, both Owner. A fresh query confirms the role split is 2 Owner, 0 Admin, 0 Member. There are no live Admin or Member memberships, so production Owner/Admin/Member behavior cannot be accepted using the current production accounts. Do not promote a real user or modify production roles just to manufacture test evidence; use separately approved disposable test identities/workspace. Isolated PostgreSQL and Auth integration tests cover the permission matrix, but they do not replace live acceptance with separate controlled accounts.
 
 ## 3. GitHub webhook ingestion and backlog
 
@@ -110,13 +110,13 @@ Latest hosted `alerts_sent` snapshot:
 
 | Status | Rows |
 |---|---:|
-| pending | 0 |
+| pending | 7 |
 | sent | 3 |
-| skipped | 671 |
+| skipped | 675 |
 
 One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection. The 30-second Cron job is active and its SQL wrapper returns successfully, but the wrapper explicitly returns without making an HTTP request while Vault secret `alert_scheduler_secret` is absent. A read-only production check on 2026-12-26 confirmed the Vault secret count is zero, and `net._http_response` has no corresponding dispatch requests. Seven failure alerts are currently pending. A fresh read-only check confirms 7 pending, 3 sent, 2 Owner memberships, 4 Auth users, no `alert_scheduler_secret` in Vault, an active Cron job, and zero outbound HTTP requests recorded by `net._http_response` in the preceding 24 hours. They have not been manually dispatched. This is not evidence of alert delivery.
 
-**Scheduler blocker:** the Supabase Cron job is active every 30 seconds, but Vault secret `alert_scheduler_secret` is missing, so Cron safely no-ops. One prior GitHub Actions fallback request authenticated successfully and processed zero workspaces; reliable five-minute cadence and actual delivery are not proven. The user must add the existing GitHub Actions secret value to Supabase Vault later. The current connected tools do not expose the secret value and must not be used to bypass that operator step. Do not request the value in chat, change secrets or run manual dispatch.
+**Scheduler blocker:** the Supabase Cron job is active every 30 seconds, but Vault secret `alert_scheduler_secret` is missing, so Cron safely no-ops. One prior GitHub Actions fallback request authenticated successfully and processed zero workspaces; reliable five-minute cadence and actual delivery are not proven. The operator must add the existing GitHub Actions secret value to Supabase Vault later. The current connected tools do not expose the secret value and must not be used to bypass that operator step. Do not request the value in chat, change secrets or run manual dispatch.
 
 ## 8. Supabase security and performance
 
@@ -152,7 +152,19 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 - [ ] Obtain a secure backup export through the Supabase dashboard/CLI using an operator-controlled secure destination (not chat).\n- [ ] Restore into a separately approved disposable Supabase project/target and verify schema, data, Auth/Storage recovery boundaries; never restore over production.
 - [ ] Re-run final read-only production audit.
 
-## 10. Operator-only acceptance steps and current blockers\n\nThe connected GitHub/Supabase tools can inspect repository state and run read-only SQL, but they do not expose the GitHub Actions secret value, Supabase Vault secret creation, disposable Auth identity provisioning, a secure full-project backup export/download, or a separate restore target. Those are not safe to simulate by writing production SQL or creating unknown users.\n\nCurrent operator actions required:\n1. Add the existing `ALERT_SCHEDULER_SECRET` value to Supabase Vault under `alert_scheduler_secret` in the Dashboard. Do not share the value in chat.\n2. Provide/approve two disposable test email identities (Admin and Member) and an isolated workspace for live RBAC/Realtime tests; do not use customer accounts.\n3. Provide an approved disposable Supabase restore target and secure backup destination for the recovery drill.\n4. Approve sending any queued customer-facing alerts only after the scheduler and recipient list are verified.\n\nUntil these are available, production acceptance is blocked by missing operator-controlled credentials/identities/recovery infrastructure, not by a claim that the application code is finished.\n\n## Final verdict
+## 10. Operator-only acceptance steps and current blockers
+
+The connected GitHub/Supabase tools can inspect repository state and run read-only SQL, but they do not expose the GitHub Actions secret value, Supabase Vault secret creation, disposable Auth identity provisioning, a secure full-project backup export/download, or a separate restore target. Those are not safe to simulate by writing production SQL or creating unknown users.
+
+Current operator actions required:
+1. Add the existing `ALERT_SCHEDULER_SECRET` value to Supabase Vault under `alert_scheduler_secret` in the Dashboard. Do not share the value in chat.
+2. Provide/approve two disposable test email identities (Admin and Member) and an isolated workspace for live RBAC/Realtime tests; do not use customer accounts.
+3. Provide an approved disposable Supabase restore target and secure backup destination for the recovery drill.
+4. Approve sending any queued customer-facing alerts only after the scheduler and recipient list are verified.
+
+Until these are available, production acceptance is blocked by missing operator-controlled credentials/identities/recovery infrastructure, not by a claim that the application code is finished.
+
+## Final verdict
 
 **Deployment: healthy. Main CI: passing. New webhook ingestion: processing. Phase 3 implementation: deployed. Full production acceptance: incomplete.**
 
