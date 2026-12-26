@@ -159,7 +159,6 @@ Deno.test(
   },
 );
 
-
 Deno.test(
   "rule analysis selects the earliest causal signature in source-log order",
   () => {
