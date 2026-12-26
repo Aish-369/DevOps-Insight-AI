@@ -1,8 +1,8 @@
 # Production Readiness Register
 
-Last reviewed: 2026-12-25  
+Last reviewed: 2026-12-26  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `e4494a113a0f7eab8e951058f994ee7311882f62`  
+Production main commit: `ca1709abc2c05ef0e5353bef8622e71ab685c135`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -23,9 +23,9 @@ No production schema/data mutation, migration, Edge Function redeployment, secre
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `e4494a113a0f7eab8e951058f994ee7311882f62` (latest production-readiness evidence sync after PR #118 squash merge).
+- Main HEAD: `ca1709abc2c05ef0e5353bef8622e71ab685c135` (Phase 4.2 multi-signal evidence merged in PR #120).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_41Wg8cj91Htqzd7AedTx4EfbbCFW`, built from current main commit `e4494a113a0f7eab8e951058f994ee7311882f62`.
+- Vercel production deployment: **READY**, deployment `dpl_2AM4vEZWLEh72qbX2apc3jD22pd7`, built from current main commit `ca1709abc2c05ef0e5353bef8622e71ab685c135`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime error query for the preceding 24 hours returned no runtime errors.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -69,6 +69,15 @@ Failure/unmatched breakdown:
 Leave the historical failed/unmatched backlog untouched. Do not bulk replay, mark rows processed, reset attempts or delete history. Only consider a single delivery when the controlled replay endpoint confirms that exact delivery is eligible and an owner/admin separately approves it.
 
 ## 4. Failure analysis and advanced intelligence
+
+Phase 4 implementation additions merged and deployed:
+- PR #119: chronological primary-evidence selection, JavaScript/JVM/runner memory-exhaustion detection and hosted-runner interruption diagnosis.
+- PR #120: retain up to five distinct, source-ordered matching evidence lines across known diagnostic signatures; duplicate evidence text is removed and confidence is not inflated merely because several signatures appear.
+- PR #120 validation: 213 Deno tests passed; Edge Functions CI, Frontend CI, Database Security CI and Supabase Local Stack Security CI all passed; Vercel production deployment READY.
+- Production HTTP smoke checks after the Phase 4.2 deployment returned 200 for /, /login and /activity.
+- The changes preserve existing API/database evidence-array contracts. No migration, production data mutation, secret change, alert dispatch or historical webhook replay was performed.
+- The Fix Validator still requires exact redacted-log evidence, blocks unsafe remediation and labels safe recommendations review-required; it does not apply fixes or prove recovery.
+
 
 Persisted records:
 - Three failure-analysis rows. Two newer analyses for run `49774629399` use `dependency-vulnerability`, medium confidence and `ci-rules-v4`; one older row for run `49729061347` remains `unknown`/low confidence under `ci-rules-v3`.
