@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { claimMissionEvent } from "../lib/missionEventDeduplication";
 import { Bell, BellOff, Volume2, VolumeX, X } from "lucide-react";
+import { claimMissionEvent } from "../lib/missionEventDeduplication";
 import { supabase } from "../lib/supabase";
 import { useAuthState } from "./auth/AuthContext";
 import "./TeamMissionAnnouncer.css";
