@@ -32,7 +32,7 @@ function findDependencyAuditEvidence(logs: string): string | null {
   const hasAuditReport = /^\s*#?\s*npm audit report\s*$/im.test(logs) ||
     /^\s*npm ERR! audit\b/im.test(logs);
   if (!hasAuditReport) return null;
-  return findEvidenceLine(logs, DEPENDENCY_AUDIT_RULE.pattern);
+  return findEvidenceMatch(logs, DEPENDENCY_AUDIT_RULE.pattern)?.line ?? null;
 }
 
 const RULES: DiagnosticRule[] = [
