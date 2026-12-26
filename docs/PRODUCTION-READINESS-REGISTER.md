@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-26  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `ca1709abc2c05ef0e5353bef8622e71ab685c135`  
+Production main commit: `979d7fcf102b211a6b3c75e55f308e3b433ddb52`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -23,9 +23,9 @@ No production schema/data mutation, migration, Edge Function redeployment, secre
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `ca1709abc2c05ef0e5353bef8622e71ab685c135` (Phase 4.2 multi-signal evidence merged in PR #120).
+- Main HEAD: `979d7fcf102b211a6b3c75e55f308e3b433ddb52` (Phase 4.2 release evidence register refresh).
 - Main push CI on this exact commit: Frontend CI, Edge Functions CI and Database Security CI all completed successfully (**3/3**).
-- Vercel production deployment: **READY**, deployment `dpl_2AM4vEZWLEh72qbX2apc3jD22pd7`, built from current main commit `ca1709abc2c05ef0e5353bef8622e71ab685c135`.
+- Vercel production deployment: **READY**, deployment `dpl_FW96sFTefRqQYAnZh8b7jNjAXVDf`, built from current main commit `979d7fcf102b211a6b3c75e55f308e3b433ddb52`.
 - Production HTTP smoke checks for `/`, `/login` and `/activity` returned HTTP 200 and the SPA shell; this does not prove authenticated client-side navigation.
 - Vercel runtime error query for the preceding 24 hours returned no runtime errors.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11, region `ap-northeast-1`.
@@ -114,7 +114,7 @@ Latest hosted `alerts_sent` snapshot:
 | sent | 3 |
 | skipped | 671 |
 
-One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection. The 30-second Cron job recorded 2,877 successful invocations in the last 24 hours; each invocation returned successfully, but the missing Vault secret means this is not evidence of alert dispatch or delivery.
+One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection. The 30-second Cron job is active and its SQL wrapper returns successfully, but the wrapper explicitly returns without making an HTTP request while Vault secret `alert_scheduler_secret` is absent. A read-only production check on 2026-12-26 confirmed the Vault secret count is zero, and `net._http_response` has no corresponding dispatch requests. Seven failure alerts are currently pending with zero attempts (created 2026-12-26 10:23–10:34 UTC); they have not been manually dispatched. This is not evidence of alert delivery.
 
 **Scheduler blocker:** the Supabase Cron job is active every 30 seconds, but Vault secret `alert_scheduler_secret` is missing, so Cron safely no-ops. One prior GitHub Actions fallback request authenticated successfully and processed zero workspaces; reliable five-minute cadence and actual delivery are not proven. The user will add the existing secret value to Supabase Vault later. Do not request the value in chat, change secrets or run manual dispatch.
 
@@ -148,7 +148,7 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 - [ ] Live Owner/Admin/Member and two-workspace acceptance with controlled accounts.
 - [ ] Live production private Realtime WebSocket join/send/outsider denial.
 - [ ] Controlled workflow acceptance for failure analysis, Fix Validator, Memory idempotency, Fix Verification and Deployment Risk.
-- [ ] After the user adds `alert_scheduler_secret` to Supabase Vault, verify Cron authentication and safe due-alert processing.
+- [ ] User adds the existing `ALERT_SCHEDULER_SECRET` value to Supabase Vault as `alert_scheduler_secret` (never paste it into chat).\n- [ ] After the Vault secret exists, verify Cron authentication and safe due-alert processing; then separately obtain approval before sending any queued customer-facing alerts.
 - [ ] Complete encrypted backup export and disposable restore drill.
 - [ ] Re-run final read-only production audit.
 
