@@ -40,8 +40,9 @@ assert.equal(
 
 const reloadedStorage = createStorage();
 reloadedStorage.setItem(MISSION_EVENT_STORAGE_KEY, storage.getItem(MISSION_EVENT_STORAGE_KEY));
-assert.equal(claimMissionEvent(event, "user-b", reloadedStorage, now + 2), true, "another user is not suppressed");
-assert.equal(claimMissionEvent(event, "user-a", reloadedStorage, now + 2), false, "same user is suppressed after remount");
+const reloadedModule = await import(moduleUrl + "#after-reload");
+assert.equal(reloadedModule.claimMissionEvent(event, "user-b", reloadedStorage, now + 2), true, "another user is not suppressed");
+assert.equal(reloadedModule.claimMissionEvent(event, "user-a", reloadedStorage, now + 2), false, "persisted storage suppresses delivery after a module reload");
 
 assert.equal(
   claimMissionEvent({ ...event, event_id: "run-42:2:workflow_failed" }, "user-a", storage, now + 3),
@@ -72,4 +73,4 @@ assert.equal(
   "storage failures fall back to in-memory deduplication",
 );
 
-console.log("Mission event deduplication tests passed (9 assertions).");
+console.log("Mission event deduplication tests passed (11 assertions).");
