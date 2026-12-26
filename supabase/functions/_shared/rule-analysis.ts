@@ -284,11 +284,11 @@ export function analyzeLogsWithRules(logs: string): FailureAnalysis {
     // Keep the earliest signature as the primary diagnosis, but preserve a
     // small set of distinct corroborating log lines for downstream review.
     // Multiple signatures do not automatically increase confidence.
-    const seenLines = new Set<number>();
+    const seenEvidence = new Set<string>();
     const corroboratingEvidence = candidates
       .filter((candidate) => {
-        if (seenLines.has(candidate.lineIndex)) return false;
-        seenLines.add(candidate.lineIndex);
+        if (seenEvidence.has(candidate.evidence)) return false;
+        seenEvidence.add(candidate.evidence);
         return true;
       })
       .slice(0, 5)
