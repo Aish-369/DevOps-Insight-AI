@@ -5,9 +5,28 @@ DECLARE
   v_search_path text;
   v_activity_security_definer boolean;
   v_activity_search_path text;
+  v_mission_function_definition text;
+  v_completed_branch_position integer;
+  v_started_branch_position integer;
 BEGIN
   IF to_regprocedure('private.broadcast_team_mission_event()') IS NULL THEN
     RAISE EXCEPTION 'Team mission broadcast trigger function is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('private.broadcast_team_mission_event()'::regprocedure)
+  INTO v_mission_function_definition;
+  v_completed_branch_position := strpos(
+    v_mission_function_definition,
+    'IF NEW.status = ''completed'' THEN'
+  );
+  v_started_branch_position := strpos(
+    v_mission_function_definition,
+    'ELSIF NEW.status = ''in_progress'' OR NEW.run_started_at IS NOT NULL THEN'
+  );
+  IF v_completed_branch_position = 0
+     OR v_started_branch_position = 0
+     OR v_completed_branch_position >= v_started_branch_position THEN
+    RAISE EXCEPTION 'Completed workflow INSERTs must be classified before run_started_at can produce a start announcement';
   END IF;
 
   IF NOT EXISTS (
