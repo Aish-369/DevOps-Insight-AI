@@ -94,3 +94,16 @@ The self-hosted adapter requires HTTPS and a hostname allowlist; it rejects IP-l
 6. Review actual evidence and logs before treating any observed fix as verified.
 
 No historical webhook backlog replay or pending alert delivery is required to enable these features.
+
+
+## Phase 4 — evidence-ranked failure intelligence
+
+Phase 4 begins by improving deterministic diagnosis quality without introducing a paid provider or changing production data:
+
+- Diagnostics evaluate all known signatures and select the earliest matching source-log line. A later, higher-priority rule can no longer mask the first actionable error simply because its rule is declared earlier.
+- New bounded signatures identify JavaScript/JVM/runner memory exhaustion and GitHub-hosted runner interruption.
+- Memory-exhaustion guidance starts with measuring the failing process and reducing unnecessary concurrency; it does not recommend blindly raising memory limits.
+- Runner interruption guidance distinguishes platform/runner instability from a source-code defect and recommends retry only for idempotent steps.
+- These outcomes remain evidence-backed, medium-confidence hypotheses. Unknown signatures stay unknown, suggested fixes remain human-review-only, and no workflow is automatically rerun or modified.
+
+Regression tests cover chronological evidence selection, memory exhaustion variants, safe resource guidance and runner interruption. This is the first Phase 4 increment; live production acceptance still requires controlled authenticated workflows and the access-dependent checks in the production readiness register.
