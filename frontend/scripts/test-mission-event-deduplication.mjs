@@ -48,8 +48,13 @@ assert.equal(
   true,
   "a new retry attempt remains a distinct event",
 );
+const expiredStorage = createStorage();
+expiredStorage.setItem(MISSION_EVENT_STORAGE_KEY, JSON.stringify([{
+  key: "user-expired:team-a:run-42:1:workflow_failed",
+  seenAt: now,
+}]));
 assert.equal(
-  claimMissionEvent(event, "user-a", createStorage(), now + MISSION_EVENT_DEDUPE_TTL_MS + 1),
+  claimMissionEvent(event, "user-expired", expiredStorage, now + MISSION_EVENT_DEDUPE_TTL_MS + 1),
   true,
   "events expire after the dedupe window",
 );
