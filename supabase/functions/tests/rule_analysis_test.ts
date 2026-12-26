@@ -159,7 +159,6 @@ Deno.test(
   },
 );
 
-
 Deno.test(
   "rule analysis retains corroborating signatures while keeping the earliest cause primary",
   () => {
