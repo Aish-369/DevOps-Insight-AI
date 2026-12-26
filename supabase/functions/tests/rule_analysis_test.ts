@@ -159,6 +159,49 @@ Deno.test(
   },
 );
 
+
+Deno.test("rule analysis selects the earliest causal signature in source-log order", () => {
+  const analysis = analyzeLogsWithRules([
+    "Checking source",
+    "src/app.ts: error TS2322: Type mismatch",
+    "npm audit report",
+    "semver  6.0.0 - 6.3.1",
+    "Severity: moderate",
+    "node-semver has Regular Expression Denial of Service (ReDoS) - GHSA-rfgr-cjwv-66j6",
+  ].join("\\n"));
+  assertEquals(analysis.category, "typescript");
+  assertEquals(analysis.evidence, ["src/app.ts: error TS2322: Type mismatch"]);
+});
+
+Deno.test("rule analysis identifies JavaScript and JVM memory exhaustion", () => {
+  for (const line of [
+    "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+    "java.lang.OutOfMemoryError: Java heap space",
+    "OOMKilled",
+  ]) {
+    const analysis = analyzeLogsWithRules(line);
+    assertEquals(analysis.category, "resource-exhaustion");
+    assertEquals(analysis.evidence, [line]);
+    assertEquals(analysis.confidence, "medium");
+  }
+});
+
+Deno.test("resource exhaustion guidance prioritizes bounded diagnosis over blind memory increases", () => {
+  const analysis = analyzeLogsWithRules(
+    "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+  );
+  assertEquals(analysis.fix_steps.some((step) => /reduce unnecessary parallel/i.test(step)), true);
+  assertEquals(analysis.fix_steps.some((step) => /increase memory|disable limits/i.test(step)), false);
+});
+
+Deno.test("rule analysis identifies hosted runner interruption without claiming a code defect", () => {
+  const line = "The hosted runner has unexpectedly lost communication.";
+  const analysis = analyzeLogsWithRules(line);
+  assertEquals(analysis.category, "runner-interruption");
+  assertEquals(analysis.evidence, [line]);
+  assertEquals(analysis.confidence, "medium");
+});
+
 Deno.test("rule analysis identifies runner disk exhaustion", () => {
   const analysis = analyzeLogsWithRules(
     "write /tmp/cache: no space left on device",

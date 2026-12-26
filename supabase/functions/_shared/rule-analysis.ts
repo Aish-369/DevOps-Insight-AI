@@ -192,6 +192,28 @@ const RULES: DiagnosticRule[] = [
     ],
   },
   {
+    pattern:
+      /JavaScript heap out of memory|FATAL ERROR: Reached heap limit|Allocation failed - JavaScript heap out of memory|java\.lang\.OutOfMemoryError|OOMKilled|out of memory: Killed process/i,
+    category: "resource-exhaustion",
+    cause:
+      "The workflow process or runner exhausted available memory while building or testing.",
+    fixSteps: [
+      "Identify the failing process and peak-memory step; reduce unnecessary parallel jobs, workers or build concurrency first.",
+      "Reproduce with the same runtime and workload, then tune bounded memory settings only when runner capacity and workload evidence justify it.",
+    ],
+  },
+  {
+    pattern:
+      /The hosted runner has unexpectedly lost communication|Runner lost communication|The runner has received a shutdown signal|System\.IO\.IOException: The runner has received a shutdown signal/i,
+    category: "runner-interruption",
+    cause:
+      "The hosted runner stopped communicating or received a shutdown signal before the workflow completed.",
+    fixSteps: [
+      "Check the GitHub Actions service status and runner/job timeline to distinguish a platform interruption from a workload failure.",
+      "Retry only if the affected workflow steps are idempotent; preserve the original logs and compare the retry before changing source code.",
+    ],
+  },
+  {
     pattern: /No space left on device|ENOSPC/i,
     category: "disk-space",
     cause:
@@ -203,9 +225,22 @@ const RULES: DiagnosticRule[] = [
   },
 ];
 
-function findEvidenceLine(logs: string, pattern: RegExp): string | null {
-  for (const line of logs.split(/\r?\n/)) {
-    if (pattern.test(line)) return line.trim().slice(0, 500);
+interface EvidenceMatch {
+  line: string;
+  lineIndex: number;
+}
+
+function findEvidenceMatch(
+  logs: string,
+  pattern: RegExp,
+): EvidenceMatch | null {
+  const lines = logs.split(/\r?\n/);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const line = lines[lineIndex];
+    pattern.lastIndex = 0;
+    if (pattern.test(line)) {
+      return { line: line.trim().slice(0, 500), lineIndex };
+    }
   }
   return null;
 }
@@ -216,28 +251,47 @@ function findEvidenceLine(logs: string, pattern: RegExp): string | null {
  * is present in the redacted source logs.
  */
 export function analyzeLogsWithRules(logs: string): FailureAnalysis {
+  // Evaluate every known signature, then choose the earliest matching source
+  // line. Rule declaration order is only a deterministic tie-breaker when
+  // multiple signatures match the same line; it must not override log order.
+  const candidates: Array<{
+    lineIndex: number;
+    rule: DiagnosticRule;
+    evidence: string;
+  }> = [];
   const dependencyEvidence = findDependencyAuditEvidence(logs);
   if (dependencyEvidence) {
-    return {
-      category: DEPENDENCY_AUDIT_RULE.category,
-      cause: DEPENDENCY_AUDIT_RULE.cause,
-      fix_steps: [...DEPENDENCY_AUDIT_RULE.fixSteps],
-      evidence: [dependencyEvidence],
-      confidence: "medium",
-    };
+    const match = findEvidenceMatch(logs, DEPENDENCY_AUDIT_RULE.pattern);
+    if (match) {
+      candidates.push({
+        lineIndex: match.lineIndex,
+        rule: DEPENDENCY_AUDIT_RULE,
+        evidence: dependencyEvidence,
+      });
+    }
   }
 
   for (const rule of RULES) {
-    const evidence = findEvidenceLine(logs, rule.pattern);
-    if (evidence) {
-      return {
-        category: rule.category,
-        cause: rule.cause,
-        fix_steps: [...rule.fixSteps],
-        evidence: [evidence],
-        confidence: "medium",
-      };
+    const match = findEvidenceMatch(logs, rule.pattern);
+    if (match) {
+      candidates.push({
+        lineIndex: match.lineIndex,
+        rule,
+        evidence: match.line,
+      });
     }
+  }
+
+  candidates.sort((left, right) => left.lineIndex - right.lineIndex);
+  const selected = candidates[0];
+  if (selected) {
+    return {
+      category: selected.rule.category,
+      cause: selected.rule.cause,
+      fix_steps: [...selected.rule.fixSteps],
+      evidence: [selected.evidence],
+      confidence: "medium",
+    };
   }
 
   return {
