@@ -164,7 +164,8 @@ Deno.test(
   "rule analysis retains corroborating signatures while keeping the earliest cause primary",
   () => {
     const first = "src/app.ts: error TS2322: Type mismatch";
-    const second = "FATAL ERROR: Reached heap limit - JavaScript heap out of memory";
+    const second =
+      "FATAL ERROR: Reached heap limit - JavaScript heap out of memory";
     const third = "write /tmp/cache: no space left on device";
     const analysis = analyzeLogsWithRules([
       "Build started",
@@ -177,7 +178,10 @@ Deno.test(
     assertEquals(analysis.category, "typescript");
     assertEquals(analysis.evidence, [first, second, third]);
     assertEquals(analysis.confidence, "medium");
-    assertEquals(analysis.fix_steps.some((step) => /TypeScript/i.test(step)), true);
+    assertEquals(
+      analysis.fix_steps.some((step) => /TypeScript/i.test(step)),
+      true,
+    );
   },
 );
 
