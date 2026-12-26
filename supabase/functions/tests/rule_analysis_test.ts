@@ -217,6 +217,7 @@ Deno.test(
     assertEquals(analysis.category, "typescript");
     assertEquals(analysis.evidence, [
       "src/app.ts: error TS2322: Type mismatch",
+      "node-semver has Regular Expression Denial of Service (ReDoS) - GHSA-rfgr-cjwv-66j6",
     ]);
   },
 );
