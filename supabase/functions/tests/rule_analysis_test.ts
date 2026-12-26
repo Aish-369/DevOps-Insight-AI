@@ -6,7 +6,10 @@ Deno.test("rule analysis identifies npm dependency resolution failures with exac
     "Installing packages\nnpm ERR! code ERESOLVE\nBuild failed",
   );
   assertEquals(analysis.category, "dependency-conflict");
-  assertEquals(analysis.evidence, ["npm ERR! code ERESOLVE"]);
+  assertEquals(analysis.evidence, [
+    "npm ERR! code ERESOLVE",
+    "Build failed",
+  ]);
   assertEquals(analysis.confidence, "medium");
   assertEquals(analysis.fix_steps.length, 2);
 });
