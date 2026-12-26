@@ -159,6 +159,47 @@ Deno.test(
   },
 );
 
+
+Deno.test(
+  "rule analysis retains corroborating signatures while keeping the earliest cause primary",
+  () => {
+    const first = "src/app.ts: error TS2322: Type mismatch";
+    const second = "FATAL ERROR: Reached heap limit - JavaScript heap out of memory";
+    const third = "write /tmp/cache: no space left on device";
+    const analysis = analyzeLogsWithRules([
+      "Build started",
+      first,
+      second,
+      third,
+      second,
+    ].join("\n"));
+
+    assertEquals(analysis.category, "typescript");
+    assertEquals(analysis.evidence, [first, second, third]);
+    assertEquals(analysis.confidence, "medium");
+    assertEquals(analysis.fix_steps.some((step) => /TypeScript/i.test(step)), true);
+  },
+);
+
+Deno.test(
+  "rule analysis caps corroborating evidence and deduplicates repeated signatures",
+  () => {
+    const logs = [
+      "error TS2322: first type mismatch",
+      "error TS2339: second type mismatch",
+      "error TS2345: third type mismatch",
+      "error TS2304: fourth type mismatch",
+      "error TS2769: fifth type mismatch",
+      "error TS7006: sixth type mismatch",
+      "error TS7005: seventh type mismatch",
+    ].join("\n");
+    const analysis = analyzeLogsWithRules(logs);
+    assertEquals(analysis.category, "typescript");
+    assertEquals(analysis.evidence.length, 5);
+    assertEquals(new Set(analysis.evidence).size, 5);
+  },
+);
+
 Deno.test(
   "rule analysis selects the earliest causal signature in source-log order",
   () => {

@@ -285,11 +285,24 @@ export function analyzeLogsWithRules(logs: string): FailureAnalysis {
   candidates.sort((left, right) => left.lineIndex - right.lineIndex);
   const selected = candidates[0];
   if (selected) {
+    // Keep the earliest signature as the primary diagnosis, but preserve a
+    // small set of distinct corroborating log lines for downstream review.
+    // Multiple signatures do not automatically increase confidence.
+    const seenLines = new Set<number>();
+    const corroboratingEvidence = candidates
+      .filter((candidate) => {
+        if (seenLines.has(candidate.lineIndex)) return false;
+        seenLines.add(candidate.lineIndex);
+        return true;
+      })
+      .slice(0, 5)
+      .map((candidate) => candidate.evidence);
+
     return {
       category: selected.rule.category,
       cause: selected.rule.cause,
       fix_steps: [...selected.rule.fixSteps],
-      evidence: [selected.evidence],
+      evidence: corroboratingEvidence,
       confidence: "medium",
     };
   }
