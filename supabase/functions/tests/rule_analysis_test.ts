@@ -168,7 +168,7 @@ Deno.test("rule analysis selects the earliest causal signature in source-log ord
     "semver  6.0.0 - 6.3.1",
     "Severity: moderate",
     "node-semver has Regular Expression Denial of Service (ReDoS) - GHSA-rfgr-cjwv-66j6",
-  ].join("\\n"));
+  ].join("\n"));
   assertEquals(analysis.category, "typescript");
   assertEquals(analysis.evidence, ["src/app.ts: error TS2322: Type mismatch"]);
 });
