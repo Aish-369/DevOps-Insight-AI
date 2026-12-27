@@ -8,8 +8,6 @@ import {
   readJsonObject,
 } from "../_shared/http.ts";
 
-const MAX_BODY_BYTES = 8_192;
-
 function requiredString(value: unknown, name: string, maxLength: number): string {
   if (typeof value !== "string" || value.length < 1 || value.length > maxLength) {
     throw new HttpError(400, "INVALID_REQUEST", `The ${name} value is invalid.`);
