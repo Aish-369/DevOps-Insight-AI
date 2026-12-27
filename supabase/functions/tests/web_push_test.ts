@@ -39,7 +39,10 @@ function decodeBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-async function hmac(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function hmac(
+  keyBytes: Uint8Array,
+  data: Uint8Array,
+): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey(
     "raw",
     toArrayBuffer(keyBytes),
@@ -81,7 +84,10 @@ Deno.test("Web Push RFC 8291 payload encryption decrypts to the original message
     await crypto.subtle.exportKey("raw", clientKeys.publicKey),
   );
   const authSecret = crypto.getRandomValues(new Uint8Array(16));
-  const message = { title: "Workflow failed", body: "Build #42 needs attention" };
+  const message = {
+    title: "Workflow failed",
+    body: "Build #42 needs attention",
+  };
   const payload = encoder.encode(JSON.stringify(message));
 
   const encrypted = await encryptPayload(
