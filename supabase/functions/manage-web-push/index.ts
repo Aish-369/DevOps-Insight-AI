@@ -146,9 +146,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "unsubscribe") {
-      const endpoint = typeof body.endpoint === "string"
-        ? body.endpoint
-        : "";
+      const endpoint = typeof body.endpoint === "string" ? body.endpoint : "";
       let deleteQuery = context.admin
         .from("web_push_subscriptions")
         .delete()
