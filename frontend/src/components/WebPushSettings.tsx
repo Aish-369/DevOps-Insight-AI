@@ -80,7 +80,7 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
       });
       if (saveError) throw new Error("The browser subscription could not be saved securely.");
       setSubscribed(true);
-      setMessage("This browser is subscribed. Background delivery becomes active when workspace push delivery is configured.");
+      setMessage("This browser is subscribed. Workflow push alerts are delivered after the VAPID server configuration is deployed.");
     } catch (enableError) {
       setError(enableError instanceof Error ? enableError.message : "Could not enable background notifications.");
     } finally {
