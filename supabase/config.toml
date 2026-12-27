@@ -53,3 +53,6 @@ verify_jwt = false
 
 [functions.verify-fix]
 verify_jwt = false
+
+[functions.manage-web-push]
+verify_jwt = false
