@@ -53,7 +53,13 @@ Deno.serve(async (request: Request) => {
 
     if (action === "config") {
       const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
-      if (!/^[A-Za-z0-9_-]{80,100}$/.test(publicKey)) {
+      const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim() ?? "";
+      const subject = Deno.env.get("VAPID_SUBJECT")?.trim() ?? "";
+      if (
+        !/^[A-Za-z0-9_-]{80,100}$/.test(publicKey)
+        || !/^[A-Za-z0-9_-]{40,50}$/.test(privateKey)
+        || !/^(mailto:|https:\/\/).+/.test(subject)
+      ) {
         throw new HttpError(503, "PUSH_NOT_CONFIGURED", "Background notifications are not configured yet.");
       }
       return jsonResponse(request, { ok: true, public_key: publicKey });
