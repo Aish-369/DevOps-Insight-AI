@@ -17,6 +17,7 @@ import {
 import { constantTimeEqual, sha256Hex } from "../_shared/security.ts";
 import { persistAlertDelivery } from "../_shared/alert-delivery.ts";
 import { getAlertMissionCopy } from "../_shared/mission-messages.ts";
+import { sendTeamPushNotifications } from "../_shared/web-push.ts";
 import {
   getRecoveryFailureRunIds,
   hasDeliveredFailureToChannel,
@@ -443,6 +444,31 @@ async function dispatchTeamAlerts(
             "</pre>",
           await sha256Hex(alert.dedupe_key),
         );
+      }
+
+      // Browser push is a best-effort companion to the verified email alert.
+      // A push-provider outage must never turn a successful email into a retry.
+      try {
+        const pushResult = await sendTeamPushNotifications(admin, teamId, {
+          title: "DevOps Insight AI: " + missionCopy,
+          body: repository.full_name + " · " + String(run.workflow_name ?? "Workflow") +
+            " · " + String(run.conclusion ?? alert.kind),
+          url: "/workflow-runs",
+          tag: "devops-alert-" + String(alert.id),
+        });
+        if (pushResult.attempted > 0) {
+          console.info("Team background notification delivery", {
+            team_id: teamId,
+            attempted: pushResult.attempted,
+            delivered: pushResult.delivered,
+            expired_removed: pushResult.removed,
+          });
+        }
+      } catch (pushError) {
+        console.warn("Background notification delivery did not complete", {
+          team_id: teamId,
+          error_name: pushError instanceof Error ? pushError.name : "UnknownError",
+        });
       }
 
       const deliveryOutcome = await persistAlertDelivery(
