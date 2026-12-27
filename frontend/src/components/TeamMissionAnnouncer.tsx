@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, Volume2, VolumeX, X } from "lucide-react";
+import { claimMissionEvent } from "../lib/missionEventDeduplication";
 import { supabase } from "../lib/supabase";
 import { useAuthState } from "./auth/AuthContext";
 import "./TeamMissionAnnouncer.css";
@@ -41,6 +42,14 @@ type MissionNotice = {
 const VOICE_STORAGE_KEY = "devops-insight-mission-voice-enabled";
 const DESKTOP_STORAGE_KEY = "devops-insight-desktop-notifications-enabled";
 const NOTICE_LIMIT = 3;
+
+function getMissionEventStorage(): Pick<Storage, "getItem" | "setItem"> | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function isMissionEvent(value: unknown): value is MissionEvent {
   if (!value || typeof value !== "object") return false;
@@ -160,7 +169,6 @@ function announceWithVoice(event: MissionEvent) {
             ? `We're live. ${subject} deployment succeeded. Excellent work, team.`
             : `Warning team. ${subject} deployment failed. Let's investigate.`;
 
-  window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(message);
   utterance.rate = 0.96;
   utterance.pitch = 0.94;
@@ -179,7 +187,6 @@ export default function TeamMissionAnnouncer() {
       && window.localStorage.getItem(DESKTOP_STORAGE_KEY) === "true"
       && Notification.permission === "granted",
   );
-  const seenEvents = useRef(new Set<string>());
   const voiceEnabledRef = useRef(voiceEnabled);
   const desktopEnabledRef = useRef(desktopEnabled);
   const { session } = useAuthState();
@@ -213,12 +220,9 @@ export default function TeamMissionAnnouncer() {
             })
             .on("broadcast", { event: "team_mission" }, ({ payload }) => {
               if (!active || !isMissionEvent(payload) || payload.team_id !== teamId) return;
-              if (seenEvents.current.has(payload.event_id)) return;
-              seenEvents.current.add(payload.event_id);
-              if (seenEvents.current.size > 500) {
-                const oldest = seenEvents.current.values().next().value;
-                if (oldest) seenEvents.current.delete(oldest);
-              }
+              // Claim the event before rendering or triggering desktop/voice side effects.
+              // This survives React remounts and reloads and is shared by tabs for this user.
+              if (!claimMissionEvent(payload, userId, getMissionEventStorage())) return;
 
               const notice = describeMission(payload);
               setNotices((current) => [...current, notice].slice(-NOTICE_LIMIT));
