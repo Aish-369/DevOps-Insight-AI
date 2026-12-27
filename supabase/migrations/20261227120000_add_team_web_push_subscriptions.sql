@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS public.web_push_subscriptions (
   expiration_time timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT web_push_subscriptions_endpoint_key UNIQUE (endpoint),
   CONSTRAINT web_push_subscriptions_team_user_endpoint_key UNIQUE (team_id, user_id, endpoint),
   CONSTRAINT web_push_subscriptions_endpoint_https CHECK (endpoint LIKE 'https://%'),
   CONSTRAINT web_push_subscriptions_endpoint_length CHECK (length(endpoint) BETWEEN 32 AND 2048),
