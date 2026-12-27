@@ -11,24 +11,26 @@ function decodeApplicationServerKey(value: string): Uint8Array {
 }
 
 export default function WebPushSettings({ teamId, disabled = false }: Props) {
-  const [supported, setSupported] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
+  const supported = typeof window !== "undefined" &&
+    window.isSecureContext &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window;
+  const [subscriptionState, setSubscriptionState] = useState<{
+    teamId: string;
+    subscribed: boolean;
+  } | null>(null);
+  const subscribed = subscriptionState?.teamId === teamId &&
+    subscriptionState.subscribed;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
-    const available = typeof window !== "undefined"
-      && window.isSecureContext
-      && "serviceWorker" in navigator
-      && "PushManager" in window
-      && "Notification" in window;
-    setSupported(available);
-    setSubscribed(false);
-    setError("");
-    setMessage("");
-    if (!available || !teamId) return () => { active = false; };
+    if (!supported || !teamId) return () => {
+      active = false;
+    };
 
     void supabase.functions.invoke("manage-web-push", {
       body: { action: "status", team_id: teamId },
@@ -38,9 +40,14 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
         setError("Could not load background notification status.");
         return;
       }
-      setSubscriptionState({ teamId, subscribed: data?.subscribed === true });
+      setSubscriptionState({
+        teamId,
+        subscribed: data?.subscribed === true,
+      });
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [teamId, supported]);
 
   async function enable() {
@@ -53,36 +60,60 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
         ? await Notification.requestPermission()
         : Notification.permission;
       if (permission !== "granted") {
-        throw new Error(permission === "denied"
-          ? "Notifications are blocked in browser settings. Allow them there, then try again."
-          : "Notification permission was not granted.");
+        throw new Error(
+          permission === "denied"
+            ? "Notifications are blocked in browser settings. Allow them there, then try again."
+            : "Notification permission was not granted.",
+        );
       }
 
-      const { data: config, error: configError } = await supabase.functions.invoke("manage-web-push", {
-        body: { action: "config" },
-      });
+      const { data: config, error: configError } = await supabase.functions
+        .invoke("manage-web-push", {
+          body: { action: "config" },
+        });
       if (configError || typeof config?.public_key !== "string") {
-        throw new Error("Background notifications are not configured on the server yet.");
+        throw new Error(
+          "Background notifications are not configured on the server yet.",
+        );
       }
 
-      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      const registration = await navigator.serviceWorker.register("/sw.js", {
+        scope: "/",
+      });
       await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: decodeApplicationServerKey(config.public_key) as BufferSource,
+          applicationServerKey: decodeApplicationServerKey(
+            config.public_key,
+          ) as BufferSource,
         });
       }
 
-      const { error: saveError } = await supabase.functions.invoke("manage-web-push", {
-        body: { action: "subscribe", team_id: teamId, subscription: subscription.toJSON() },
-      });
-      if (saveError) throw new Error("The browser subscription could not be saved securely.");
+      const { error: saveError } = await supabase.functions.invoke(
+        "manage-web-push",
+        {
+          body: {
+            action: "subscribe",
+            team_id: teamId,
+            subscription: subscription.toJSON(),
+          },
+        },
+      );
+      if (saveError) {
+        throw new Error("The browser subscription could not be saved securely.");
+      }
       setSubscriptionState({ teamId, subscribed: true });
-      setMessage("This browser is subscribed. Workflow push alerts are delivered after the VAPID server configuration is deployed.");
+      setMessage(
+        "This browser is subscribed. Workflow push alerts are delivered after the VAPID server configuration is deployed.",
+      );
     } catch (enableError) {
-      setError(enableError instanceof Error ? enableError.message : "Could not enable background notifications.");
+      setError(
+        enableError instanceof Error
+          ? enableError.message
+          : "Could not enable background notifications.",
+      );
     } finally {
       setBusy(false);
     }
@@ -115,9 +146,15 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
         await subscription.unsubscribe();
       }
       setSubscriptionState({ teamId, subscribed: false });
-      setMessage("Background notifications are disabled for this browser and workspace.");
+      setMessage(
+        "Background notifications are disabled for this browser and workspace.",
+      );
     } catch (disableError) {
-      setError(disableError instanceof Error ? disableError.message : "Could not disable background notifications.");
+      setError(
+        disableError instanceof Error
+          ? disableError.message
+          : "Could not disable background notifications.",
+      );
     } finally {
       setBusy(false);
     }
@@ -125,21 +162,41 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
 
   return (
     <section className="platform-card" aria-labelledby="web-push-heading">
-      <h2 id="web-push-heading"><BellRing size={18} /> Background notifications</h2>
-      <p>Receive workspace updates when this app is closed, after browser permission and server push delivery are configured.</p>
-      {!supported ? (
-        <p className="platform-muted">This browser does not support secure background notifications. Use a supported browser over HTTPS.</p>
-      ) : (
-        <>
-          <p className="platform-muted" role="status">
-            {subscribed ? "This browser is subscribed for this workspace." : "This browser is not subscribed for this workspace."}
+      <h2 id="web-push-heading">
+        <BellRing size={18} /> Background notifications
+      </h2>
+      <p>
+        Receive workspace updates when this app is closed, after browser
+        permission and server push delivery are configured.
+      </p>
+      {!supported
+        ? (
+          <p className="platform-muted">
+            This browser does not support secure background notifications. Use
+            a supported browser over HTTPS.
           </p>
-          <button type="button" onClick={() => void (subscribed ? disable() : enable())} disabled={disabled || busy || !teamId}>
-            {subscribed ? <BellOff size={16} /> : <BellRing size={16} />}
-            {busy ? "Please wait…" : subscribed ? "Turn off background notifications" : "Enable background notifications"}
-          </button>
-        </>
-      )}
+        )
+        : (
+          <>
+            <p className="platform-muted" role="status">
+              {subscribed
+                ? "This browser is subscribed for this workspace."
+                : "This browser is not subscribed for this workspace."}
+            </p>
+            <button
+              type="button"
+              onClick={() => void (subscribed ? disable() : enable())}
+              disabled={disabled || busy || !teamId}
+            >
+              {subscribed ? <BellOff size={16} /> : <BellRing size={16} />}
+              {busy
+                ? "Please wait…"
+                : subscribed
+                ? "Turn off background notifications"
+                : "Enable background notifications"}
+            </button>
+          </>
+        )}
       {error && <p className="platform-error" role="alert">{error}</p>}
       {message && <p className="platform-success" role="status">{message}</p>}
     </section>
