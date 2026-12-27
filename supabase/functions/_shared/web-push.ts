@@ -93,12 +93,16 @@ async function encryptPayload(
     true,
     ["deriveBits"],
   );
-  const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits(
-    { name: "ECDH", public: clientPublicKey },
-    serverKeys.privateKey,
-    256,
-  ));
-  const serverPublicBytes = new Uint8Array(\n    await crypto.subtle.exportKey("raw", serverKeys.publicKey),\n  );
+  const sharedSecret = new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: "ECDH", public: clientPublicKey },
+      serverKeys.privateKey,
+      256,
+    ),
+  );
+  const serverPublicBytes = new Uint8Array(
+    await crypto.subtle.exportKey("raw", serverKeys.publicKey),
+  );
 
   const authPrk = await hmac(authSecret, sharedSecret);
   const keyInfo = concatBytes(
@@ -109,24 +113,48 @@ async function encryptPayload(
   const inputKeyMaterial = await hkdfExpand(authPrk, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const contentPrk = await hmac(salt, inputKeyMaterial);
-  const cek = await hkdfExpand(contentPrk, encoder.encode("Content-Encoding: aes128gcm\0"), 16);
-  const nonce = await hkdfExpand(contentPrk, encoder.encode("Content-Encoding: nonce\0"), 12);
+  const cek = await hkdfExpand(
+    contentPrk,
+    encoder.encode("Content-Encoding: aes128gcm\0"),
+    16,
+  );
+  const nonce = await hkdfExpand(
+    contentPrk,
+    encoder.encode("Content-Encoding: nonce\0"),
+    12,
+  );
 
   // RFC 8291 final-record delimiter (0x02) follows the application payload.
   const plaintext = concatBytes(payload, new Uint8Array([2]));
-  const aesKey = await crypto.subtle.importKey(\n    "raw",\n    toArrayBuffer(cek),\n    "AES-GCM",\n    false,\n    ["encrypt"],\n  );
-  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
-    aesKey,
-    toArrayBuffer(plaintext),
-  ));
+  const aesKey = await crypto.subtle.importKey(
+    "raw",
+    toArrayBuffer(cek),
+    "AES-GCM",
+    false,
+    ["encrypt"],
+  );
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
+      aesKey,
+      toArrayBuffer(plaintext),
+    ),
+  );
 
   const recordSize = new Uint8Array([0, 0, 16, 0]); // 4096-byte record
   const keyLength = new Uint8Array([serverPublicBytes.length]);
-  return concatBytes(\n    salt,\n    recordSize,\n    keyLength,\n    serverPublicBytes,\n    ciphertext,\n  );
+  return concatBytes(
+    salt,
+    recordSize,
+    keyLength,
+    serverPublicBytes,
+    ciphertext,
+  );
 }
 
-async function createVapidAuthorization(\n  endpoint: URL,\n): Promise<{ authorization: string; publicKey: string }> {
+async function createVapidAuthorization(
+  endpoint: URL,
+): Promise<{ authorization: string; publicKey: string }> {
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim() ?? "";
   const subject = Deno.env.get("VAPID_SUBJECT")?.trim() ?? "";
@@ -155,7 +183,8 @@ async function createVapidAuthorization(\n  endpoint: URL,\n): Promise<{ authori
     ["sign"],
   );
 
-  const encodePart = (value: unknown) =>\n    encodeBase64Url(encoder.encode(JSON.stringify(value)));
+  const encodePart = (value: unknown) =>
+    encodeBase64Url(encoder.encode(JSON.stringify(value)));
   const header = encodePart({ typ: "JWT", alg: "ES256" });
   const claims = encodePart({
     aud: endpoint.origin,
@@ -163,13 +192,18 @@ async function createVapidAuthorization(\n  endpoint: URL,\n): Promise<{ authori
     sub: subject,
   });
   const unsigned = header + "." + claims;
-  const signature = new Uint8Array(await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    key,
-    toArrayBuffer(encoder.encode(unsigned)),
-  ));
+  const signature = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      toArrayBuffer(encoder.encode(unsigned)),
+    ),
+  );
   const token = unsigned + "." + encodeBase64Url(signature);
-  return { authorization: "vapid t=" + token + ", k=" + publicKey, publicKey };
+  return {
+    authorization: "vapid t=" + token + ", k=" + publicKey,
+    publicKey,
+  };
 }
 
 /**
@@ -184,7 +218,9 @@ export async function sendTeamPushNotifications(
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim() ?? "";
   const subject = Deno.env.get("VAPID_SUBJECT")?.trim() ?? "";
-  if (!publicKey || !privateKey || !subject) {\n    return { attempted: 0, delivered: 0, removed: 0 };\n  }
+  if (!publicKey || !privateKey || !subject) {
+    return { attempted: 0, delivered: 0, removed: 0 };
+  }
 
   const payloadBytes = encoder.encode(JSON.stringify(payload));
   if (payloadBytes.length > MAX_PAYLOAD_BYTES) {
@@ -204,12 +240,14 @@ export async function sendTeamPushNotifications(
     try {
       const endpoint = new URL(subscription.endpoint);
       const pushHost = endpoint.hostname.toLowerCase();
-      const supportedPushHost = pushHost === "fcm.googleapis.com"
-        || pushHost === "updates.push.services.mozilla.com"
-        || pushHost.endsWith(".notify.windows.com")
-        || pushHost === "notify.windows.com"
-        || pushHost === "web.push.apple.com";
-      if (endpoint.protocol !== "https:" || !supportedPushHost) {\n        throw new Error("Unsupported Web Push endpoint.");\n      }
+      const supportedPushHost = pushHost === "fcm.googleapis.com" ||
+        pushHost === "updates.push.services.mozilla.com" ||
+        pushHost.endsWith(".notify.windows.com") ||
+        pushHost === "notify.windows.com" ||
+        pushHost === "web.push.apple.com";
+      if (endpoint.protocol !== "https:" || !supportedPushHost) {
+        throw new Error("Unsupported Web Push endpoint.");
+      }
       const vapid = await createVapidAuthorization(endpoint);
       const encrypted = await encryptPayload(subscription, payloadBytes);
       const controller = new AbortController();
@@ -250,7 +288,9 @@ export async function sendTeamPushNotifications(
     } catch (pushError) {
       console.warn("Web Push delivery failed", {
         subscription_id: subscription.id,
-        error_name: pushError instanceof Error\n          ? pushError.name\n          : "UnknownError",
+        error_name: pushError instanceof Error
+          ? pushError.name
+          : "UnknownError",
       });
     }
   }
