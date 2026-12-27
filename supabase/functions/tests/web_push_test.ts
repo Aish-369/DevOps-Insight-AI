@@ -58,7 +58,7 @@ async function hkdfExpand(
   length: number,
 ): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
-  let previous = new Uint8Array();
+  let previous: Uint8Array<ArrayBufferLike> = new Uint8Array();
   let size = 0;
   for (let counter = 1; size < length; counter += 1) {
     previous = await hmac(
