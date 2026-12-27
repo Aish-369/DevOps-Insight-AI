@@ -210,6 +210,16 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221132753_owner_only_workspace_settings.sql
 
+      - name: Apply background Web Push subscription storage
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227120000_add_team_web_push_subscriptions.sql
+
+      - name: Verify Web Push subscription isolation and privileges
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/web_push_subscription_security_test.sql
+
       - name: Apply Supabase alert cron when extensions are available
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/devops_insight_test
