@@ -21,11 +21,16 @@ function decodeBase64Url(value: string): Uint8Array {
 function encodeBase64Url(value: Uint8Array): string {
   let binary = "";
   for (const byte of value) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(
+    /=+$/g,
+    "",
+  );
 }
 
 function concatBytes(...parts: Uint8Array[]): Uint8Array {
-  const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  const result = new Uint8Array(
+    parts.reduce((total, part) => total + part.length, 0),
+  );
   let offset = 0;
   for (const part of parts) {
     result.set(part, offset);
@@ -42,15 +47,24 @@ async function hmac(keyBytes: Bytes, data: Bytes): Promise<Bytes> {
     false,
     ["sign"],
   );
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, toArrayBuffer(data)));
+  return new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, toArrayBuffer(data)),
+  );
 }
 
-async function hkdfExpand(prk: Bytes, info: Bytes, length: number): Promise<Bytes> {
+async function hkdfExpand(
+  prk: Bytes,
+  info: Bytes,
+  length: number,
+): Promise<Bytes> {
   const output: Uint8Array[] = [];
   let previous: Bytes = new Uint8Array();
   let produced = 0;
   for (let counter = 1; produced < length; counter += 1) {
-    previous = await hmac(prk, concatBytes(previous, info, new Uint8Array([counter])));
+    previous = await hmac(
+      prk,
+      concatBytes(previous, info, new Uint8Array([counter])),
+    );
     output.push(previous);
     produced += previous.length;
   }
@@ -84,7 +98,7 @@ async function encryptPayload(
     serverKeys.privateKey,
     256,
   ));
-  const serverPublicBytes = new Uint8Array(await crypto.subtle.exportKey("raw", serverKeys.publicKey));
+  const serverPublicBytes = new Uint8Array(\n    await crypto.subtle.exportKey("raw", serverKeys.publicKey),\n  );
 
   const authPrk = await hmac(authSecret, sharedSecret);
   const keyInfo = concatBytes(
@@ -100,7 +114,7 @@ async function encryptPayload(
 
   // RFC 8291 final-record delimiter (0x02) follows the application payload.
   const plaintext = concatBytes(payload, new Uint8Array([2]));
-  const aesKey = await crypto.subtle.importKey("raw", toArrayBuffer(cek), "AES-GCM", false, ["encrypt"]);
+  const aesKey = await crypto.subtle.importKey(\n    "raw",\n    toArrayBuffer(cek),\n    "AES-GCM",\n    false,\n    ["encrypt"],\n  );
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
     aesKey,
@@ -109,10 +123,10 @@ async function encryptPayload(
 
   const recordSize = new Uint8Array([0, 0, 16, 0]); // 4096-byte record
   const keyLength = new Uint8Array([serverPublicBytes.length]);
-  return concatBytes(salt, recordSize, keyLength, serverPublicBytes, ciphertext);
+  return concatBytes(\n    salt,\n    recordSize,\n    keyLength,\n    serverPublicBytes,\n    ciphertext,\n  );
 }
 
-async function createVapidAuthorization(endpoint: URL): Promise<{ authorization: string; publicKey: string }> {
+async function createVapidAuthorization(\n  endpoint: URL,\n): Promise<{ authorization: string; publicKey: string }> {
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim() ?? "";
   const subject = Deno.env.get("VAPID_SUBJECT")?.trim() ?? "";
@@ -141,7 +155,7 @@ async function createVapidAuthorization(endpoint: URL): Promise<{ authorization:
     ["sign"],
   );
 
-  const encodePart = (value: unknown) => encodeBase64Url(encoder.encode(JSON.stringify(value)));
+  const encodePart = (value: unknown) =>\n    encodeBase64Url(encoder.encode(JSON.stringify(value)));
   const header = encodePart({ typ: "JWT", alg: "ES256" });
   const claims = encodePart({
     aud: endpoint.origin,
@@ -170,7 +184,7 @@ export async function sendTeamPushNotifications(
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
   const privateKey = Deno.env.get("VAPID_PRIVATE_KEY")?.trim() ?? "";
   const subject = Deno.env.get("VAPID_SUBJECT")?.trim() ?? "";
-  if (!publicKey || !privateKey || !subject) return { attempted: 0, delivered: 0, removed: 0 };
+  if (!publicKey || !privateKey || !subject) {\n    return { attempted: 0, delivered: 0, removed: 0 };\n  }
 
   const payloadBytes = encoder.encode(JSON.stringify(payload));
   if (payloadBytes.length > MAX_PAYLOAD_BYTES) {
@@ -195,7 +209,7 @@ export async function sendTeamPushNotifications(
         || pushHost.endsWith(".notify.windows.com")
         || pushHost === "notify.windows.com"
         || pushHost === "web.push.apple.com";
-      if (endpoint.protocol !== "https:" || !supportedPushHost) throw new Error("Unsupported Web Push endpoint.");
+      if (endpoint.protocol !== "https:" || !supportedPushHost) {\n        throw new Error("Unsupported Web Push endpoint.");\n      }
       const vapid = await createVapidAuthorization(endpoint);
       const encrypted = await encryptPayload(subscription, payloadBytes);
       const controller = new AbortController();
@@ -236,7 +250,7 @@ export async function sendTeamPushNotifications(
     } catch (pushError) {
       console.warn("Web Push delivery failed", {
         subscription_id: subscription.id,
-        error_name: pushError instanceof Error ? pushError.name : "UnknownError",
+        error_name: pushError instanceof Error\n          ? pushError.name\n          : "UnknownError",
       });
     }
   }
