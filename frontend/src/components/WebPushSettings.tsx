@@ -106,7 +106,7 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
       }
       setSubscriptionState({ teamId, subscribed: true });
       setMessage(
-        "This browser is subscribed. Workflow push alerts are delivered after the VAPID server configuration is deployed.",
+        "This browser is subscribed. Eligible email alerts will also be sent as browser notifications once VAPID secrets and Edge Functions are deployed.",
       );
     } catch (enableError) {
       setError(
