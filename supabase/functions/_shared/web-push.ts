@@ -181,7 +181,13 @@ export async function sendTeamPushNotifications(
   for (const subscription of subscriptions ?? []) {
     try {
       const endpoint = new URL(subscription.endpoint);
-      if (endpoint.protocol !== "https:") throw new Error("Push endpoint must use HTTPS.");
+      const pushHost = endpoint.hostname.toLowerCase();
+      const supportedPushHost = pushHost === "fcm.googleapis.com"
+        || pushHost === "updates.push.services.mozilla.com"
+        || pushHost.endsWith(".notify.windows.com")
+        || pushHost === "notify.windows.com"
+        || pushHost === "web.push.apple.com";
+      if (endpoint.protocol !== "https:" || !supportedPushHost) throw new Error("Unsupported Web Push endpoint.");
       const vapid = await createVapidAuthorization(endpoint);
       const encrypted = await encryptPayload(subscription, payloadBytes);
       const controller = new AbortController();
