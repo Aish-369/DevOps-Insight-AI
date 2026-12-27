@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-27  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `f6faf58355458e7a1a4be3e73bea77fc7e232a2e`  
+Production main commit: `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -10,25 +10,28 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 
 ## Executive verdict
 
-**MAIN CI GREEN; SUPABASE HEALTHY; ALERT CRON CONFIGURED BUT VAULT-BLOCKED; FINAL PRODUCTION ACCEPTANCE INCOMPLETE.**
+**MAIN CI GREEN; WEB PUSH SOURCE MERGED; PRODUCTION FRONTEND DEPLOYED; BACKGROUND PUSH ACTIVATION AND FINAL ACCEPTANCE STILL BLOCKED ON OPERATOR SETUP.**
 
-- Main HEAD is `f6faf58355458e7a1a4be3e73bea77fc7e232a2e`; PR #123 and PR #124 are merged.
+- Main HEAD is `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`; PR #123, #124, #125 and #126 are merged.
 - Frontend CI, Edge Functions CI and Database Security CI passed on this exact main commit (**3/3**).
-- Supabase is ACTIVE_HEALTHY; 14/14 Edge Functions are ACTIVE; hosted migration history is 32/32.
+- PR #126 also passed the full Supabase Local Stack Security CI, including complete migration reset, Auth/PostgREST/Edge integration and private Realtime WebSocket checks.
+- Supabase is ACTIVE_HEALTHY; 14/14 currently deployed Edge Functions are ACTIVE; hosted migration history is 32/32. Repository source now contains 33 migrations; the new Web Push migration is not yet applied to production.
 - The 30-second Supabase Cron job is active, but Vault secret `alert_scheduler_secret` is absent. The Cron wrapper safely no-ops.
 - GitHub Actions scheduled-dispatch secret is configured and the latest run authenticated successfully, but returned `workspace_count: 0`, `processed: 0`, `sent: 0`; this proves endpoint authentication, not email delivery.
 - Current alerts snapshot: 3 sent, 682 skipped, 0 pending rows. No customer-facing alert was dispatched during this refresh.
-- Web Push is not implemented. Browser desktop notifications remain foreground-only.
+- Web Push implementation is merged in PR #126 and the Vercel production deployment is READY for main commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`. Background push is **not yet operational**: the production Web Push migration and two Edge Function deployments are pending, and VAPID secrets have not been configured.
+- Push delivery currently mirrors eligible email alerts after provider acceptance; it does not replace every foreground Team Mission Realtime announcement.
 - This refresh used read-only production queries. No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed.
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `f6faf58355458e7a1a4be3e73bea77fc7e232a2e` (PR #124 production-readiness register correction; PR #123 duplicate mission notification prevention also merged).
-- Main push CI on this exact commit: [Frontend CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52084847567), [Edge Functions CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52084847593) and [Database Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52084847576) all completed successfully (**3/3**).
+- Main HEAD: `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e` (PR #126 background Web Push implementation merged).
+- Main push CI on this exact commit: [Frontend CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238438), [Edge Functions CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238375) and [Database Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238394) all completed successfully (**3/3**).
+- PR #126 head `03eee01bb917b514d400ca721b8940478b9919ae` passed Frontend, Edge Functions, Database Security and [Supabase Local Stack Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52089884693). This includes Web Push RFC 8291 payload decrypt/round-trip, VAPID signature verification, subscription RLS/privilege checks and complete disposable Supabase migration/Auth/Realtime acceptance.
 - Frontend CI included dependency audit, Vite security floor, foundation tests, ESLint, TypeScript, production build and Playwright browser regression tests; every step passed.
-- Vercel production deployment was previously verified READY for this main commit in the immediately preceding audit. A fresh deployment-history query during this refresh was denied by Vercel API (403), and the public deployment URL was not accessible through the available web fetcher. Therefore, do not claim a fresh live deployment verification from this refresh.
+- Vercel production deployment is READY for commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e` (deployment `dpl_BpTHGeTn9tgB95z2gZGVojijDGGV`) with alias `dev-ops-insight-ai.vercel.app`. This confirms deployment status, not a closed-browser push delivery test.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 14 deployed Edge Functions report ACTIVE.
-- Hosted migration history: 32 applied migrations; latest version `20261221144715`.
+- Hosted migration history: 32 applied migrations; latest version `20261221144715`. Repository main has 33 migration files; `20261227120000_add_team_web_push_subscriptions` remains pending production application.
 
 ## 2. Live workspace and product data snapshot
 
@@ -102,7 +105,18 @@ Latest hosted `alerts_sent` snapshot on 2026-12-27:
 | sent | 3 |
 | skipped | 682 |
 
-One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection. **Background Web Push is not implemented**: repository inspection found no Service Worker push handler, VAPID configuration, PushSubscription storage or push-delivery implementation.
+One email channel exists and is verified. No Telegram channel is configured or supported. Browser desktop notifications are opt-in and work only while the app is open with its authenticated Realtime connection.
+
+**Background Web Push source is implemented and merged (PR #126), but production activation is pending.** The change adds:
+- `/sw.js` Service Worker to display background notifications and safely navigate to the app.
+- Alert Settings opt-in, browser permission, subscribe/unsubscribe and workspace-scoped status.
+- `web_push_subscriptions` migration with RLS and no direct anon/authenticated table access.
+- `manage-web-push` Edge Function for authenticated, member-scoped subscription lifecycle.
+- RFC 8291 `aes128gcm` encryption and VAPID ES256 signing using Web Crypto; expired 404/410 endpoints are removed.
+- Best-effort push delivery after an eligible email alert is accepted. Push failures do not change email delivery state.
+- Deno protocol tests for payload decrypt/round-trip and VAPID signature validation; PostgreSQL RLS/privilege integration tests.
+
+The current production deployment includes the frontend source, but the hosted database still has only 32 migrations and 14 Edge Functions. The new migration is not applied, `manage-web-push` is not deployed, and `dispatch-alerts` is not updated in production. VAPID secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are not configured. Therefore background delivery is not active. The implementation currently mirrors eligible email alerts only, not every Team Mission Realtime event.
 
 The 30-second Supabase Cron job `devops-insight-alert-dispatch` is active. However, read-only Vault inspection confirms `alert_scheduler_secret` is absent, and `net._http_response` contains zero dispatch HTTP responses in the preceding 24 hours. The Cron wrapper therefore safely no-ops.
 
@@ -145,7 +159,10 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 - [ ] Run Owner/Admin/Member and cross-workspace acceptance; remove disposable identities/workspace after evidence is captured.
 - [ ] Live authenticated private Realtime WebSocket join/send/outsider-denial test using disposable identities; retain redacted test evidence.
 - [ ] Controlled workflow acceptance for failure analysis, Fix Validator, Memory idempotency, Fix Verification and Deployment Risk.
-- [ ] Implement and test real background Web Push: Service Worker lifecycle, VAPID keys, subscription persistence, workspace/member authorization, unsubscribe/expired-subscription handling and delivery retries. No implementation is currently present.
+- [x] Implement and merge background Web Push source, authenticated subscription lifecycle, Service Worker, RFC 8291/VAPID protocol tests and PostgreSQL subscription isolation tests (PR #126; all CI passed).
+- [ ] Apply migration `20261227120000_add_team_web_push_subscriptions.sql` to production after reviewing it.
+- [ ] Configure VAPID secrets in Supabase Edge Function secrets, deploy `manage-web-push` and updated `dispatch-alerts`, then test an approved controlled alert with the browser closed.
+- [ ] Verify unsubscribe, multi-workspace endpoint behavior and expired 404/410 endpoint cleanup in the hosted environment.
 - [ ] Operator adds existing GitHub Actions `ALERT_SCHEDULER_SECRET` value to Supabase Vault as `alert_scheduler_secret`; do not paste the value into ChatGPT or commit it.
 - [ ] Re-query Vault metadata and verify Cron's outbound HTTP response is authenticated and only genuinely due alerts are processed.
 - [ ] Before any customer-facing alert delivery, show exact recipient count and alert summary and obtain explicit approval.
@@ -159,15 +176,16 @@ The connected GitHub/Supabase tools can inspect repository state and run read-on
 
 Current operator actions required:
 1. Add the existing `ALERT_SCHEDULER_SECRET` value to Supabase Vault under `alert_scheduler_secret` in the Dashboard. Do not share the value in chat.
-2. Approve two disposable test email identities (Admin and Member) and an isolated workspace for live RBAC/Realtime tests; do not use customer accounts.
-3. Approve a disposable Supabase restore target and secure backup destination for the recovery drill.
-4. Approve any future customer-facing alert delivery only after scheduler health and exact recipients are verified.
-5. Configure VAPID public/private keys through the appropriate frontend/server secret stores after Web Push code is implemented; never commit private keys.
+2. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` as Supabase Edge Function secrets. Generate the key pair locally using the free `web-push` CLI; never paste the private key into chat or commit it.
+3. Review and apply the Web Push migration, then deploy the new `manage-web-push` and updated `dispatch-alerts` Edge Functions. No production migration, secret update or function deployment has been performed by this review.
+4. Approve two disposable test email identities (Admin and Member) and an isolated workspace for live RBAC/Realtime tests; do not use customer accounts.
+5. Approve a disposable Supabase restore target and secure backup destination for the recovery drill.
+6. Approve any future customer-facing alert delivery only after scheduler health and exact recipients are verified.
 
 The application code and CI can be advanced independently, but the production acceptance gates above cannot be truthfully marked complete until operator-controlled credentials, test identities and recovery infrastructure exist.
 
 ## Final verdict
 
-**Main CI: passing. Supabase: healthy. New webhook ingestion: processing. GitHub Actions scheduler authentication: verified with zero work. Supabase Cron: Vault-blocked. Web Push: not implemented. Full production acceptance: incomplete.**
+**Main CI: passing. Supabase: healthy. Vercel production deployment: READY. Web Push source: merged and CI-verified, but production activation is pending migration, VAPID secrets and Edge Function deployment. GitHub Actions scheduler authentication: verified with zero work. Supabase Cron: Vault-blocked. Full production acceptance: incomplete.**
 
 Do not claim 100% production readiness until the remaining authenticated operator acceptance, scheduler and backup/restore gates have evidence. Historical webhook backlog remains untouched.
