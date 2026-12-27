@@ -69,7 +69,7 @@ async function encryptPayload(
 
   const clientPublicKey = await crypto.subtle.importKey(
     "raw",
-    clientPublicBytes,
+    toArrayBuffer(clientPublicBytes),
     { name: "ECDH", namedCurve: "P-256" },
     false,
     [],
@@ -102,9 +102,9 @@ async function encryptPayload(
   const plaintext = concatBytes(payload, new Uint8Array([2]));
   const aesKey = await crypto.subtle.importKey("raw", toArrayBuffer(cek), "AES-GCM", false, ["encrypt"]);
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv: nonce, tagLength: 128 },
+    { name: "AES-GCM", iv: toArrayBuffer(nonce), tagLength: 128 },
     aesKey,
-    plaintext,
+    toArrayBuffer(plaintext),
   ));
 
   const recordSize = new Uint8Array([0, 0, 16, 0]); // 4096-byte record
