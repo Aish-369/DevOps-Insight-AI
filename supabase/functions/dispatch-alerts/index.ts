@@ -467,7 +467,7 @@ async function dispatchTeamAlerts(
       } catch (pushError) {
         console.warn("Background notification delivery did not complete", {
           team_id: teamId,
-          error_name: pushError instanceof Error ? pushError.name : "UnknownError",
+          error_name: pushError instanceof Error\n            ? pushError.name\n            : "UnknownError",
         });
       }
 
