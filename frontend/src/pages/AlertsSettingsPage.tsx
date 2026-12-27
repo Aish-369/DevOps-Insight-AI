@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRequestSequence } from "../lib/requestSequence";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
+import WebPushSettings from "../components/WebPushSettings";
 import { supabase } from "../lib/supabase";
 import { getSupabaseFunctionErrorMessage } from "../lib/supabaseFunctionError";
 import "./PlatformPages.css";
@@ -191,6 +192,7 @@ export default function AlertsSettingsPage() {
         {error && <p className="platform-error" role="alert">{error}</p>}
         {notice && <p className="platform-success" role="status">{notice}</p>}
       </section>
+      {teamId && <WebPushSettings teamId={teamId} disabled={loading || saving} />}
       {canManage && (
         <>
           <section className="platform-card">
