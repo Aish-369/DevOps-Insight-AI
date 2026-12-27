@@ -71,7 +71,7 @@ async function hkdfExpand(
   return concatBytes(...output).slice(0, length);
 }
 
-async function encryptPayload(
+export async function encryptPayload(
   subscription: { p256dh: string; auth: string },
   payload: Uint8Array,
 ): Promise<Uint8Array> {
@@ -152,7 +152,7 @@ async function encryptPayload(
   );
 }
 
-async function createVapidAuthorization(
+export async function createVapidAuthorization(
   endpoint: URL,
 ): Promise<{ authorization: string; publicKey: string }> {
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY")?.trim() ?? "";
