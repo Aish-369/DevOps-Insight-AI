@@ -152,7 +152,7 @@ async function createVapidAuthorization(endpoint: URL): Promise<{ authorization:
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     key,
-    encoder.encode(unsigned),
+    toArrayBuffer(encoder.encode(unsigned)),
   ));
   const token = unsigned + "." + encodeBase64Url(signature);
   return { authorization: "vapid t=" + token + ", k=" + publicKey, publicKey };
