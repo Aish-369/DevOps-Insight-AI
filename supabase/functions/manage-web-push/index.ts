@@ -50,7 +50,7 @@ Deno.serve(async (request: Request) => {
       throw new HttpError(405, "METHOD_NOT_ALLOWED", "Use POST for this endpoint.");
     }
     const context = await requireAuth(request);
-    const body = await readJsonObject(request, MAX_BODY_BYTES);
+    const body = await readJsonObject(request);
     const action = requiredString(body.action, "action", 16);
 
     if (action === "config") {
