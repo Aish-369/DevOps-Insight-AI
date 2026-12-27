@@ -38,10 +38,10 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
         setError("Could not load background notification status.");
         return;
       }
-      setSubscribed(data?.subscribed === true);
+      setSubscriptionState({ teamId, subscribed: data?.subscribed === true });
     });
     return () => { active = false; };
-  }, [teamId]);
+  }, [teamId, supported]);
 
   async function enable() {
     if (disabled || busy || !supported || !teamId) return;
@@ -79,7 +79,7 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
         body: { action: "subscribe", team_id: teamId, subscription: subscription.toJSON() },
       });
       if (saveError) throw new Error("The browser subscription could not be saved securely.");
-      setSubscribed(true);
+      setSubscriptionState({ teamId, subscribed: true });
       setMessage("This browser is subscribed. Workflow push alerts are delivered after the VAPID server configuration is deployed.");
     } catch (enableError) {
       setError(enableError instanceof Error ? enableError.message : "Could not enable background notifications.");
@@ -114,7 +114,7 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
       if (subscription && data?.keep_browser_subscription !== true) {
         await subscription.unsubscribe();
       }
-      setSubscribed(false);
+      setSubscriptionState({ teamId, subscribed: false });
       setMessage("Background notifications are disabled for this browser and workspace.");
     } catch (disableError) {
       setError(disableError instanceof Error ? disableError.message : "Could not disable background notifications.");
