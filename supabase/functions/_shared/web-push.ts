@@ -1,6 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const encoder = new TextEncoder();
+
+type Bytes = Uint8Array<ArrayBufferLike>;
+
+function toArrayBuffer(value: Bytes): ArrayBuffer {
+  const copy = new Uint8Array(new ArrayBuffer(value.byteLength));
+  copy.set(value);
+  return copy.buffer;
+}
 const MAX_PAYLOAD_BYTES = 3_000;
 const TTL_SECONDS = 60 * 60 * 12;
 
@@ -26,20 +34,20 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return result;
 }
 
-async function hmac(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+async function hmac(keyBytes: Bytes, data: Bytes): Promise<Bytes> {
   const key = await crypto.subtle.importKey(
     "raw",
-    keyBytes,
+    toArrayBuffer(keyBytes),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, data));
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, toArrayBuffer(data)));
 }
 
-async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+async function hkdfExpand(prk: Bytes, info: Bytes, length: number): Promise<Bytes> {
   const output: Uint8Array[] = [];
-  let previous = new Uint8Array();
+  let previous: Bytes = new Uint8Array();
   let produced = 0;
   for (let counter = 1; produced < length; counter += 1) {
     previous = await hmac(prk, concatBytes(previous, info, new Uint8Array([counter])));
@@ -92,7 +100,7 @@ async function encryptPayload(
 
   // RFC 8291 final-record delimiter (0x02) follows the application payload.
   const plaintext = concatBytes(payload, new Uint8Array([2]));
-  const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const aesKey = await crypto.subtle.importKey("raw", toArrayBuffer(cek), "AES-GCM", false, ["encrypt"]);
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
     { name: "AES-GCM", iv: nonce, tagLength: 128 },
     aesKey,
@@ -203,7 +211,7 @@ export async function sendTeamPushNotifications(
             TTL: String(TTL_SECONDS),
             Urgency: "normal",
           },
-          body: new Blob([encrypted]),
+          body: new Blob([toArrayBuffer(encrypted)]),
           signal: controller.signal,
         });
       } finally {
