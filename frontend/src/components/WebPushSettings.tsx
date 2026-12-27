@@ -96,11 +96,22 @@ export default function WebPushSettings({ teamId, disabled = false }: Props) {
     try {
       const registration = await navigator.serviceWorker.getRegistration("/");
       const subscription = await registration?.pushManager.getSubscription();
-      if (subscription) {
-        const { error: removeError } = await supabase.functions.invoke("manage-web-push", {
-          body: { action: "unsubscribe", team_id: teamId, endpoint: subscription.endpoint },
-        });
-        if (removeError) throw new Error("The server subscription could not be removed. The browser subscription was kept.");
+      const { data, error: removeError } = await supabase.functions.invoke(
+        "manage-web-push",
+        {
+          body: {
+            action: "unsubscribe",
+            team_id: teamId,
+            ...(subscription ? { endpoint: subscription.endpoint } : {}),
+          },
+        },
+      );
+      if (removeError) {
+        throw new Error(
+          "The server subscription could not be removed. The browser subscription was kept.",
+        );
+      }
+      if (subscription && data?.keep_browser_subscription !== true) {
         await subscription.unsubscribe();
       }
       setSubscribed(false);
