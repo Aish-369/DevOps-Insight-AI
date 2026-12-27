@@ -402,7 +402,8 @@ async function dispatchTeamAlerts(
         "Result: " + String(run.conclusion ?? "unknown"),
         "Event: " + alert.kind,
         run.html_url ? "Open run: " + run.html_url : "",
-      ].filter(Boolean).join("\n");
+      ].filter(Boolean).join("
+");
 
       if (channel.channel_type !== "email") {
         throw new Error(
@@ -451,8 +452,9 @@ async function dispatchTeamAlerts(
       try {
         const pushResult = await sendTeamPushNotifications(admin, teamId, {
           title: "DevOps Insight AI: " + missionCopy,
-          body: repository.full_name + " · " + String(run.workflow_name ?? "Workflow") +
-            " · " + String(run.conclusion ?? alert.kind),
+          body: repository.full_name + " · " +
+            String(run.workflow_name ?? "Workflow") + " · " +
+            String(run.conclusion ?? alert.kind),
           url: "/workflow-runs",
           tag: "devops-alert-" + String(alert.id),
         });
@@ -467,7 +469,9 @@ async function dispatchTeamAlerts(
       } catch (pushError) {
         console.warn("Background notification delivery did not complete", {
           team_id: teamId,
-          error_name: pushError instanceof Error\n            ? pushError.name\n            : "UnknownError",
+          error_name: pushError instanceof Error
+            ? pushError.name
+            : "UnknownError",
         });
       }
 
