@@ -103,7 +103,13 @@ Deno.serve(async (request: Request) => {
     try { endpointUrl = new URL(endpoint); } catch {
       throw new HttpError(400, "INVALID_SUBSCRIPTION", "The browser subscription endpoint is invalid.");
     }
-    if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password) {
+    const pushHost = endpointUrl.hostname.toLowerCase();
+    const supportedPushHost = pushHost === "fcm.googleapis.com"
+      || pushHost === "updates.push.services.mozilla.com"
+      || pushHost.endsWith(".notify.windows.com")
+      || pushHost === "notify.windows.com"
+      || pushHost === "web.push.apple.com";
+    if (endpointUrl.protocol !== "https:" || endpointUrl.username || endpointUrl.password || !supportedPushHost) {
       throw new HttpError(400, "INVALID_SUBSCRIPTION", "The browser subscription endpoint must use HTTPS.");
     }
     const keys = value.keys;
