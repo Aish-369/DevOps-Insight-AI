@@ -144,6 +144,8 @@ Deno.serve(async (request: Request) => {
         .from("web_push_subscriptions")
         .select("id,user_id,team_id")
         .eq("endpoint", endpoint)
+        .eq("team_id", teamId)
+        .eq("user_id", context.user.id)
         .maybeSingle();
       if (lookupError) throw new HttpError(500, "PUSH_SUBSCRIBE_FAILED", "The notification subscription could not be verified.");
       if (existing && existing.user_id === context.user.id && existing.team_id === teamId) {
