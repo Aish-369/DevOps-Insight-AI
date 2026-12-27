@@ -1,10 +1,14 @@
 /* DevOps Insight AI background notification worker. Keep this file dependency-free. */
 self.addEventListener("push", (event) => {
+  const raw = event.data ? event.data.text() : "";
   let payload = {};
   try {
-    payload = event.data ? event.data.json() : {};
+    payload = raw ? JSON.parse(raw) : {};
   } catch {
-    payload = { title: "DevOps Insight AI", body: event.data ? event.data.text() : "A new workspace update is available." };
+    payload = {
+      title: "DevOps Insight AI",
+      body: raw || "A new workspace update is available.",
+    };
   }
 
   const title = typeof payload.title === "string" ? payload.title.slice(0, 100) : "DevOps Insight AI";
