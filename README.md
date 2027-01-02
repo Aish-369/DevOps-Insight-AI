@@ -285,7 +285,7 @@ The latest known readiness evidence and outstanding acceptance gates are maintai
 
 | Guide | Why it exists |
 |---|---|
-| [Authentication](docs/AUTHENTICATION.md) | Session lifecycle, redirects, and authentication behavior |
+| [Authentication](docs/AUTHENTICATION.md) | Session lifecycle, redirects, and authentication behavior |\n| [Privacy and data handling](docs/PRIVACY-AND-DATA-HANDLING.md) | Engineering data inventory, privacy controls, and publication gates (draft) |\n| [Security threat model](docs/THREAT-MODEL.md) | Assets, trust boundaries, attack paths, controls, and residual risks |
 | [Production configuration](docs/PRODUCTION-CONFIGURATION.md) | Hosted setup and configuration sequence |
 | [Phase 3 database](docs/PHASE-3-DATABASE.md) | Database structure and security context |
 | [Phase 3 operations](docs/PHASE-3-OPERATIONS.md) | GitHub App, secrets, scheduler, providers, and deployment operations |
