@@ -21,13 +21,13 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 - Fresh read-only alert snapshot on 2027-01-02: 3 sent, 738 skipped, 0 pending rows. No customer-facing alert was dispatched during this refresh.
 - Web Push migration is applied; `manage-web-push` v1 and updated `dispatch-alerts` v15 are ACTIVE. VAPID secrets still require operator configuration, so real background delivery and closed-browser acceptance remain unverified.
 - Push delivery currently mirrors eligible email alerts after provider acceptance; it does not replace every foreground Team Mission Realtime announcement.
-- This refresh used read-only production queries. No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed.
+- This follow-up includes one reviewed additive production migration and two Edge Function deployments. No secrets or Auth/Realtime settings were changed, no alert was dispatched, and no historical webhook delivery was replayed.
 
 ## 1A. Fresh live verification — 2027-01-02
 
 The following checks were repeated against the connected production project and GitHub/Vercel state:
 
-- GitHub default branch `main` is at `24e650a179d67811ec69d1f2e1f3a53d52750d87`; latest Frontend, Edge Functions and Database Security push workflows all completed successfully (**3/3**).
+- GitHub default branch `main` is at `0d883bbb87646030cf1e706bf64f8ae32ac685c1`; latest Frontend, Edge Functions and Database Security push workflows all completed successfully (**3/3**).
 - Vercel production deployment for the current main commit is `READY` (deployment `dpl_HsgNKLzmJRTPBfrWUSrjBummX1uR`) and the production alias resolves to `dev-ops-insight-ai.vercel.app`.
 - Supabase project is `ACTIVE_HEALTHY` on PostgreSQL 17.11. The hosted migration count is **33**; `public.web_push_subscriptions` exists with RLS enabled, one deny policy, and zero anon/authenticated table grants. The migration was applied as `20270102093400_add_team_web_push_subscriptions`.
 - Exactly **15** Edge Functions are listed as ACTIVE. `manage-web-push` is deployed at version 1 and `dispatch-alerts` at version 15. Background Web Push is not operational until VAPID secrets are configured and an approved end-to-end test succeeds.
@@ -40,13 +40,13 @@ This follow-up applied one reviewed additive migration and deployed the two Web 
 
 ## 1. Repository and deployment evidence
 
-- Main HEAD: `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e` (PR #126 background Web Push implementation merged).
+- Main HEAD: `0d883bbb87646030cf1e706bf64f8ae32ac685c1` (PR #129 frontend dependency security remediation merged).
 - Latest main push CI on `0d883bbb87646030cf1e706bf64f8ae32ac685c1`: Frontend CI [run 53279371808](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/53279371808), Edge Functions CI [run 53279371766](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/53279371766) and Database Security CI [run 53279371812](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/53279371812) all completed successfully (**3/3**). The dependency audit remediation in PR #129 upgrades `minimatch` to 11.0.33 and `@isaacs/nonrecursive-glob-match` to 1.1.15.
 - PR #126 head `03eee01bb917b514d400ca721b8940478b9919ae` passed Frontend, Edge Functions, Database Security and [Supabase Local Stack Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52089884693). This includes Web Push RFC 8291 payload decrypt/round-trip, VAPID signature verification, subscription RLS/privilege checks and complete disposable Supabase migration/Auth/Realtime acceptance.
 - Frontend CI included dependency audit, Vite security floor, foundation tests, ESLint, TypeScript, production build and Playwright browser regression tests; every step passed.
-- Vercel production deployment is READY for current main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87` (deployment `dpl_6GmAT5qtUAwPVJYJQB8ppJtzohVZ`) with alias `dev-ops-insight-ai.vercel.app`. This confirms deployment status, not a closed-browser push delivery test.
-- Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 14 deployed Edge Functions report ACTIVE.
-- Hosted migration history: 32 applied migrations; latest version `20261221144715`. Repository main has 33 migration files; `20261227120000_add_team_web_push_subscriptions` remains pending production application.
+- Vercel production deployment is READY for current main commit `0d883bbb87646030cf1e706bf64f8ae32ac685c1` (deployment `dpl_HsgNKLzmJRTPBfrWUSrjBummX1uR`) with alias `dev-ops-insight-ai.vercel.app`. This confirms deployment status, not a closed-browser push delivery test.
+- Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 15 deployed Edge Functions report ACTIVE.
+- Hosted migration history: 33 applied migrations; latest version `20270102093400` (`add_team_web_push_subscriptions`). Repository and hosted migration history are in parity.
 
 ## 2. Live workspace and product data snapshot
 
@@ -131,7 +131,7 @@ One email channel exists and is verified. No Telegram channel is configured or s
 - Best-effort push delivery after an eligible email alert is accepted. Push failures do not change email delivery state.
 - Deno protocol tests for payload decrypt/round-trip and VAPID signature validation; PostgreSQL RLS/privilege integration tests.
 
-The current production deployment includes the frontend source, but the hosted database still has only 32 migrations and 14 Edge Functions. The new migration is not applied, `manage-web-push` is not deployed, and `dispatch-alerts` is not updated in production. VAPID secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are not configured. Therefore background delivery is not active. The implementation currently mirrors eligible email alerts only, not every Team Mission Realtime event.
+The Web Push migration is applied and the `manage-web-push` (v1) and updated `dispatch-alerts` (v15) Edge Functions are ACTIVE in production. VAPID secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` still require operator configuration. Therefore background delivery is not yet active. The implementation currently mirrors eligible email alerts only, not every Team Mission Realtime event.
 
 The 30-second Supabase Cron job `devops-insight-alert-dispatch` is active. However, read-only Vault inspection confirms `alert_scheduler_secret` is absent, and `net._http_response` contains zero dispatch HTTP responses in the preceding 24 hours. The Cron wrapper therefore safely no-ops.
 
@@ -159,9 +159,9 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 
 ## 10. Release acceptance checklist
 
-- [x] Repository/hosted migration parity verified (32/32).
+- [x] Repository/hosted migration parity verified (33/33).
 - [x] All 14 deployed Edge Functions ACTIVE.
-- [x] Main push CI green (3/3) on latest main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87`.
+- [x] Main push CI green (3/3) on latest main commit `0d883bbb87646030cf1e706bf64f8ae32ac685c1`.
 - [x] Isolated PostgreSQL RLS, workspace isolation, owner protection, webhook replay constraints and alert scheduler security tests pass.
 - [x] Isolated Auth JWT → PostgREST → Edge Function → PostgreSQL invitation lifecycle tests pass on the disposable CI stack.
 - [x] Private Realtime SQL policy tests pass.
