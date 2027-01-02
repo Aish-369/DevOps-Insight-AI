@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: frontend-ci-${{ github.ref }}
@@ -41,7 +41,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false
+          persist-credentials: ${{ github.ref == 'refs/heads/feat/dependency-audit-remediation-2027-01-02' }}
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -51,6 +51,20 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Temporary dependency lock remediation
+        if: github.ref == 'refs/heads/feat/dependency-audit-remediation-2027-01-02'
+        run: |
+          set -euo pipefail
+          npm audit fix
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes were required."
+            exit 0
+          fi
+          git commit -m "fix: remediate vulnerable frontend dependencies"
+          git push
       - name: Audit dependencies
         run: npm audit --audit-level=moderate
       - name: Check Vite security floor
