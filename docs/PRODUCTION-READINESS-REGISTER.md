@@ -19,7 +19,7 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 - The 30-second Supabase Cron job is active, but Vault secret `alert_scheduler_secret` is absent. The Cron wrapper safely no-ops.
 - GitHub Actions scheduled-dispatch secret is configured and the latest run authenticated successfully, but returned `workspace_count: 0`, `processed: 0`, `sent: 0`; this proves endpoint authentication, not email delivery.
 - Fresh read-only alert snapshot on 2027-01-02: 3 sent, 738 skipped, 0 pending rows. No customer-facing alert was dispatched during this refresh.
-- Web Push implementation is merged in PR #126 and the Vercel production deployment is READY for main commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`. Background push is **not yet operational**: the production Web Push migration and two Edge Function deployments are pending, and VAPID secrets have not been configured.
+- Web Push implementation is merged in PR #126. The current Vercel production deployment is READY for main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87`. Background push is **not yet operational**: the production Web Push migration and two Edge Function deployments are pending, and VAPID secrets have not been configured.
 - Push delivery currently mirrors eligible email alerts after provider acceptance; it does not replace every foreground Team Mission Realtime announcement.
 - This refresh used read-only production queries. No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed.
 
