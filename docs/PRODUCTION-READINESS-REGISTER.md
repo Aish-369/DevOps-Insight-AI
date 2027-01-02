@@ -1,8 +1,8 @@
 # Production Readiness Register
 
-Last reviewed: 2026-12-27  
+Last reviewed: 2027-01-02  
 Repository: `Aish-369/DevOps-Insight-AI`  
-Production main commit: `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`  
+Production main commit: `24e650a179d67811ec69d1f2e1f3a53d52750d87`  
 Supabase project: `mtrmvvtobbbjusiteyvp`  
 Production URL: https://dev-ops-insight-ai.vercel.app
 
@@ -10,26 +10,41 @@ This register distinguishes source/CI evidence, hosted deployment evidence and a
 
 ## Executive verdict
 
-**MAIN CI GREEN; WEB PUSH SOURCE MERGED; PRODUCTION FRONTEND DEPLOYED; BACKGROUND PUSH ACTIVATION AND FINAL ACCEPTANCE STILL BLOCKED ON OPERATOR SETUP.**
+**MAIN CI GREEN; PRODUCTION FRONTEND READY; WEB PUSH SOURCE MERGED BUT NOT ACTIVE IN SUPABASE; FINAL ACCEPTANCE BLOCKED ON OPERATOR SETUP AND DISPOSABLE TEST INFRASTRUCTURE.**
 
-- Main HEAD is `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`; PR #123, #124, #125 and #126 are merged.
+- Main HEAD is `24e650a179d67811ec69d1f2e1f3a53d52750d87`; PR #123, #124, #125 and #126 are merged. The latest commit refreshes this register.
 - Frontend CI, Edge Functions CI and Database Security CI passed on this exact main commit (**3/3**).
 - PR #126 also passed the full Supabase Local Stack Security CI, including complete migration reset, Auth/PostgREST/Edge integration and private Realtime WebSocket checks.
 - Supabase is ACTIVE_HEALTHY; 14/14 currently deployed Edge Functions are ACTIVE; hosted migration history is 32/32. Repository source now contains 33 migrations; the new Web Push migration is not yet applied to production.
 - The 30-second Supabase Cron job is active, but Vault secret `alert_scheduler_secret` is absent. The Cron wrapper safely no-ops.
 - GitHub Actions scheduled-dispatch secret is configured and the latest run authenticated successfully, but returned `workspace_count: 0`, `processed: 0`, `sent: 0`; this proves endpoint authentication, not email delivery.
-- Current alerts snapshot: 3 sent, 682 skipped, 0 pending rows. No customer-facing alert was dispatched during this refresh.
-- Web Push implementation is merged in PR #126 and the Vercel production deployment is READY for main commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`. Background push is **not yet operational**: the production Web Push migration and two Edge Function deployments are pending, and VAPID secrets have not been configured.
+- Fresh read-only alert snapshot on 2027-01-02: 3 sent, 738 skipped, 0 pending rows. No customer-facing alert was dispatched during this refresh.
+- Web Push implementation is merged in PR #126. The current Vercel production deployment is READY for main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87`. Background push is **not yet operational**: the production Web Push migration and two Edge Function deployments are pending, and VAPID secrets have not been configured.
 - Push delivery currently mirrors eligible email alerts after provider acceptance; it does not replace every foreground Team Mission Realtime announcement.
 - This refresh used read-only production queries. No production schema/data mutation, migration, Edge Function redeployment, secret change, Auth/Realtime configuration change, alert dispatch or historical webhook replay was performed.
+
+## 1A. Fresh live verification — 2027-01-02
+
+The following checks were repeated against the connected production project and GitHub/Vercel state:
+
+- GitHub default branch `main` is at `24e650a179d67811ec69d1f2e1f3a53d52750d87`; latest Frontend, Edge Functions and Database Security push workflows all completed successfully (**3/3**).
+- Vercel production deployment for that exact commit is `READY` and the production alias resolves to `dev-ops-insight-ai.vercel.app`.
+- Supabase project is `ACTIVE_HEALTHY` on PostgreSQL 17.11. The hosted migration count remains **32**; `public.web_push_subscriptions` does not exist. The repository migration `20261227120000_add_team_web_push_subscriptions.sql` is therefore still pending.
+- Exactly **14** Edge Functions are listed as ACTIVE. `manage-web-push` is absent; `dispatch-alerts` remains deployed at version 14. Background Web Push is not operational in production.
+- Alert queue snapshot: **0 pending, 3 sent, 738 skipped**. The latest scheduled GitHub Actions dispatch authenticated and completed, but processed **0 workspaces** and sent **0** messages.
+- Supabase Vault metadata confirms `alert_scheduler_secret` is absent. The active 30-second Cron job remains unable to authenticate its dispatch request and safely no-ops.
+- Supabase health advisor returned no findings. Security advisor still reports leaked-password protection disabled and two RLS-enabled/no-policy internal tables; those two tables are intentionally deny-by-default and must not receive broad client policies. Performance advisor reports 43 unused-index candidates; no index should be dropped without query-plan/workload evidence.
+- Live data snapshot: 2 team memberships, 1,539 workflow runs, 13,365 failed historical webhook events and 601 unmatched events. Historical webhook backlog was not modified.
+
+This refresh used read-only production operations. It did not apply migrations, deploy functions, alter secrets, change Auth settings, create test identities, dispatch alerts or replay historical webhook deliveries.
 
 ## 1. Repository and deployment evidence
 
 - Main HEAD: `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e` (PR #126 background Web Push implementation merged).
-- Main push CI on this exact commit: [Frontend CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238438), [Edge Functions CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238375) and [Database Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090238394) all completed successfully (**3/3**).
+- Main push CI on Web Push commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e`: Frontend, Edge Functions and Database Security all passed (**3/3**). The latest main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87` also passed Frontend CI [run 52090583781](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090583781), Edge Functions CI [run 52090583743](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090583743) and Database Security CI [run 52090583668](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52090583668) (**3/3**).
 - PR #126 head `03eee01bb917b514d400ca721b8940478b9919ae` passed Frontend, Edge Functions, Database Security and [Supabase Local Stack Security CI](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/52089884693). This includes Web Push RFC 8291 payload decrypt/round-trip, VAPID signature verification, subscription RLS/privilege checks and complete disposable Supabase migration/Auth/Realtime acceptance.
 - Frontend CI included dependency audit, Vite security floor, foundation tests, ESLint, TypeScript, production build and Playwright browser regression tests; every step passed.
-- Vercel production deployment is READY for commit `0cb9070790f4fe5fe5bda0c8c08aa91bbeff751e` (deployment `dpl_BpTHGeTn9tgB95z2gZGVojijDGGV`) with alias `dev-ops-insight-ai.vercel.app`. This confirms deployment status, not a closed-browser push delivery test.
+- Vercel production deployment is READY for current main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87` (deployment `dpl_6GmAT5qtUAwPVJYJQB8ppJtzohVZ`) with alias `dev-ops-insight-ai.vercel.app`. This confirms deployment status, not a closed-browser push delivery test.
 - Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.11. All 14 deployed Edge Functions report ACTIVE.
 - Hosted migration history: 32 applied migrations; latest version `20261221144715`. Repository main has 33 migration files; `20261227120000_add_team_web_push_subscriptions` remains pending production application.
 
@@ -120,7 +135,7 @@ The current production deployment includes the frontend source, but the hosted d
 
 The 30-second Supabase Cron job `devops-insight-alert-dispatch` is active. However, read-only Vault inspection confirms `alert_scheduler_secret` is absent, and `net._http_response` contains zero dispatch HTTP responses in the preceding 24 hours. The Cron wrapper therefore safely no-ops.
 
-The GitHub Actions fallback workflow is configured every five minutes. Its latest successful run (2026-12-27 07:51 UTC) confirmed that the GitHub Actions secret is available and authenticated the request to `dispatch-alerts`. The endpoint returned `ok: true`, `workspace_count: 0`, `processed: 0`, `sent: 0`, `failed: 0`, `expired: 0`, `workspace_errors: 0`. This is a successful zero-work dispatch, **not proof of email delivery**. No pending alert rows existed in the current snapshot.
+The GitHub Actions fallback workflow is configured every five minutes. Latest inspected scheduled run on 2027-01-02 (run #106, [workflow run 53272827604](https://github.com/Aish-369/DevOps-Insight-AI/actions/runs/53272827604)) authenticated successfully and returned `ok: true`, `workspace_count: 0`, `processed: 0`, `sent: 0`, `failed: 0`, `expired: 0`, `workspace_errors: 0`. This is a successful zero-work dispatch, **not proof of email delivery**. No pending alert rows existed in the current snapshot.
 
 **Scheduler blocker:** add the existing GitHub Actions `ALERT_SCHEDULER_SECRET` value to Supabase Dashboard → Database → Vault as `alert_scheduler_secret`. The connected tools cannot retrieve the existing secret value or safely create the Vault entry. Do not request the value in chat, change secrets or run a manual dispatch. After the operator adds it, re-query Vault metadata and verify Cron's authenticated outbound HTTP response before declaring scheduler acceptance.
 
@@ -146,7 +161,7 @@ The Free-plan operations runbook describes a manual encrypted export and a resto
 
 - [x] Repository/hosted migration parity verified (32/32).
 - [x] All 14 deployed Edge Functions ACTIVE.
-- [x] Main push CI green (3/3) on `f6faf58355458e7a1a4be3e73bea77fc7e232a2e`.
+- [x] Main push CI green (3/3) on latest main commit `24e650a179d67811ec69d1f2e1f3a53d52750d87`.
 - [x] Isolated PostgreSQL RLS, workspace isolation, owner protection, webhook replay constraints and alert scheduler security tests pass.
 - [x] Isolated Auth JWT → PostgREST → Edge Function → PostgreSQL invitation lifecycle tests pass on the disposable CI stack.
 - [x] Private Realtime SQL policy tests pass.
