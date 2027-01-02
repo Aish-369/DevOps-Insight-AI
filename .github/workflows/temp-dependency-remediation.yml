@@ -1,0 +1,37 @@
+name: Temporary frontend dependency lock remediation
+
+on:
+  push:
+    branches:
+      - fix/frontend-npm-audit-2027-01-02
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.16.0
+      - name: Refresh vulnerable transitive dependency locks
+        working-directory: frontend
+        run: npm audit fix
+      - name: Commit lockfile remediation
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- frontend/package.json frontend/package-lock.json; then
+            echo "No dependency changes were required."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package.json frontend/package-lock.json
+          git commit -m "fix: remediate vulnerable frontend dependencies"
+          git push
